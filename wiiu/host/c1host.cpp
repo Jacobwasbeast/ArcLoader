@@ -1,0 +1,202 @@
+#include "../c1/c1driver.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <zlib.h>
+#include <vector>
+#include <string>
+
+static std::vector<uint8_t> readFile(const std::string& path)
+{
+    std::vector<uint8_t> data;
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f)
+    {
+        fprintf(stderr, "cannot open %s\n", path.c_str());
+        exit(2);
+    }
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    data.resize((size_t)n);
+    if (n && fread(data.data(), 1, (size_t)n, f) != (size_t)n)
+    {
+        fprintf(stderr, "short read on %s\n", path.c_str());
+        exit(2);
+    }
+    fclose(f);
+    return data;
+}
+
+static int inflateSection(uint8_t* dst, uint32_t dstSize, const uint8_t* src, uint32_t srcSize)
+{
+    uLongf n = dstSize;
+    if (uncompress(dst, &n, src, srcSize) != Z_OK || n != dstSize)
+        return 0;
+    return 1;
+}
+
+static void traceStage(const char* stage, uint32_t used)
+{
+    printf("  %-12s %7u KiB\n", stage, used >> 10);
+}
+
+static int writeOut(void* ctx, const uint8_t* data, uint32_t size)
+{
+    return fwrite(data, 1, size, (FILE*)ctx) == size ? 1 : 0;
+}
+
+static void listMethod(void* ctx, const char* name, uint32_t address, uint32_t size)
+{
+    fprintf((FILE*)ctx, "%08x %6x %s\n", address, size, name);
+}
+
+static uint64_t ticksNow()
+{
+    timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+}
+
+int main(int argc, char** argv)
+{
+    if (argc < 5)
+    {
+        fprintf(stderr, "usage: c1host <arc dir> <game.rpl> <woven.dll> <out.rpl>\n");
+        return 2;
+    }
+    std::string arc = argv[1];
+    std::vector<uint8_t> rpl = readFile(argv[2]);
+    std::string woven = argv[3];
+    std::vector<uint8_t> game = readFile(woven);
+    std::vector<uint8_t> map = readFile(arc + "/game.arcmap");
+    std::vector<uint8_t> core = readFile(arc + "/System.Private.CoreLib.dll");
+
+    std::vector<std::string> names;
+    std::vector<std::vector<uint8_t>> frameworks;
+    {
+        const char* p = (const char*)map.data();
+        const char* end = p + map.size();
+        while (p < end)
+        {
+            const char* line = p;
+            while (p < end && *p != '\n')
+                ++p;
+            std::string s(line, (size_t)(p - line));
+            if (p < end)
+                ++p;
+            if (s.size() > 2 && s[0] == 'A' && s[1] == ' ')
+            {
+                size_t sp = s.find(' ', 2);
+                std::string id = s.substr(2, sp - 2);
+                std::string file = s.substr(sp + 1);
+                if (id == "G" || id == "C")
+                    continue;
+                names.push_back(file);
+                frameworks.push_back(readFile(arc + "/" + file));
+            }
+        }
+    }
+    std::vector<const uint8_t*> fwPtr;
+    std::vector<uint32_t> fwSize;
+    std::vector<const char*> fwName;
+    for (size_t i = 0; i < frameworks.size(); ++i)
+    {
+        fwPtr.push_back(frameworks[i].data());
+        fwSize.push_back((uint32_t)frameworks[i].size());
+        fwName.push_back(names[i].c_str());
+    }
+
+    std::vector<uint32_t> changed;
+    {
+        std::vector<uint8_t> text = readFile(woven + ".changed");
+        text.push_back(0);
+        char* p = (char*)text.data();
+        while (*p)
+        {
+            char* e;
+            unsigned long v = strtoul(p, &e, 10);
+            if (e == p)
+            {
+                ++p;
+                continue;
+            }
+            changed.push_back((uint32_t)v);
+            p = e;
+        }
+    }
+    std::vector<std::vector<uint8_t>> mods;
+    for (int i = 0;; ++i)
+    {
+        std::string path = woven + ".mod" + std::to_string(i);
+        FILE* f = fopen(path.c_str(), "rb");
+        if (!f)
+            break;
+        fclose(f);
+        mods.push_back(readFile(path));
+    }
+    std::vector<const uint8_t*> modPtr;
+    std::vector<uint32_t> modSize;
+    for (size_t i = 0; i < mods.size(); ++i)
+    {
+        modPtr.push_back(mods[i].data());
+        modSize.push_back((uint32_t)mods[i].size());
+    }
+
+    uint32_t memorySize = 768u << 20;
+    void* memory = malloc(memorySize);
+    C1Input in = {};
+    in.game = game.data();
+    in.gameSize = (uint32_t)game.size();
+    in.core = core.data();
+    in.coreSize = (uint32_t)core.size();
+    in.framework = fwPtr.data();
+    in.frameworkSizes = fwSize.data();
+    in.frameworkNames = fwName.data();
+    in.frameworkCount = (uint32_t)fwPtr.size();
+    in.mods = modPtr.data();
+    in.modSizes = modSize.data();
+    in.modCount = (uint32_t)modPtr.size();
+    in.changed = changed.data();
+    in.changedCount = (uint32_t)changed.size();
+    in.map = (const char*)map.data();
+    in.mapSize = (uint32_t)map.size();
+    in.rpl = rpl.data();
+    in.rplSize = (uint32_t)rpl.size();
+    in.inflate = inflateSection;
+    in.memory = memory;
+    in.memorySize = memorySize;
+    in.ticks = ticksNow;
+    in.trace = traceStage;
+    FILE* f = fopen(argv[4], "wb");
+    if (!f)
+    {
+        fprintf(stderr, "cannot create %s\n", argv[4]);
+        return 2;
+    }
+    in.write = writeOut;
+    std::string mapPath = std::string(argv[4]) + ".map";
+    FILE* listing = fopen(mapPath.c_str(), "w");
+    in.listing = listing ? listMethod : 0;
+    in.listingContext = listing;
+    in.writeContext = f;
+    static C1Output out;
+    int ok = c1Compile(in, out);
+    fclose(f);
+    if (listing)
+        fclose(listing);
+    if (!ok)
+    {
+        remove(argv[4]);
+        fprintf(stderr, "c1: %s\n", out.error);
+        fprintf(stderr, "peak memory %u\n", out.peakMemory);
+        return 1;
+    }
+    printf("replaced %u, compiled %u methods (%u IL bytes) to %u code bytes, %u data bytes, %u patches\n", out.replaced, out.methods,
+           out.ilBytes, out.codeBytes, out.dataBytes, out.patches);
+    printf("setup %.1f ms, compile %.1f ms, write %.1f ms, peak memory %u KiB\n", out.ticksSetup / 1e6, out.ticksCompile / 1e6,
+           out.ticksWrite / 1e6, out.peakMemory >> 10);
+    printf("arena after setup %u KiB, after compile %u KiB, output %u KiB\n", out.memorySetup >> 10, out.memoryCompile >> 10, out.rplSize >> 10);
+    return 0;
+}
