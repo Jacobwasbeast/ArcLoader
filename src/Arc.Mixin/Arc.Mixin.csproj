@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Arc.Metadata\Arc.Metadata.csproj" />
+    <ProjectReference Include="..\Arc.Runtime\Arc.Runtime.csproj" />
+  </ItemGroup>
+</Project>

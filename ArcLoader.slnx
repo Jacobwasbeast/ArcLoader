@@ -1,5 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Arc.Metadata/Arc.Metadata.csproj" />
+    <Project Path="src/Arc.Runtime/Arc.Runtime.csproj" />
+    <Project Path="src/Arc.Mixin/Arc.Mixin.csproj" />
   </Folder>
 </Solution>

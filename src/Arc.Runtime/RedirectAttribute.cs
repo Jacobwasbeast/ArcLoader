@@ -1,0 +1,17 @@
+using System;
+
+namespace Arc;
+
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = true, Inherited = false)]
+public sealed class RedirectAttribute : Attribute
+{
+    public RedirectAttribute(string method, string target)
+    {
+        Method = method;
+        Target = target;
+    }
+
+    public string Method { get; }
+    public string Target { get; }
+    public int Ordinal { get; set; } = -1;
+}
