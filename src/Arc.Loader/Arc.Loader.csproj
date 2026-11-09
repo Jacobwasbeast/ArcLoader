@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Arc.Mixin\Arc.Mixin.csproj" />
+  </ItemGroup>
+</Project>

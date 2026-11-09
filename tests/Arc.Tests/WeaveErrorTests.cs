@@ -1,0 +1,58 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Arc.Loader;
+using Arc.Metadata;
+using Arc.Mixin;
+
+namespace Arc.Tests;
+
+public sealed class WeaveErrorTests
+{
+    private static Image Load(string name)
+    {
+        return Image.Read(name, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "fixtures", name + ".dll")));
+    }
+
+    [Fact]
+    public void TheWovenImageRoundTripsThroughTheReader()
+    {
+        Weaver weaver = new Weaver(Load("Arc.Tests.Target"));
+        weaver.AddMod("tests", Load("Arc.Tests.Mod"));
+        WeaveResult result = weaver.Weave();
+        Assert.True(result.Ok, string.Join("\n", result.Errors));
+        Image again = Image.Read("again", result.Image);
+        Arc.Metadata.Module m = new Arc.Metadata.Module(again);
+        Assert.NotNull(m.FindType("Arc.Tests.Target.Calculator"));
+        Assert.Equal(15, result.ChangedMethods.Count);
+    }
+
+    [Fact]
+    public void ManifestErrorsAreReported()
+    {
+        Assert.Throws<LoadException>(() => Manifest.Parse("{\"id\":\"Bad Id\",\"version\":\"1.0.0\"}", "x"));
+        Assert.Throws<LoadException>(() => Manifest.Parse("{\"id\":\"ok\",\"version\":\"one\"}", "x"));
+        Manifest m = Manifest.Parse("{\"id\":\"ok\",\"version\":\"1.2.3\",\"depends\":{\"arc\":\">=0.1.0 <1.0.0\"}}", "x");
+        Assert.Single(m.Depends);
+        Assert.True(VersionRange.Satisfies("0.5.0", m.Depends[0].Range));
+        Assert.False(VersionRange.Satisfies("1.0.0", m.Depends[0].Range));
+    }
+
+    [Fact]
+    public void PlannerOrdersByDependencyAndRejectsCycles()
+    {
+        ModEntry a = new ModEntry { Manifest = Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"depends\":{\"b\":\"*\"}}", "a"), Folder = "a" };
+        ModEntry b = new ModEntry { Manifest = Manifest.Parse("{\"id\":\"b\",\"version\":\"1.0.0\"}", "b"), Folder = "b" };
+        LoadPlan plan = Planner.Plan(new List<ModEntry>(), new List<ModEntry> { a, b }, "pc", new List<string>());
+        Assert.True(plan.Ok);
+        Assert.Equal("b", plan.Mods[0].Manifest.Id);
+        ModEntry c = new ModEntry { Manifest = Manifest.Parse("{\"id\":\"c\",\"version\":\"1.0.0\",\"depends\":{\"d\":\"*\"}}", "c"), Folder = "c" };
+        ModEntry d = new ModEntry { Manifest = Manifest.Parse("{\"id\":\"d\",\"version\":\"1.0.0\",\"depends\":{\"c\":\"*\"}}", "d"), Folder = "d" };
+        LoadPlan cyclic = Planner.Plan(new List<ModEntry>(), new List<ModEntry> { c, d }, "pc", new List<string>());
+        Assert.Contains(cyclic.Errors, e => e.Contains("cycle"));
+        ModEntry e1 = new ModEntry { Manifest = Manifest.Parse("{\"id\":\"e\",\"version\":\"1.0.0\",\"depends\":{\"f\":\">=2.0.0\"}}", "e"), Folder = "e" };
+        ModEntry f1 = new ModEntry { Manifest = Manifest.Parse("{\"id\":\"f\",\"version\":\"1.0.0\"}", "f"), Folder = "f" };
+        LoadPlan old = Planner.Plan(new List<ModEntry>(), new List<ModEntry> { e1, f1 }, "pc", new List<string>());
+        Assert.Contains(old.Errors, e => e.Contains("needs f >=2.0.0"));
+    }
+}

@@ -1,0 +1,215 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+
+namespace Arc.Loader;
+
+public static class Json
+{
+    public static object Parse(string text)
+    {
+        int at = 0;
+        object value = ParseValue(text, ref at);
+        SkipSpace(text, ref at);
+        if (at != text.Length)
+            throw new JsonException("unexpected text after the value at " + Where(text, at));
+        return value;
+    }
+
+    private static string Where(string text, int at)
+    {
+        int line = 1;
+        int col = 1;
+        for (int i = 0; i < at && i < text.Length; ++i)
+        {
+            if (text[i] == '\n')
+            {
+                ++line;
+                col = 1;
+            }
+            else
+                ++col;
+        }
+        return "line " + line + " column " + col;
+    }
+
+    private static void SkipSpace(string text, ref int at)
+    {
+        while (at < text.Length)
+        {
+            char c = text[at];
+            if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
+                ++at;
+            else if (c == '/' && at + 1 < text.Length && text[at + 1] == '/')
+            {
+                while (at < text.Length && text[at] != '\n')
+                    ++at;
+            }
+            else
+                break;
+        }
+    }
+
+    private static object ParseValue(string text, ref int at)
+    {
+        SkipSpace(text, ref at);
+        if (at >= text.Length)
+            throw new JsonException("unexpected end of text");
+        char c = text[at];
+        if (c == '{')
+            return ParseObject(text, ref at);
+        if (c == '[')
+            return ParseArray(text, ref at);
+        if (c == '"')
+            return ParseString(text, ref at);
+        if (c == 't' && Match(text, at, "true"))
+        {
+            at += 4;
+            return true;
+        }
+        if (c == 'f' && Match(text, at, "false"))
+        {
+            at += 5;
+            return false;
+        }
+        if (c == 'n' && Match(text, at, "null"))
+        {
+            at += 4;
+            return null;
+        }
+        if (c == '-' || (c >= '0' && c <= '9'))
+            return ParseNumber(text, ref at);
+        throw new JsonException("unexpected '" + c + "' at " + Where(text, at));
+    }
+
+    private static bool Match(string text, int at, string word)
+    {
+        return at + word.Length <= text.Length && string.CompareOrdinal(text, at, word, 0, word.Length) == 0;
+    }
+
+    private static Dictionary<string, object> ParseObject(string text, ref int at)
+    {
+        Dictionary<string, object> result = new Dictionary<string, object>();
+        ++at;
+        SkipSpace(text, ref at);
+        if (at < text.Length && text[at] == '}')
+        {
+            ++at;
+            return result;
+        }
+        while (true)
+        {
+            SkipSpace(text, ref at);
+            if (at >= text.Length || text[at] != '"')
+                throw new JsonException("expected a key at " + Where(text, at));
+            string key = ParseString(text, ref at);
+            SkipSpace(text, ref at);
+            if (at >= text.Length || text[at] != ':')
+                throw new JsonException("expected ':' at " + Where(text, at));
+            ++at;
+            result[key] = ParseValue(text, ref at);
+            SkipSpace(text, ref at);
+            if (at < text.Length && text[at] == ',')
+            {
+                ++at;
+                continue;
+            }
+            if (at < text.Length && text[at] == '}')
+            {
+                ++at;
+                return result;
+            }
+            throw new JsonException("expected ',' or '}' at " + Where(text, at));
+        }
+    }
+
+    private static List<object> ParseArray(string text, ref int at)
+    {
+        List<object> result = new List<object>();
+        ++at;
+        SkipSpace(text, ref at);
+        if (at < text.Length && text[at] == ']')
+        {
+            ++at;
+            return result;
+        }
+        while (true)
+        {
+            result.Add(ParseValue(text, ref at));
+            SkipSpace(text, ref at);
+            if (at < text.Length && text[at] == ',')
+            {
+                ++at;
+                continue;
+            }
+            if (at < text.Length && text[at] == ']')
+            {
+                ++at;
+                return result;
+            }
+            throw new JsonException("expected ',' or ']' at " + Where(text, at));
+        }
+    }
+
+    private static string ParseString(string text, ref int at)
+    {
+        StringBuilder sb = new StringBuilder();
+        ++at;
+        while (true)
+        {
+            if (at >= text.Length)
+                throw new JsonException("unterminated string");
+            char c = text[at++];
+            if (c == '"')
+                return sb.ToString();
+            if (c != '\\')
+            {
+                sb.Append(c);
+                continue;
+            }
+            if (at >= text.Length)
+                throw new JsonException("unterminated escape");
+            char e = text[at++];
+            switch (e)
+            {
+                case '"': sb.Append('"'); break;
+                case '\\': sb.Append('\\'); break;
+                case '/': sb.Append('/'); break;
+                case 'b': sb.Append('\b'); break;
+                case 'f': sb.Append('\f'); break;
+                case 'n': sb.Append('\n'); break;
+                case 'r': sb.Append('\r'); break;
+                case 't': sb.Append('\t'); break;
+                case 'u':
+                {
+                    if (at + 4 > text.Length)
+                        throw new JsonException("bad unicode escape");
+                    int v = 0;
+                    for (int i = 0; i < 4; ++i)
+                    {
+                        char h = text[at + i];
+                        int d = h >= '0' && h <= '9' ? h - '0' : h >= 'a' && h <= 'f' ? h - 'a' + 10 : h >= 'A' && h <= 'F' ? h - 'A' + 10 : -1;
+                        if (d < 0)
+                            throw new JsonException("bad unicode escape");
+                        v = v * 16 + d;
+                    }
+                    at += 4;
+                    sb.Append((char)v);
+                    break;
+                }
+                default:
+                    throw new JsonException("bad escape \\" + e);
+            }
+        }
+    }
+
+    private static double ParseNumber(string text, ref int at)
+    {
+        int start = at;
+        if (text[at] == '-')
+            ++at;
+        while (at < text.Length && ((text[at] >= '0' && text[at] <= '9') || text[at] == '.' || text[at] == 'e' || text[at] == 'E' || text[at] == '+' || text[at] == '-'))
+            ++at;
+        return double.Parse(text.Substring(start, at - start), NumberStyles.Float, CultureInfo.InvariantCulture);
+    }
+}

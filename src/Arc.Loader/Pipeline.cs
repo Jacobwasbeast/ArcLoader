@@ -1,0 +1,90 @@
+using System.Collections.Generic;
+using System.Text;
+using Arc.Metadata;
+using Arc.Mixin;
+
+namespace Arc.Loader;
+
+public static class Pipeline
+{
+    public static WeaveResult Weave(string gameName, byte[] game, LoadPlan plan)
+    {
+        Weaver weaver = new Weaver(Image.Read(gameName, game));
+        for (int i = 0; i < plan.Mods.Count; ++i)
+        {
+            ModEntry e = plan.Mods[i];
+            if (e.Assembly != null)
+                weaver.AddMod(e.Manifest.Id, Image.Read(e.Manifest.Id, e.Assembly));
+        }
+        return weaver.Weave();
+    }
+
+    public static WeaveResult WeaveBundled(string gameName, byte[] game, string[] aliases, LoadPlan plan, List<byte[]> modImages, string gameDir = null, string configDir = null)
+    {
+        Weaver weaver = new Weaver(Image.Read(gameName, game));
+        for (int i = 0; i < aliases.Length; ++i)
+            weaver.AliasGame(aliases[i]);
+        List<BootEntry> boot = new List<BootEntry>();
+        Image bundle = null;
+        for (int i = 0; i < plan.Mods.Count; ++i)
+        {
+            ModEntry e = plan.Mods[i];
+            Image image = null;
+            if (e.BuiltIn)
+            {
+                if (bundle == null)
+                {
+                    bundle = Image.Read(gameName, game);
+                    weaver.AddMod(e.Manifest.Id, bundle);
+                }
+                image = bundle;
+            }
+            else if (e.Assembly != null)
+            {
+                image = Image.Read(e.Manifest.Id, e.Assembly);
+                modImages.Add(e.Assembly);
+                weaver.AddMod(e.Manifest.Id, image);
+            }
+            else if (e.Manifest.Entrypoints.Count != 0)
+                throw new LoadException(e.Manifest.Id + ": entrypoints need an assembly");
+            boot.Add(new BootEntry
+            {
+                Id = e.Manifest.Id,
+                Name = e.Manifest.Name,
+                Version = e.Manifest.Version,
+                Description = e.Manifest.Description,
+                Folder = e.Folder,
+                Authors = string.Join("\n", e.Manifest.Authors),
+                Entrypoints = e.Manifest.Entrypoints,
+                Assembly = image,
+            });
+        }
+        weaver.Bootstrap(boot, gameDir, configDir);
+        return weaver.Weave();
+    }
+
+    public static ulong Hash(ulong h, byte[] data)
+    {
+        for (int i = 0; i < data.Length; ++i)
+        {
+            h ^= data[i];
+            h *= 0x100000001b3UL;
+        }
+        return h;
+    }
+
+    public static ulong CacheKey(byte[] game, LoadPlan plan)
+    {
+        ulong h = 0xcbf29ce484222325UL;
+        h = Hash(h, Encoding.UTF8.GetBytes(ArcVersion.Value));
+        h = Hash(h, game);
+        for (int i = 0; i < plan.Mods.Count; ++i)
+        {
+            ModEntry e = plan.Mods[i];
+            h = Hash(h, Encoding.UTF8.GetBytes(e.Manifest.Id + "@" + e.Manifest.Version));
+            if (e.Assembly != null)
+                h = Hash(h, e.Assembly);
+        }
+        return h;
+    }
+}

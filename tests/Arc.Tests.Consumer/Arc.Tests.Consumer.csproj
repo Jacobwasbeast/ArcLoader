@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Arc.Tests.Mod\Arc.Tests.Mod.csproj" />
+  </ItemGroup>
+</Project>

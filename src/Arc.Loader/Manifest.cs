@@ -1,0 +1,146 @@
+using System.Collections.Generic;
+
+namespace Arc.Loader;
+
+public sealed class Manifest
+{
+    public string Id;
+    public string Name;
+    public string Version;
+    public string Description;
+    public string Assembly;
+    public string Environment = "*";
+    public List<string> Authors = new List<string>();
+    public List<KeyValuePair<string, string>> Entrypoints = new List<KeyValuePair<string, string>>();
+    public List<Dependency> Depends = new List<Dependency>();
+    public List<string> Platforms = new List<string>();
+
+    public static Manifest Parse(string text, string where)
+    {
+        object root;
+        try
+        {
+            root = Json.Parse(text);
+        }
+        catch (JsonException e)
+        {
+            throw new LoadException(where + ": " + e.Message);
+        }
+        if (!(root is Dictionary<string, object> obj))
+            throw new LoadException(where + ": the manifest must be a JSON object");
+        Manifest m = new Manifest();
+        m.Id = Text(obj, "id", where, true);
+        m.Name = Text(obj, "name", where, false) ?? m.Id;
+        m.Version = Text(obj, "version", where, true);
+        m.Description = Text(obj, "description", where, false) ?? "";
+        m.Assembly = Text(obj, "assembly", where, false);
+        if (obj.TryGetValue("schemaVersion", out object schema) && schema != null && !(schema is double d && d == 1.0))
+            throw new LoadException(where + ": schemaVersion must be 1");
+        m.Environment = Text(obj, "environment", where, false) ?? "*";
+        if (m.Environment != "*" && m.Environment != "client" && m.Environment != "server")
+            throw new LoadException(where + ": environment must be \"*\", \"client\" or \"server\"");
+        AddAuthors(m, obj, where);
+        AddEntrypoints(m, obj, where);
+        if (!ValidId(m.Id))
+            throw new LoadException(where + ": id \"" + m.Id + "\" must be lower case letters, digits, '-' or '_'");
+        if (!SemVer.TryParse(m.Version, out _))
+            throw new LoadException(where + ": version \"" + m.Version + "\" is not a version like 1.2.0");
+        AddDeps(m, obj, "depends", false, where);
+        AddDeps(m, obj, "suggests", true, where);
+        if (obj.TryGetValue("platforms", out object p) && p != null)
+        {
+            if (!(p is List<object> list))
+                throw new LoadException(where + ": platforms must be a list");
+            for (int i = 0; i < list.Count; ++i)
+                m.Platforms.Add(list[i] as string ?? throw new LoadException(where + ": platforms must hold names"));
+        }
+        if (m.Entrypoints.Count != 0 && m.Assembly == null)
+            throw new LoadException(where + ": entrypoints need an assembly");
+        return m;
+    }
+
+    public bool RunsIn(bool dedicatedServer)
+    {
+        return Environment == "*" || Environment == (dedicatedServer ? "server" : "client");
+    }
+
+    private static void AddAuthors(Manifest m, Dictionary<string, object> obj, string where)
+    {
+        if (!obj.TryGetValue("authors", out object a) || a == null)
+            return;
+        if (!(a is List<object> list))
+            throw new LoadException(where + ": authors must be a list");
+        for (int i = 0; i < list.Count; ++i)
+        {
+            if (list[i] is string name)
+                m.Authors.Add(name);
+            else if (list[i] is Dictionary<string, object> person && person.TryGetValue("name", out object n) && n is string personName)
+                m.Authors.Add(personName);
+            else
+                throw new LoadException(where + ": each author must be a name or an object with a name");
+        }
+    }
+
+    private static void AddEntrypoints(Manifest m, Dictionary<string, object> obj, string where)
+    {
+        if (!obj.TryGetValue("entrypoints", out object e) || e == null)
+            return;
+        if (!(e is Dictionary<string, object> keys))
+            throw new LoadException(where + ": entrypoints must map keys such as \"main\" to lists of classes");
+        foreach (KeyValuePair<string, object> key in keys)
+        {
+            if (!(key.Value is List<object> list))
+                throw new LoadException(where + ": entrypoints." + key.Key + " must be a list");
+            for (int i = 0; i < list.Count; ++i)
+            {
+                string type = list[i] as string;
+                if (type == null && list[i] is Dictionary<string, object> entry && entry.TryGetValue("value", out object v))
+                    type = v as string;
+                if (string.IsNullOrEmpty(type))
+                    throw new LoadException(where + ": entrypoints." + key.Key + " must hold class names");
+                m.Entrypoints.Add(new KeyValuePair<string, string>(key.Key, type));
+            }
+        }
+    }
+
+    private static void AddDeps(Manifest m, Dictionary<string, object> obj, string key, bool optional, string where)
+    {
+        if (!obj.TryGetValue(key, out object d) || d == null)
+            return;
+        if (!(d is Dictionary<string, object> deps))
+            throw new LoadException(where + ": " + key + " must map mod ids to versions");
+        foreach (KeyValuePair<string, object> e in deps)
+        {
+            string range = e.Value as string ?? throw new LoadException(where + ": the version range for " + e.Key + " must be text");
+            if (!VersionRange.Valid(range))
+                throw new LoadException(where + ": bad version range \"" + range + "\" for " + e.Key);
+            m.Depends.Add(new Dependency { Id = e.Key, Range = range, Optional = optional });
+        }
+    }
+
+    private static string Text(Dictionary<string, object> obj, string key, string where, bool required)
+    {
+        if (!obj.TryGetValue(key, out object v) || v == null)
+        {
+            if (required)
+                throw new LoadException(where + ": missing \"" + key + "\"");
+            return null;
+        }
+        if (!(v is string s))
+            throw new LoadException(where + ": \"" + key + "\" must be text");
+        return s;
+    }
+
+    public static bool ValidId(string id)
+    {
+        if (string.IsNullOrEmpty(id) || id.Length > 64)
+            return false;
+        for (int i = 0; i < id.Length; ++i)
+        {
+            char c = id[i];
+            if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_'))
+                return false;
+        }
+        return true;
+    }
+}
