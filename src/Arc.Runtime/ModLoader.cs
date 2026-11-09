@@ -10,13 +10,20 @@ public static class ModLoader
     private static bool sBootstrapped;
     private static ILogSink sLog;
 
-    internal static List<ModContainer> Mods => sMods;
+    internal static List<ModContainer> Mods
+    {
+        get
+        {
+            EnsureRegistered();
+            return sMods;
+        }
+    }
     internal static EnvType Environment { get; private set; } = EnvType.CLIENT;
     internal static string GameDir { get; private set; } = "";
     internal static string ConfigDir { get; private set; } = "config";
 
     public static bool Initialised => sInitialised;
-    public static int Count => sMods.Count;
+    public static int Count => Mods.Count;
 
     public static bool HasLog => sLog != null;
 
@@ -63,12 +70,25 @@ public static class ModLoader
     {
     }
 
+    public static void BootstrapEntrypoints()
+    {
+    }
+
     internal static ModContainer Find(string id)
     {
-        for (int i = 0; i < sMods.Count; ++i)
-            if (sMods[i].getMetadata().getId() == id)
-                return sMods[i];
+        List<ModContainer> mods = Mods;
+        for (int i = 0; i < mods.Count; ++i)
+            if (mods[i].getMetadata().getId() == id)
+                return mods[i];
         return null;
+    }
+
+    private static void EnsureRegistered()
+    {
+        if (sBootstrapped)
+            return;
+        sBootstrapped = true;
+        Bootstrap();
     }
 
     public static void InitializeAll()
@@ -76,11 +96,8 @@ public static class ModLoader
         if (sInitialised)
             return;
         sInitialised = true;
-        if (!sBootstrapped)
-        {
-            sBootstrapped = true;
-            Bootstrap();
-        }
+        EnsureRegistered();
+        BootstrapEntrypoints();
         Log.Info("arcloader", "loading " + sMods.Count + " mods");
         Run("main");
         Run(Environment == EnvType.SERVER ? "server" : "client");

@@ -363,7 +363,7 @@ public sealed class Weaver
         {
             try
             {
-                result.ChangedMethods.Add(WriteBootstrap());
+                WriteBootstrap(result.ChangedMethods);
             }
             catch (WeaveException e)
             {
@@ -392,12 +392,13 @@ public sealed class Weaver
         return false;
     }
 
-    private uint WriteBootstrap()
+    private void WriteBootstrap(List<uint> changed)
     {
         TypeInfo loader = mGame.FindType("Arc.ModLoader");
         if (loader == null)
             throw new WeaveException("Arc.ModLoader is not part of " + mGame.AssemblyName);
         uint boot = 0;
+        uint bootEntrypoints = 0;
         uint register = 0;
         uint addEntrypoint = 0;
         uint setPaths = 0;
@@ -407,6 +408,8 @@ public sealed class Weaver
             int count = mGame.MethodSignature(row).Params.Length;
             if (name == "Bootstrap" && count == 0)
                 boot = row;
+            else if (name == "BootstrapEntrypoints" && count == 0)
+                bootEntrypoints = row;
             else if (name == "Register" && count == 6)
                 register = row;
             else if (name == "AddEntrypoint" && count == 3)
@@ -414,9 +417,10 @@ public sealed class Weaver
             else if (name == "SetPaths" && count == 2)
                 setPaths = row;
         }
-        if (boot == 0 || register == 0 || addEntrypoint == 0 || setPaths == 0)
-            throw new WeaveException("Arc.ModLoader is missing Bootstrap(), Register(), AddEntrypoint() or SetPaths()");
+        if (boot == 0 || bootEntrypoints == 0 || register == 0 || addEntrypoint == 0 || setPaths == 0)
+            throw new WeaveException("Arc.ModLoader is missing Bootstrap(), BootstrapEntrypoints(), Register(), AddEntrypoint() or SetPaths()");
         MethodBody body = new MethodBody { MaxStack = 6, InitLocals = false };
+        MethodBody entries = new MethodBody { MaxStack = 3, InitLocals = false };
         if (mBootGameDir != null || mBootConfigDir != null)
         {
             body.Code.Add(Text(mBootGameDir ?? ""));
@@ -435,15 +439,18 @@ public sealed class Weaver
             body.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, register)));
             for (int p = 0; p < e.Entrypoints.Count; ++p)
             {
-                body.Code.Add(Text(e.Id));
-                body.Code.Add(Text(e.Entrypoints[p].Key));
-                body.Code.Add(Instr.Tok(OpCodes.Newobj, EntryCtor(e, e.Entrypoints[p].Key, e.Entrypoints[p].Value)));
-                body.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, addEntrypoint)));
+                entries.Code.Add(Text(e.Id));
+                entries.Code.Add(Text(e.Entrypoints[p].Key));
+                entries.Code.Add(Instr.Tok(OpCodes.Newobj, EntryCtor(e, e.Entrypoints[p].Key, e.Entrypoints[p].Value)));
+                entries.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, addEntrypoint)));
             }
         }
         body.Code.Add(Instr.Op(OpCodes.Ret));
+        entries.Code.Add(Instr.Op(OpCodes.Ret));
         mGame.Image.SetBody(boot, body.Encode());
-        return boot;
+        mGame.Image.SetBody(bootEntrypoints, entries.Encode());
+        changed.Add(boot);
+        changed.Add(bootEntrypoints);
     }
 
     private Instr Text(string s)
