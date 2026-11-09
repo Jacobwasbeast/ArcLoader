@@ -1021,8 +1021,43 @@ void finishTypes(Compiler& c)
     }
 }
 
+static const uint32_t kVeneerLis = (15u << 26) | (12u << 21);
+static const uint32_t kVeneerAddi = (14u << 26) | (12u << 21) | (12u << 16);
+static const uint32_t kMtctrR12 = 0x7D8903A6u;
+static const uint32_t kBctr = 0x4E800420u;
+
+static uint32_t farVeneer(Compiler& c, uint32_t target, Vec<NewReloc>& textRelocs, Vec<uint32_t>& targets, Vec<uint32_t>& offsets)
+{
+    for (uint32_t i = 0; i < targets.count; ++i)
+        if (targets[i] == target)
+            return offsets[i];
+    uint32_t at = c.out.code.count * 4;
+    uint32_t base = c.out.textBase + at;
+    c.out.code.push(kVeneerLis | (((target >> 16) + ((target & 0x8000) ? 1 : 0)) & 0xFFFF));
+    c.out.code.push(kVeneerAddi | (target & 0xFFFF));
+    c.out.code.push(kMtctrR12);
+    c.out.code.push(kBctr);
+    textRelocs.push(NewReloc{base + 2, kRelHa, target});
+    textRelocs.push(NewReloc{base + 6, kRelLo, target});
+    targets.push(target);
+    offsets.push(at);
+    return at;
+}
+
+static void entryVeneer(Compiler& c, uint32_t at, Method* m)
+{
+    c.out.code[at / 4] = kVeneerLis;
+    c.out.code[at / 4 + 1] = kVeneerAddi;
+    c.out.code[at / 4 + 2] = kMtctrR12;
+    c.out.code[at / 4 + 3] = kBctr;
+    c.out.codeFix.push(Fix{at, fxHa, 0, m});
+    c.out.codeFix.push(Fix{at + 4, fxLo, 0, m});
+}
+
 static void resolveFixes(Compiler& c, Vec<NewReloc>& textRelocs, Vec<NewReloc>& dataRelocs)
 {
+    Vec<uint32_t> veneerTargets;
+    Vec<uint32_t> veneerOffsets;
     for (uint32_t i = 0; i < c.out.codeFix.count; ++i)
     {
         const Fix& f = c.out.codeFix[i];
@@ -1037,7 +1072,12 @@ static void resolveFixes(Compiler& c, Vec<NewReloc>& textRelocs, Vec<NewReloc>& 
             {
                 int32_t disp = (int32_t)(target - here);
                 if (disp < -0x2000000 || disp >= 0x2000000)
-                    fail("call target out of branch range");
+                {
+                    uint32_t at = farVeneer(c, target, textRelocs, veneerTargets, veneerOffsets);
+                    disp = (int32_t)(c.out.textBase + at - here);
+                    if (disp < -0x2000000 || disp >= 0x2000000)
+                        fail("call target out of branch range");
+                }
                 c.out.code[f.at / 4] = (word & 0xFC000003u) | ((uint32_t)disp & 0x03FFFFFCu);
                 break;
             }
@@ -1180,6 +1220,9 @@ static int run(const C1Input& in, C1Output& out)
         }
     }
     out.replaced = work.count;
+    uint32_t entryVeneers = c->out.code.count * 4;
+    for (uint32_t i = 0; i < work.count * 4; ++i)
+        c->out.code.push(0x60000000u);
     uint64_t t1 = in.ticks();
     out.ticksSetup = t1 - t0;
     out.memorySetup = gArena->used;
@@ -1207,7 +1250,13 @@ static int run(const C1Input& in, C1Output& out)
         uint32_t to = c->out.textBase + m->codeOffset;
         int32_t disp = (int32_t)(to - from);
         if (disp < -0x2000000 || disp >= 0x2000000)
-            fail("woven method entry is out of branch range:", m->key);
+        {
+            uint32_t at = entryVeneers + i * 16;
+            entryVeneer(*c, at, m);
+            disp = (int32_t)(c->out.textBase + at - from);
+            if (disp < -0x2000000 || disp >= 0x2000000)
+                fail("woven method entry is out of branch range:", m->key);
+        }
         c->out.patches.push(Patch{from, 0x48000000u | ((uint32_t)disp & 0x03FFFFFCu), 0, true, false});
     }
 

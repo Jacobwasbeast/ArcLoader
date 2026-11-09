@@ -674,6 +674,22 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         callMethod(g, ctor);
         return true;
     }
+    if (sameText(k, "System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject") && argc == 1)
+    {
+        SType a = pop(g);
+        Type* made = a.t;
+        if (!made || made == t->params[0] || made->kind != kClass || made->isAbstract || made->isInterface || made->isString || made->isDelegate)
+            fail("GetUninitializedObject needs typeof of a concrete class in", g.m->key);
+        uint32_t d = g.stack.count;
+        g.c->instantiate(made);
+        requireLayout(made);
+        push(g, SType{skRef, made});
+        li32(g, 3, (int32_t)made->size);
+        loadAddr(g, 4, g.c->rtOf(made));
+        callAbs(g, g.c->rt.newObj);
+        stw(g, 3, (int32_t)slotAt(g, d));
+        return true;
+    }
     if (sameText(k, "System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference") && t->margCount == 1)
     {
         pop(g);
@@ -941,11 +957,84 @@ static bool interlocked(G& g, Method* t, uint32_t argc)
     return true;
 }
 
+static int32_t intSlot(G& g, uint32_t depth)
+{
+    return (int32_t)slotAt(g, depth) + (g.stack[depth].k == skI8 ? 4 : 0);
+}
+
+static void callVariadic(G& g, uint32_t addr)
+{
+    put(g, (19u << 26) | (6u << 21) | (6u << 16) | (6u << 11) | (193u << 1));
+    callAbs(g, addr);
+}
+
 static void mdArray(G& g, Method* target, bool isNew)
 {
     Type* arr = target->owner;
-    (void)arr;
-    fail("multi-dimensional arrays are not supported in", g.m->key);
+    Type* elem = arr->elem;
+    uint32_t rank = arr->rank;
+    uint32_t es = valueSize(elem);
+    if (rank > 5)
+        fail("multi-dimensional arrays above rank 5 are not supported in", g.m->key);
+    if (elem->kind == kValue && es > 128 && containsRefs(elem))
+        fail("multi-dimensional arrays of large structs with references are not supported in", g.m->key);
+    if (isNew)
+    {
+        if (target->paramCount != rank)
+            fail("multi-dimensional arrays with lower bounds are not supported in", g.m->key);
+        uint32_t base = g.stack.count - rank;
+        for (uint32_t i = 0; i < rank; ++i)
+            lwz(g, 6 + i, intSlot(g, base + i));
+        loadAddr(g, 3, g.c->rtOf(arrayOf(elem)));
+        li32(g, 4, (int32_t)es);
+        li32(g, 5, (int32_t)rank);
+        callVariadic(g, helperAddr("rt_md_new"));
+        for (uint32_t i = 0; i < rank; ++i)
+            pop(g);
+        uint32_t d = g.stack.count;
+        push(g, SType{skRef, arr});
+        stw(g, 3, (int32_t)slotAt(g, d));
+        return;
+    }
+    bool set = sameText(target->name, "Set");
+    bool get = sameText(target->name, "Get");
+    uint32_t base = g.stack.count - rank - (set ? 1 : 0) - 1;
+    lwz(g, 3, (int32_t)slotAt(g, base));
+    li32(g, 4, (int32_t)es);
+    li32(g, 5, (int32_t)rank);
+    for (uint32_t i = 0; i < rank; ++i)
+        lwz(g, 6 + i, intSlot(g, base + 1 + i));
+    callVariadic(g, helperAddr("rt_md_addr"));
+    mr(g, 11, 3);
+    if (set)
+    {
+        storeTyped(g, elem, 11, 0, base + 1 + rank, false);
+        if (isRef(elem))
+        {
+            mr(g, 3, 11);
+            callAbs(g, g.c->rt.wbAny);
+        }
+        else if (elem->kind == kValue && containsRefs(elem))
+        {
+            mr(g, 3, 11);
+            li32(g, 4, (int32_t)es);
+            callAbs(g, g.c->rt.wbRange);
+        }
+        for (uint32_t i = 0; i < rank + 2; ++i)
+            pop(g);
+        return;
+    }
+    for (uint32_t i = 0; i < rank + 1; ++i)
+        pop(g);
+    uint32_t d = g.stack.count;
+    if (get)
+    {
+        push(g, stOf(elem));
+        loadTyped(g, elem, 11, 0, d);
+        return;
+    }
+    push(g, SType{skPtr, byRefOf(elem)});
+    stw(g, 11, (int32_t)slotAt(g, d));
 }
 
 void emitCall(G& g, Method* target, bool isNew, bool isVirt)
@@ -954,7 +1043,7 @@ void emitCall(G& g, Method* target, bool isNew, bool isVirt)
     g.constrained = 0;
     uint32_t argc = target->paramCount + (target->isStatic || isNew ? 0 : 1);
     const char* ownerName = fullName(target->owner);
-    if (target->owner == g.c->w->array && (sameText(target->name, "Get") || sameText(target->name, "Set") || sameText(target->name, "Address")))
+    if (target->owner->kind == kMdArray)
     {
         mdArray(g, target, isNew);
         return;

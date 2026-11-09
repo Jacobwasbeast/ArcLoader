@@ -1249,6 +1249,37 @@ static bool sameMethodSig(Assembly* a, Blob sa, Assembly* b, Blob sb)
     return true;
 }
 
+static Method* mdArrayMethod(Type* arr, const char* name, Assembly* a, Blob sig, const GenCtx* ctx)
+{
+    SigReader r{sig.at, sig.at + sig.size};
+    uint8_t conv = r.byte();
+    uint32_t n = r.compressed();
+    Text key;
+    key.add(arr->key);
+    key.add("::");
+    key.add(name);
+    key.addChar('/');
+    key.addU32(n);
+    Method* found = (Method*)gWorld->methodByKey.get(key.data);
+    if (found)
+        return found;
+    Method* m = (Method*)alloc(sizeof(Method));
+    zeroBytes(m, sizeof(Method));
+    m->owner = arr;
+    m->asmb = a;
+    m->name = name;
+    m->key = key.intern();
+    m->hasThis = (conv & 0x20) != 0;
+    m->compileIndex = -1;
+    m->ret = typeFromSig(r, a, ctx);
+    m->params = allocArray<Type*>(n + 1);
+    m->paramCount = n;
+    for (uint32_t i = 0; i < n; ++i)
+        m->params[i] = typeFromSig(r, a, ctx);
+    gWorld->methodByKey.put(m->key, m);
+    return m;
+}
+
 static Method* memberMethod(Assembly* a, uint32_t row, const GenCtx* ctx, Type** margs, uint32_t margCount)
 {
     const char* name = a->str(a->col(tMemberRef, row, 1));
@@ -1264,6 +1295,8 @@ static Method* memberMethod(Assembly* a, uint32_t row, const GenCtx* ctx, Type**
     if (!(ptoken >> 24))
         fail("method reference with an unsupported parent:", name);
     ptype = typeFromToken(a, ptoken, ctx);
+    if (ptype->kind == kMdArray)
+        return mdArrayMethod(ptype, name, a, a->blob(a->col(tMemberRef, row, 2)), ctx);
     Type* start;
     if (ptype->kind == kArray || ptype->kind == kMdArray)
         start = gWorld->array;
