@@ -12,4 +12,10 @@ public class Widget
         Name = name;
         Log.Add("ctor");
     }
+
+    public void AddParts(List<string> parts)
+    {
+        foreach (string part in parts)
+            Log.Add(part);
+    }
 }

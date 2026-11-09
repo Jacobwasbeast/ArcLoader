@@ -10,4 +10,10 @@ public static class WidgetMixin
     {
         self.Log.Add("mixin saw " + self.Name);
     }
+
+    [Inject("AddParts", At.Return)]
+    public static void PartsAdded(Widget self, System.Collections.Generic.List<string> parts, ref CallbackInfo ci)
+    {
+        self.Log.Add("parts added " + parts.Count);
+    }
 }

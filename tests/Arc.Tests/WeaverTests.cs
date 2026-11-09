@@ -139,6 +139,15 @@ public sealed class WeaverTests
     }
 
     [Fact]
+    public void ReturnAfterAFinallyRunsOutsideTheHandler()
+    {
+        object widget = mW.New("Widget", "w");
+        mW.Call(widget, "AddParts", new List<string> { "a", "b" });
+        List<string> log = (List<string>)widget.GetType().GetField("Log").GetValue(widget);
+        Assert.Equal(new[] { "ctor", "mixin saw w", "a", "b", "parts added 2" }, log.ToArray());
+    }
+
+    [Fact]
     public void OverloadsAreChosenBySelectorOrHandler()
     {
         object o = mW.New("Overloads");

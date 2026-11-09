@@ -781,6 +781,10 @@ public sealed class Weaver
                     cl.HandlerStart = first;
                 if (cl.FilterStart == at)
                     cl.FilterStart = first;
+                if (cl.TryEnd == at)
+                    cl.TryEnd = first;
+                if (cl.HandlerEnd == at)
+                    cl.HandlerEnd = first;
             }
         }
         body.Code.InsertRange(index, code);

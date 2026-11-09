@@ -24,7 +24,7 @@ public sealed class WeaveErrorTests
         Image again = Image.Read("again", result.Image);
         Arc.Metadata.Module m = new Arc.Metadata.Module(again);
         Assert.NotNull(m.FindType("Arc.Tests.Target.Calculator"));
-        Assert.Equal(15, result.ChangedMethods.Count);
+        Assert.Equal(16, result.ChangedMethods.Count);
     }
 
     [Fact]
