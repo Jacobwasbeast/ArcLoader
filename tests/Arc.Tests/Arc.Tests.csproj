@@ -14,8 +14,9 @@
     <ProjectReference Include="..\Arc.Tests.Target\Arc.Tests.Target.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\Arc.Tests.Mod\Arc.Tests.Mod.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\Arc.Tests.Consumer\Arc.Tests.Consumer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\Arc.Tests.BadRedirect\Arc.Tests.BadRedirect.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <Target Name="ArcCopyFixtures" AfterTargets="Build">
-    <Copy SourceFiles="..\Arc.Tests.Target\bin\$(Configuration)\net10.0\Arc.Tests.Target.dll;..\Arc.Tests.Mod\bin\$(Configuration)\net10.0\Arc.Tests.Mod.dll;..\Arc.Tests.Consumer\bin\$(Configuration)\net10.0\Arc.Tests.Consumer.dll" DestinationFolder="$(OutDir)fixtures" />
+    <Copy SourceFiles="..\Arc.Tests.Target\bin\$(Configuration)\net10.0\Arc.Tests.Target.dll;..\Arc.Tests.Mod\bin\$(Configuration)\net10.0\Arc.Tests.Mod.dll;..\Arc.Tests.Consumer\bin\$(Configuration)\net10.0\Arc.Tests.Consumer.dll;..\Arc.Tests.BadRedirect\bin\$(Configuration)\net10.0\Arc.Tests.BadRedirect.dll" DestinationFolder="$(OutDir)fixtures" />
   </Target>
 </Project>

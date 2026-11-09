@@ -28,6 +28,16 @@ public sealed class WeaveErrorTests
     }
 
     [Fact]
+    public void RedirectHandlerParameterTypesMustMatchTheCall()
+    {
+        Weaver weaver = new Weaver(Load("Arc.Tests.Target"));
+        weaver.AddMod("bad", Load("Arc.Tests.BadRedirect"));
+        WeaveResult result = weaver.Weave();
+        Assert.False(result.Ok);
+        Assert.Contains(result.Errors, e => e.Contains("parameter 1 is long, the call passes int"));
+    }
+
+    [Fact]
     public void ManifestErrorsAreReported()
     {
         Assert.Throws<LoadException>(() => Manifest.Parse("{\"id\":\"Bad Id\",\"version\":\"1.0.0\"}", "x"));

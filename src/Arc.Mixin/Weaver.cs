@@ -888,11 +888,24 @@ public sealed class Weaver
         if (h.Params.Length != expectCount)
             throw new WeaveException("redirect handler takes " + h.Params.Length + " parameters, the call passes " + expectCount);
         string ret = newobj ? owner : sig.Return.Describe(mGame);
-        if (h.Return.Describe(mm) != ret)
+        if (h.Return.Describe(mm) != ret && !IsGenericPlaceholder(ret))
             throw new WeaveException("redirect handler must return " + ret);
+        int offset = expectCount - sig.Params.Length;
+        for (int i = 0; i < sig.Params.Length; ++i)
+        {
+            string passed = sig.Params[i].Describe(mGame);
+            string taken = h.Params[i + offset].Describe(mm);
+            if (taken != passed && !IsGenericPlaceholder(passed))
+                throw new WeaveException("redirect handler parameter " + (i + offset + 1) + " is " + taken + ", the call passes " + passed);
+        }
         site.Code = OpCodes.Call;
         site.Value = mImport.ImportMethod(mm, inj.Handler);
         c.ExtraStack = System.Math.Max(c.ExtraStack, 1);
+    }
+
+    private static bool IsGenericPlaceholder(string type)
+    {
+        return type.IndexOf('!') >= 0;
     }
 
     private bool IsValueTypeToken(uint token)
