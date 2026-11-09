@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Arc.Runtime\Arc.Runtime.csproj" />
+    <Reference Include="LCEReborn.Game">
+      <HintPath>$(ArcGameDir)\LCEReborn.Game.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

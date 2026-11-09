@@ -1,0 +1,66 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Runtime.Loader;
+using Arc;
+using Arc.Loader;
+using Arc.Mixin;
+
+namespace Arc.Host;
+
+public sealed class GameContext : AssemblyLoadContext
+{
+    private readonly string mGameDir;
+    private readonly Dictionary<string, byte[]> mInMemory = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> mFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    public GameContext(string gameDir) : base("arc-game", false)
+    {
+        mGameDir = gameDir;
+    }
+
+    public void AddImage(string name, byte[] image)
+    {
+        mInMemory[name] = image;
+    }
+
+    public void AddFile(string name, string path)
+    {
+        mFiles[name] = path;
+    }
+
+    protected override Assembly Load(AssemblyName name)
+    {
+        if (name.Name == "Arc.Runtime")
+            return null;
+        if (mInMemory.TryGetValue(name.Name, out byte[] image))
+            return LoadFromStream(new MemoryStream(image));
+        if (mFiles.TryGetValue(name.Name, out string file))
+            return LoadFromAssemblyPath(Path.GetFullPath(file));
+        string local = Path.Combine(mGameDir, name.Name + ".dll");
+        if (File.Exists(local))
+            return LoadFromAssemblyPath(Path.GetFullPath(local));
+        return null;
+    }
+
+    protected override IntPtr LoadUnmanagedDll(string name)
+    {
+        string[] candidates =
+        {
+            name, name + ".dll", "lib" + name + ".so", "lib" + name + ".dylib", name + ".so",
+        };
+        for (int i = 0; i < candidates.Length; ++i)
+        {
+            string path = Path.Combine(mGameDir, candidates[i]);
+            if (File.Exists(path))
+                return NativeLibrary.Load(path);
+            string rid = Path.Combine(mGameDir, "runtimes", RuntimeInformation.RuntimeIdentifier, "native", candidates[i]);
+            if (File.Exists(rid))
+                return NativeLibrary.Load(rid);
+        }
+        return IntPtr.Zero;
+    }
+}
+

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "selftest",
+  "name": "Arc Self Test",
+  "version": "1.0.0",
+  "description": "Checks the loader and the mod compiler: language features and every mixin kind",
+  "assembly": "ArcSelfTest.dll",
+  "entrypoints": {
+    "main": ["ArcSelfTest.SelfTest"]
+  },
+  "depends": { "arcloader": ">=0.1.0" }
+}

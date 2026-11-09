@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ArcLoader</AssemblyName>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.Runtime.TieredCompilation.CallCountingDelayMs" Value="0" />
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+    <RuntimeHostConfigurationOption Include="System.GC.LOHThreshold" Value="8388608" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Arc.Loader\Arc.Loader.csproj" />
+    <ProjectReference Include="..\Arc.Runtime\Arc.Runtime.csproj" />
+    <ProjectReference Include="..\Arc.Game\Arc.Game.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <Target Name="ArcCopyBuiltin" AfterTargets="Build">
+    <Copy SourceFiles="..\Arc.Game\bin\$(Configuration)\net10.0\Arc.Game.dll" DestinationFolder="$(OutDir)builtin" />
+  </Target>
+</Project>
