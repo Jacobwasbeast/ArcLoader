@@ -10,8 +10,8 @@ namespace Arc.Host;
 
 public static class Program
 {
-    private const string GameAssembly = "LCEReborn.Game";
-    private static readonly string[] sBundledAliases = { "LCEReborn.Game", "Arc.Runtime", "Arc.Game" };
+    private const string GameAssembly = "ConsolesForever.Game";
+    private static readonly string[] sBundledAliases = { "ConsolesForever.Game", "Arc.Runtime", "Arc.Game" };
 
     private static void Usage()
     {
@@ -58,7 +58,7 @@ public static class Program
             return 3;
         List<byte[]> modImages = new List<byte[]>();
         WeaveResult woven = Pipeline.WeaveBundled(Path.GetFileNameWithoutExtension(gamePath), game, aliases.ToArray(), plan, modImages,
-                                                  "/vol/external01/wiiu/LCEReborn", "/vol/external01/wiiu/LCEReborn/config");
+                                                  "/vol/external01/wiiu/ConsolesForever", "/vol/external01/wiiu/ConsolesForever/config");
         for (int i = 0; i < woven.Errors.Count; ++i)
             Console.Error.WriteLine("arc: " + woven.Errors[i]);
         if (!woven.Ok)
@@ -219,7 +219,7 @@ public static class Program
             }
         }
 
-        string exe = server ? "LCERebornServer" : "LCEReborn";
+        string exe = server ? "ConsolesForeverServer" : "ConsolesForever";
         string exePath = Path.Combine(gameDir, exe + ".dll");
         if (!File.Exists(exePath))
         {

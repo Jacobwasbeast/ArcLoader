@@ -1,6 +1,6 @@
 namespace Arc.Game;
 
-[Mixin("LCEReborn.Core.Globals")]
+[Mixin("ConsolesForever.Core.Globals")]
 public static class LoaderHooks
 {
     [Inject("MinecraftWorld_RunStaticCtors", At.Tail)]

@@ -16,7 +16,7 @@ public static unsafe class Prepare
     private const int ArgOutRpl = 5;
     private const int ArgKey = 6;
     private const string GameAssembly = "T4WiiU";
-    private static readonly string[] sGameAliases = { "LCEReborn.Game", "Arc.Runtime", "Arc.Game" };
+    private static readonly string[] sGameAliases = { "ConsolesForever.Game", "Arc.Runtime", "Arc.Game" };
 
     [DllImport("cafe", EntryPoint = "arc_request")]
     private static extern int Request(int which, byte* buffer, int size);
@@ -53,7 +53,7 @@ public static unsafe class Prepare
         return Encoding.UTF8.GetString(buffer);
     }
 
-    [LCEReborn.Core.RtExport("k_arc_prepare")]
+    [ConsolesForever.Core.RtExport("k_arc_prepare")]
     public static int Run(int unused)
     {
         ModLoader.SetLog(new Sink());

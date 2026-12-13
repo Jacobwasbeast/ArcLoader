@@ -1,6 +1,6 @@
 using System;
 using Arc;
-using LCEReborn.Util.Math;
+using ConsolesForever.Util.Math;
 
 namespace ArcSelfTest;
 

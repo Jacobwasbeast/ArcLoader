@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Arc;
-using LCEReborn.Util.Math;
+using ConsolesForever.Util.Math;
 
 namespace ArcSelfTest;
 

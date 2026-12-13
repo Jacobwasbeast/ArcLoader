@@ -1,4 +1,4 @@
-using LCEReborn.Platform;
+using ConsolesForever.Platform;
 
 namespace Arc.Game;
 
