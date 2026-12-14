@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Arc.Runtime\Arc.Runtime.csproj" />
+    <ProjectReference Include="..\Arc.Tests.Target\Arc.Tests.Target.csproj" />
+    <ProjectReference Include="..\Arc.Tests.Extra\Arc.Tests.Extra.csproj" />
+  </ItemGroup>
+</Project>

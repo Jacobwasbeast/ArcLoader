@@ -10,12 +10,13 @@ namespace Arc.Host;
 
 public static class Program
 {
-    private const string GameAssembly = "ConsolesForever.Game";
-    private static readonly string[] sBundledAliases = { "ConsolesForever.Game", "Arc.Runtime", "Arc.Game" };
+    private static readonly string[] sClientAssemblies = { "ConsolesForever.Common", "ConsolesForever.Server", "ConsolesForever.Platform.Pc", "ConsolesForever" };
+    private static readonly string[] sServerAssemblies = { "ConsolesForever.Common", "ConsolesForever.Server", "ConsolesForever.Platform.Pc", "ConsolesForeverServer" };
+    private static readonly string[] sBundledAliases = { "ConsolesForever.Common", "ConsolesForever.Server", "ConsolesForever", "ConsolesForever.Platform.WiiU", "Arc.Runtime", "Arc.Game" };
 
     private static void Usage()
     {
-        Console.Error.WriteLine("usage: ArcLoader --game <folder> [--server] [--mods <folder>] [--dump <file>] [-- game arguments]");
+        Console.Error.WriteLine("usage: ArcLoader --game <folder> [--server] [--mods <folder>] [--dump <folder>] [-- game arguments]");
         Console.Error.WriteLine("       ArcLoader --bundled <game assembly with Arc inside> [--bundled-mods <folder>] [--mods <folder>] [--dump <file>]");
     }
 
@@ -148,11 +149,17 @@ public static class Program
         if (modsDir == null)
             modsDir = Path.Combine(Directory.GetCurrentDirectory(), "mods");
         modsDir = Path.GetFullPath(modsDir).Replace('\\', '/');
-        string gamePath = Path.Combine(gameDir, GameAssembly + ".dll");
-        if (!File.Exists(gamePath))
+        string[] names = server ? sServerAssemblies : sClientAssemblies;
+        byte[][] games = new byte[names.Length][];
+        for (int i = 0; i < names.Length; ++i)
         {
-            Console.Error.WriteLine("arc: " + gamePath + " was not found");
-            return 2;
+            string path = Path.Combine(gameDir, names[i] + ".dll");
+            if (!File.Exists(path))
+            {
+                Console.Error.WriteLine("arc: " + path + " was not found");
+                return 2;
+            }
+            games[i] = File.ReadAllBytes(path);
         }
 
         string runDir = Directory.GetCurrentDirectory();
@@ -171,9 +178,8 @@ public static class Program
         if (!plan.Ok)
             return 3;
 
-        byte[] game = File.ReadAllBytes(gamePath);
         DateTime started = DateTime.UtcNow;
-        WeaveResult woven = Pipeline.Weave(GameAssembly, game, plan);
+        WeaveSetResult woven = Pipeline.WeaveSet(names, games, plan, new[] { server ? "ConsolesForever" : "ConsolesForeverServer" });
         if (!woven.Ok)
         {
             for (int i = 0; i < woven.Errors.Count; ++i)
@@ -181,20 +187,27 @@ public static class Program
             return 4;
         }
         double ms = (DateTime.UtcNow - started).TotalMilliseconds;
-        Log.Info("arcloader", "wove " + woven.Injections.Count + " injections into " + woven.ChangedMethods.Count + " methods in " + ms.ToString("0") + " ms, "
+        Log.Info("arcloader", "wove " + woven.Injections.Count + " injections into " + woven.ChangedMethodCount + " methods in " + ms.ToString("0") + " ms, "
                               + woven.Unused.Count + " unused hooks left out");
         if (dump != null)
-            File.WriteAllBytes(dump, woven.Image);
+            Directory.CreateDirectory(dump);
 
         GameContext context = new GameContext(gameDir);
-        context.AddImage(GameAssembly, woven.Image);
+        for (int i = 0; i < woven.Assemblies.Count; ++i)
+        {
+            WovenAssembly a = woven.Assemblies[i];
+            if (!a.Changed)
+                continue;
+            context.AddImage(a.Name, a.Image);
+            if (dump != null)
+                File.WriteAllBytes(Path.Combine(dump, a.Name + ".dll"), a.Image);
+        }
         for (int i = 0; i < plan.Mods.Count; ++i)
         {
             ModEntry e = plan.Mods[i];
             if (e.Assembly != null)
                 context.AddFile(Path.GetFileNameWithoutExtension(e.Manifest.Assembly), Path.Combine(e.Folder, e.Manifest.Assembly));
         }
-        context.LoadFromStream(new MemoryStream(woven.Image));
 
         for (int i = 0; i < plan.Mods.Count; ++i)
         {
@@ -219,14 +232,7 @@ public static class Program
             }
         }
 
-        string exe = server ? "ConsolesForeverServer" : "ConsolesForever";
-        string exePath = Path.Combine(gameDir, exe + ".dll");
-        if (!File.Exists(exePath))
-        {
-            Console.Error.WriteLine("arc: " + exePath + " was not found");
-            return 2;
-        }
-        Assembly entry = context.LoadFromAssemblyPath(exePath);
+        Assembly entry = context.LoadFromAssemblyName(new AssemblyName(names[names.Length - 1]));
         MethodInfo main = entry.EntryPoint;
         object result;
         try

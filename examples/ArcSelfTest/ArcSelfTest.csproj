@@ -1,8 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\..\src\Arc.Runtime\Arc.Runtime.csproj" Private="false" />
-    <Reference Include="ConsolesForever.Game">
-      <HintPath>$(ArcGameDir)\ConsolesForever.Game.dll</HintPath>
+    <Reference Include="ConsolesForever.Common">
+      <HintPath>$(ArcGameDir)\ConsolesForever.Common.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="ConsolesForever.Server">
+      <HintPath>$(ArcGameDir)\ConsolesForever.Server.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="ConsolesForever.Platform.Pc">
+      <HintPath>$(ArcGameDir)\ConsolesForever.Platform.Pc.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="ConsolesForever">
+      <HintPath>$(ArcGameDir)\ConsolesForever.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>

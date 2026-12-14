@@ -15,8 +15,11 @@
     <ProjectReference Include="..\Arc.Tests.Mod\Arc.Tests.Mod.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\Arc.Tests.Consumer\Arc.Tests.Consumer.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\Arc.Tests.BadRedirect\Arc.Tests.BadRedirect.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\Arc.Tests.Extra\Arc.Tests.Extra.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\Arc.Tests.SplitMod\Arc.Tests.SplitMod.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\Arc.Tests.SplitErrors\Arc.Tests.SplitErrors.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <Target Name="ArcCopyFixtures" AfterTargets="Build">
-    <Copy SourceFiles="..\Arc.Tests.Target\bin\$(Configuration)\net10.0\Arc.Tests.Target.dll;..\Arc.Tests.Mod\bin\$(Configuration)\net10.0\Arc.Tests.Mod.dll;..\Arc.Tests.Consumer\bin\$(Configuration)\net10.0\Arc.Tests.Consumer.dll;..\Arc.Tests.BadRedirect\bin\$(Configuration)\net10.0\Arc.Tests.BadRedirect.dll" DestinationFolder="$(OutDir)fixtures" />
+    <Copy SourceFiles="..\Arc.Tests.Target\bin\$(Configuration)\net10.0\Arc.Tests.Target.dll;..\Arc.Tests.Mod\bin\$(Configuration)\net10.0\Arc.Tests.Mod.dll;..\Arc.Tests.Consumer\bin\$(Configuration)\net10.0\Arc.Tests.Consumer.dll;..\Arc.Tests.BadRedirect\bin\$(Configuration)\net10.0\Arc.Tests.BadRedirect.dll;..\Arc.Tests.Extra\bin\$(Configuration)\net10.0\Arc.Tests.Extra.dll;..\Arc.Tests.SplitMod\bin\$(Configuration)\net10.0\Arc.Tests.SplitMod.dll;..\Arc.Tests.SplitErrors\bin\$(Configuration)\net10.0\Arc.Tests.SplitErrors.dll" DestinationFolder="$(OutDir)fixtures" />
   </Target>
 </Project>

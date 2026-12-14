@@ -19,6 +19,101 @@ public static class Pipeline
         return weaver.Weave();
     }
 
+    public static WeaveSetResult WeaveSet(string[] names, byte[][] games, LoadPlan plan, string[] absent = null)
+    {
+        Weaver[] weavers = new Weaver[games.Length];
+        for (int g = 0; g < games.Length; ++g)
+            weavers[g] = new Weaver(Image.Read(names[g], games[g]));
+        for (int i = 0; i < plan.Mods.Count; ++i)
+        {
+            ModEntry e = plan.Mods[i];
+            if (e.Assembly == null)
+                continue;
+            Image mod = Image.Read(e.Manifest.Id, e.Assembly);
+            for (int g = 0; g < weavers.Length; ++g)
+                weavers[g].AddMod(e.Manifest.Id, mod);
+        }
+        TargetOwners owners = new TargetOwners(weavers, absent ?? new string[0]);
+        for (int g = 0; g < weavers.Length; ++g)
+        {
+            int index = g;
+            weavers[g].ClaimOnly(inj => owners.Of(inj) == index);
+        }
+        WeaveSetResult result = new WeaveSetResult();
+        HashSet<string> reported = new HashSet<string>();
+        for (int g = 0; g < weavers.Length; ++g)
+        {
+            WeaveResult woven = weavers[g].Weave();
+            for (int i = 0; i < woven.Errors.Count; ++i)
+                if (reported.Add(woven.Errors[i]))
+                    result.Errors.Add(woven.Errors[i]);
+            result.Injections.AddRange(woven.Injections);
+            result.Unused.AddRange(woven.Unused);
+            result.Assemblies.Add(new WovenAssembly { Name = names[g], Image = woven.Image, ChangedMethods = woven.ChangedMethods });
+        }
+        for (int i = 0; i < owners.Errors.Count; ++i)
+            if (reported.Add(owners.Errors[i]))
+                result.Errors.Add(owners.Errors[i]);
+        return result;
+    }
+
+    private sealed class TargetOwners
+    {
+        private const int Absent = -2;
+
+        private readonly Weaver[] mWeavers;
+        private readonly string[] mAbsent;
+        private readonly Dictionary<string, int> mOwners = new Dictionary<string, int>();
+        public readonly List<string> Errors = new List<string>();
+
+        public TargetOwners(Weaver[] weavers, string[] absent)
+        {
+            mWeavers = weavers;
+            mAbsent = absent;
+        }
+
+        public int Of(Injection inj)
+        {
+            string key = inj.TargetType + "," + inj.TargetAssembly;
+            if (!mOwners.TryGetValue(key, out int owner))
+            {
+                owner = Resolve(inj);
+                mOwners[key] = owner;
+            }
+            if (owner == -1)
+                Errors.Add(inj.Where + ": target type " + inj.TargetType + " is in more than one game assembly; name its assembly, such as \""
+                           + inj.TargetType + ", " + mWeavers[First(inj.TargetType)].Game.AssemblyName + "\"");
+            return owner;
+        }
+
+        private int First(string type)
+        {
+            for (int g = 0; g < mWeavers.Length; ++g)
+                if (mWeavers[g].Game.FindType(type) != null)
+                    return g;
+            return 0;
+        }
+
+        private int Resolve(Injection inj)
+        {
+            for (int g = 0; g < mWeavers.Length; ++g)
+                if (mWeavers[g].Game.AssemblyName == inj.TargetAssembly)
+                    return g;
+            if (System.Array.IndexOf(mAbsent, inj.TargetAssembly) >= 0)
+                return Absent;
+            int found = -1;
+            for (int g = 0; g < mWeavers.Length; ++g)
+            {
+                if (mWeavers[g].Game.FindType(inj.TargetType) == null)
+                    continue;
+                if (found >= 0)
+                    return -1;
+                found = g;
+            }
+            return found < 0 ? 0 : found;
+        }
+    }
+
     public static WeaveResult WeaveBundled(string gameName, byte[] game, string[] aliases, LoadPlan plan, List<byte[]> modImages, string gameDir = null, string configDir = null)
     {
         Weaver weaver = new Weaver(Image.Read(gameName, game));

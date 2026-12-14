@@ -14,6 +14,7 @@ public sealed class Injection
     public bool After;
     public int Priority;
     public string TargetType;
+    public string TargetAssembly;
     public uint TargetMethod;
     public List<string> WhenUsed;
 

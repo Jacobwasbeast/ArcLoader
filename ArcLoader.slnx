@@ -12,6 +12,9 @@
     <Project Path="tests/Arc.Tests.Mod/Arc.Tests.Mod.csproj" />
     <Project Path="tests/Arc.Tests.Consumer/Arc.Tests.Consumer.csproj" />
     <Project Path="tests/Arc.Tests.BadRedirect/Arc.Tests.BadRedirect.csproj" />
+    <Project Path="tests/Arc.Tests.Extra/Arc.Tests.Extra.csproj" />
+    <Project Path="tests/Arc.Tests.SplitMod/Arc.Tests.SplitMod.csproj" />
+    <Project Path="tests/Arc.Tests.SplitErrors/Arc.Tests.SplitErrors.csproj" />
     <Project Path="tests/Arc.Tests/Arc.Tests.csproj" />
   </Folder>
   <Folder Name="/examples/">

@@ -258,7 +258,8 @@ static Type* resolveNamed(const char* ns, const char* name)
 
 Assembly* assemblyByName(const char* name)
 {
-    if (sameText(name, gWorld->game->assemblyName()) || sameText(name, "ConsolesForever.Game") || sameText(name, "Arc.Runtime") || sameText(name, "Arc.Api"))
+    if (sameText(name, gWorld->game->assemblyName()) || sameText(name, "ConsolesForever.Common") || sameText(name, "ConsolesForever.Server") || sameText(name, "ConsolesForever")
+        || sameText(name, "ConsolesForever.Platform.WiiU") || sameText(name, "Arc.Runtime") || sameText(name, "Arc.Api"))
         return gWorld->game;
     for (uint32_t i = 0; i < gWorld->mods.count; ++i)
         if (sameText(name, gWorld->mods[i]->assemblyName()))

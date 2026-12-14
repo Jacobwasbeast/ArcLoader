@@ -16,6 +16,7 @@ public sealed class Weaver
     private List<BootEntry> mBoot;
     private string mBootGameDir;
     private string mBootConfigDir;
+    private System.Func<Injection, bool> mClaims;
 
     public Weaver(Image game)
     {
@@ -44,12 +45,27 @@ public sealed class Weaver
         Collect(mod);
     }
 
+    public void ClaimOnly(System.Func<Injection, bool> claims)
+    {
+        mClaims = claims;
+    }
+
     private static string CleanTypeName(string name)
     {
         int comma = name.IndexOf(',');
         if (comma >= 0)
             name = name.Substring(0, comma);
         return name.Trim().Replace('+', '/');
+    }
+
+    private static string AssemblyOfTypeName(string name)
+    {
+        int comma = name.IndexOf(',');
+        if (comma < 0)
+            return null;
+        int end = name.IndexOf(',', comma + 1);
+        string assembly = (end < 0 ? name.Substring(comma + 1) : name.Substring(comma + 1, end - comma - 1)).Trim();
+        return assembly.Length == 0 ? null : assembly;
     }
 
     private void Collect(ModSource mod)
@@ -60,6 +76,7 @@ public sealed class Weaver
             TypeInfo type = m.Types[i];
             List<CustomAttr> attrs = m.AttributesOf(type.Token);
             string target = null;
+            string targetAssembly = null;
             int priority = 1000;
             List<string> whenUsed = null;
             for (int a = 0; a < attrs.Count; ++a)
@@ -74,7 +91,9 @@ public sealed class Weaver
                 if (attrName != "Arc.MixinAttribute")
                     continue;
                 AttributeArgs args = AttributeArgs.Read(m, attrs[a]);
-                target = CleanTypeName((string)args.Fixed[0]);
+                string written = (string)args.Fixed[0];
+                target = CleanTypeName(written);
+                targetAssembly = AssemblyOfTypeName(written);
                 if (args.Named.TryGetValue("Priority", out object p))
                     priority = (int)p;
             }
@@ -118,6 +137,7 @@ public sealed class Weaver
                     inj.Handler = row;
                     inj.Priority = priority;
                     inj.TargetType = target;
+                    inj.TargetAssembly = targetAssembly;
                     inj.WhenUsed = whenUsed;
                     mInjections.Add(inj);
                 }
@@ -313,6 +333,8 @@ public sealed class Weaver
         for (int i = 0; i < mInjections.Count; ++i)
         {
             Injection inj = mInjections[i];
+            if (mClaims != null && !mClaims(inj))
+                continue;
             try
             {
                 if (inj.WhenUsed != null && !UsedByAnotherMod(inj))
