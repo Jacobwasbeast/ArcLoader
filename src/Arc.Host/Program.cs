@@ -20,9 +20,11 @@ public static class Program
         Console.Error.WriteLine("       ArcLoader --bundled <game assembly with Arc inside> [--bundled-mods <folder>] [--mods <folder>] [--dump <file>]");
     }
 
+    public const string LoaderIcon = "assets/arcloader/icon.png";
+
     private static Manifest LoaderManifest(string assembly)
     {
-        return new Manifest { Id = "arcloader", Name = "ArcLoader", Version = ArcVersion.Value, Description = "The Arc mod loader", Assembly = assembly };
+        return new Manifest { Id = "arcloader", Name = "ArcLoader", Version = ArcVersion.Value, Description = "The Arc mod loader", Assembly = assembly, Icon = LoaderIcon };
     }
 
     private static void ReportPlan(LoadPlan plan)
@@ -213,7 +215,7 @@ public static class Program
         {
             ModEntry e = plan.Mods[i];
             Manifest m = e.Manifest;
-            ModLoader.Register(m.Id, m.Name, m.Version, m.Description, e.Folder, string.Join("\n", m.Authors));
+            ModLoader.Register(m.Id, m.Name, m.Version, m.Description, e.Folder, string.Join("\n", m.Authors), m.Icon);
             if (m.Entrypoints.Count == 0)
                 continue;
             Assembly asm = context.LoadFromAssemblyName(new AssemblyName(Path.GetFileNameWithoutExtension(m.Assembly)));

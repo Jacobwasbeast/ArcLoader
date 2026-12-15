@@ -150,6 +150,7 @@ public static class Pipeline
                 Description = e.Manifest.Description,
                 Folder = e.Folder,
                 Authors = string.Join("\n", e.Manifest.Authors),
+                Icon = e.Manifest.Icon,
                 Entrypoints = e.Manifest.Entrypoints,
                 Assembly = image,
             });

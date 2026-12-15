@@ -17,5 +17,6 @@
   </ItemGroup>
   <Target Name="ArcCopyBuiltin" AfterTargets="Build">
     <Copy SourceFiles="..\Arc.Game\bin\$(Configuration)\net10.0\Arc.Game.dll" DestinationFolder="$(OutDir)builtin" />
+    <Copy SourceFiles="..\Arc.Game\assets\arcloader\icon.png" DestinationFolder="$(OutDir)builtin\assets\arcloader" />
   </Target>
 </Project>

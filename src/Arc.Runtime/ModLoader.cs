@@ -43,7 +43,7 @@ public static class ModLoader
         ConfigDir = configDir ?? "";
     }
 
-    public static void Register(string id, string name, string version, string description, string folder, string authors)
+    public static void Register(string id, string name, string version, string description, string folder, string authors, string icon)
     {
         List<Person> people = new List<Person>();
         if (!string.IsNullOrEmpty(authors))
@@ -53,7 +53,7 @@ public static class ModLoader
                 if (parts[i].Length != 0)
                     people.Add(new Person(parts[i]));
         }
-        sMods.Add(new ModContainer(new ModMetadata(id, name, version, description, people), folder));
+        sMods.Add(new ModContainer(new ModMetadata(id, name, version, description, people, icon), folder));
     }
 
     public static void AddEntrypoint(string id, string key, object instance)

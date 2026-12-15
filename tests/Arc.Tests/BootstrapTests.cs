@@ -22,7 +22,7 @@ public sealed class BootstrapTests
         byte[] mod = Fixture("Arc.Tests.Mod");
         Image modImage = Image.Read("Arc.Tests.Mod", mod);
         weaver.AddMod("tests", modImage);
-        BootEntry entry = new BootEntry { Id = "probe", Name = "Probe", Version = "1.0.0", Description = "", Folder = "/mods/probe", Authors = "", Assembly = modImage };
+        BootEntry entry = new BootEntry { Id = "probe", Name = "Probe", Version = "1.0.0", Description = "", Folder = "/mods/probe", Authors = "", Icon = "assets/probe/icon.png", Assembly = modImage };
         entry.Entrypoints.Add(new KeyValuePair<string, string>("custom", "Arc.Tests.Mod.BootProbe"));
         weaver.Bootstrap(new List<BootEntry> { entry }, "game", "config");
         WeaveResult result = weaver.Weave();
@@ -43,7 +43,7 @@ public sealed class BootstrapTests
         List<string> calls = (List<string>)loader.GetField("Calls").GetValue(null);
 
         loader.GetMethod("Bootstrap").Invoke(null, null);
-        Assert.Equal(new[] { "paths game config", "register probe /mods/probe" }, calls);
+        Assert.Equal(new[] { "paths game config", "register probe /mods/probe assets/probe/icon.png" }, calls);
         Assert.Null(loadedMod);
 
         loader.GetMethod("BootstrapEntrypoints").Invoke(null, null);

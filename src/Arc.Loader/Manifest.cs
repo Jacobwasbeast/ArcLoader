@@ -9,6 +9,7 @@ public sealed class Manifest
     public string Version;
     public string Description;
     public string Assembly;
+    public string Icon;
     public string Environment = "*";
     public List<string> Authors = new List<string>();
     public List<KeyValuePair<string, string>> Entrypoints = new List<KeyValuePair<string, string>>();
@@ -34,6 +35,9 @@ public sealed class Manifest
         m.Version = Text(obj, "version", where, true);
         m.Description = Text(obj, "description", where, false) ?? "";
         m.Assembly = Text(obj, "assembly", where, false);
+        m.Icon = Text(obj, "icon", where, false);
+        if (m.Icon != null && !ValidIcon(m.Icon))
+            throw new LoadException(where + ": icon \"" + m.Icon + "\" must be a .png path inside the mod folder");
         if (obj.TryGetValue("schemaVersion", out object schema) && schema != null && !(schema is double d && d == 1.0))
             throw new LoadException(where + ": schemaVersion must be 1");
         m.Environment = Text(obj, "environment", where, false) ?? "*";
@@ -116,6 +120,17 @@ public sealed class Manifest
                 throw new LoadException(where + ": bad version range \"" + range + "\" for " + e.Key);
             m.Depends.Add(new Dependency { Id = e.Key, Range = range, Optional = optional });
         }
+    }
+
+    private static bool ValidIcon(string path)
+    {
+        if (path.Length == 0 || path[0] == '/' || path.Contains('\\') || path.Contains(':') || !path.EndsWith(".png", System.StringComparison.Ordinal))
+            return false;
+        string[] parts = path.Split('/');
+        for (int i = 0; i < parts.Length; ++i)
+            if (parts[i].Length == 0 || parts[i] == "." || parts[i] == "..")
+                return false;
+        return true;
     }
 
     private static string Text(Dictionary<string, object> obj, string key, string where, bool required)

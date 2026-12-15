@@ -77,7 +77,7 @@ public static unsafe class Prepare
 
         byte[] game = File.ReadAllBytes(gamePath);
         List<ModEntry> builtIn = new List<ModEntry>();
-        Manifest loader = new Manifest { Id = "arcloader", Name = "ArcLoader", Version = ArcVersion.Value, Description = "The Arc mod loader" };
+        Manifest loader = new Manifest { Id = "arcloader", Name = "ArcLoader", Version = ArcVersion.Value, Description = "The Arc mod loader", Icon = "assets/arcloader/icon.png" };
         builtIn.Add(new ModEntry { Manifest = loader, Folder = "builtin", BuiltIn = true });
 
         List<string> scanErrors = new List<string>();

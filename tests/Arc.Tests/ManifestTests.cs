@@ -31,6 +31,17 @@ public sealed class ManifestTests
     }
 
     [Fact]
+    public void ReadsIconPathsInsideTheModFolder()
+    {
+        Assert.Equal("assets/demo/icon.png", Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"icon\":\"assets/demo/icon.png\"}", "x").Icon);
+        Assert.Null(Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\"}", "x").Icon);
+        Assert.Throws<LoadException>(() => Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"icon\":\"../icon.png\"}", "x"));
+        Assert.Throws<LoadException>(() => Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"icon\":\"/icon.png\"}", "x"));
+        Assert.Throws<LoadException>(() => Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"icon\":\"icon.jpg\"}", "x"));
+        Assert.Throws<LoadException>(() => Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"icon\":7}", "x"));
+    }
+
+    [Fact]
     public void PlannerSkipsOtherSideModsAndPrefersBuiltIns()
     {
         ModEntry client = new ModEntry { Manifest = Manifest.Parse("{\"id\":\"c\",\"version\":\"1.0.0\",\"environment\":\"client\"}", "c"), Folder = "c" };

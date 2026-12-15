@@ -14,9 +14,9 @@ public static class ModLoader
     {
     }
 
-    public static void Register(string id, string name, string version, string description, string folder, string authors)
+    public static void Register(string id, string name, string version, string description, string folder, string authors, string icon)
     {
-        Calls.Add("register " + id + " " + folder);
+        Calls.Add("register " + id + " " + folder + " " + icon);
     }
 
     public static void AddEntrypoint(string id, string key, object instance)
