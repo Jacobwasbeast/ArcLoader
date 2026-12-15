@@ -10,10 +10,12 @@ public sealed class ModMetadata
     private readonly string mDescription;
     private readonly List<Person> mAuthors;
     private readonly string mIcon;
+    private readonly List<ModDependency> mDependencies;
 
-    internal ModMetadata(string id, string name, string version, string description, List<Person> authors, string icon)
+    internal ModMetadata(string id, string name, string version, string description, List<Person> authors, string icon, List<ModDependency> dependencies)
     {
         mIcon = string.IsNullOrEmpty(icon) ? null : icon;
+        mDependencies = dependencies;
         mId = id;
         mName = name ?? id;
         mVersion = new Version(version);
@@ -49,5 +51,13 @@ public sealed class ModMetadata
     public List<Person> getAuthors()
     {
         return new List<Person>(mAuthors);
+    }
+
+    public List<ModDependency> getDependencies()
+    {
+        List<ModDependency> copy = new List<ModDependency>(mDependencies.Count);
+        for (int i = 0; i < mDependencies.Count; ++i)
+            copy.Add(mDependencies[i]);
+        return copy;
     }
 }

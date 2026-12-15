@@ -432,7 +432,7 @@ public sealed class Weaver
                 boot = row;
             else if (name == "BootstrapEntrypoints" && count == 0)
                 bootEntrypoints = row;
-            else if (name == "Register" && count == 7)
+            else if (name == "Register" && count == 8)
                 register = row;
             else if (name == "AddEntrypoint" && count == 3)
                 addEntrypoint = row;
@@ -441,7 +441,7 @@ public sealed class Weaver
         }
         if (boot == 0 || bootEntrypoints == 0 || register == 0 || addEntrypoint == 0 || setPaths == 0)
             throw new WeaveException("Arc.ModLoader is missing Bootstrap(), BootstrapEntrypoints(), Register(), AddEntrypoint() or SetPaths()");
-        MethodBody body = new MethodBody { MaxStack = 7, InitLocals = false };
+        MethodBody body = new MethodBody { MaxStack = 8, InitLocals = false };
         MethodBody entries = new MethodBody { MaxStack = 3, InitLocals = false };
         if (mBootGameDir != null || mBootConfigDir != null)
         {
@@ -459,6 +459,7 @@ public sealed class Weaver
             body.Code.Add(Text(e.Folder));
             body.Code.Add(Text(e.Authors ?? ""));
             body.Code.Add(Text(e.Icon ?? ""));
+            body.Code.Add(Text(e.Depends ?? ""));
             body.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, register)));
             for (int p = 0; p < e.Entrypoints.Count; ++p)
             {
