@@ -19,7 +19,7 @@ public static class MthMixin
         HeadCalls = ReturnCalls = RedirectCalls = InvokeCalls = TailCalls = OverwriteCalls = 0;
     }
 
-    [Inject("asbMax", At.Head)]
+    [Inject("AsbMax", At.Head)]
     public static void AsbMaxHead(double a, double b, ref CallbackInfo ci, ref double result)
     {
         ++HeadCalls;
@@ -30,32 +30,32 @@ public static class MthMixin
         }
     }
 
-    [Inject("asbMax", At.Return)]
+    [Inject("AsbMax", At.Return)]
     public static void AsbMaxReturn(double a, double b, ref CallbackInfo ci, ref double result)
     {
         ++ReturnCalls;
     }
 
-    [Redirect("fastInvSqrt", "System.BitConverter::DoubleToInt64Bits")]
+    [Redirect("FastInvSqrt", "System.BitConverter::DoubleToInt64Bits")]
     public static long FastInvSqrtBits(double value)
     {
         ++RedirectCalls;
         return BitConverter.DoubleToInt64Bits(value);
     }
 
-    [Inject("fastInvSqrt", At.Invoke, Target = "System.BitConverter::Int64BitsToDouble")]
+    [Inject("FastInvSqrt", At.Invoke, Target = "System.BitConverter::Int64BitsToDouble")]
     public static void FastInvSqrtInvoke(double value, ref CallbackInfo ci, ref double result)
     {
         ++InvokeCalls;
     }
 
-    [Inject("fastInvSqrt", At.Tail)]
+    [Inject("FastInvSqrt", At.Tail)]
     public static void FastInvSqrtTail(double value, ref CallbackInfo ci, ref double result)
     {
         ++TailCalls;
     }
 
-    [Overwrite("clampedLerp")]
+    [Overwrite("ClampedLerp")]
     public static double ClampedLerp(double from, double to, double t)
     {
         ++OverwriteCalls;

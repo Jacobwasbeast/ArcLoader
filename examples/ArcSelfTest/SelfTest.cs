@@ -550,17 +550,17 @@ public sealed class SelfTest : ModInitializer
     private static void Mixins()
     {
         MthMixin.Reset();
-        Check("head cancel", (long)Mth.asbMax(12345.0, 1.0), 777);
-        Check("head pass", (long)Mth.asbMax(-3.0, 2.0), 3);
+        Check("head cancel", (long)Mth.AsbMax(12345.0, 1.0), 777);
+        Check("head pass", (long)Mth.AsbMax(-3.0, 2.0), 3);
         Check("head calls", MthMixin.HeadCalls, 2);
         Check("return calls", MthMixin.ReturnCalls, 1);
-        double inv = Mth.fastInvSqrt(4.0);
+        double inv = Mth.FastInvSqrt(4.0);
         Check("redirect result", (long)(inv * 1000), 499);
         Check("redirect calls", MthMixin.RedirectCalls, 1);
         Check("invoke calls", MthMixin.InvokeCalls, 1);
         Check("tail calls", MthMixin.TailCalls, 1);
-        Check("overwrite", (long)(Mth.clampedLerp(10.0, 20.0, 0.25) * 100), 1250);
-        Check("overwrite low", (long)Mth.clampedLerp(10.0, 20.0, -1.0), 10);
+        Check("overwrite", (long)(Mth.ClampedLerp(10.0, 20.0, 0.25) * 100), 1250);
+        Check("overwrite low", (long)Mth.ClampedLerp(10.0, 20.0, -1.0), 10);
         Check("overwrite calls", MthMixin.OverwriteCalls, 2);
     }
 }

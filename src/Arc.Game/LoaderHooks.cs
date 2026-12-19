@@ -1,9 +1,9 @@
 namespace Arc.Game;
 
-[Mixin("ConsolesForever.Core.Globals")]
+[Mixin("ConsolesForever.Core.MinecraftApp")]
 public static class LoaderHooks
 {
-    [Inject("MinecraftWorld_RunStaticCtors", At.Tail)]
+    [Inject("MinecraftWorldRunStaticCtors", At.Tail)]
     public static void AfterStaticCtors(ref CallbackInfo ci)
     {
         if (!ModLoader.HasLog)
