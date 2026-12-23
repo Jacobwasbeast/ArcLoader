@@ -197,6 +197,10 @@ The selector counts matching instructions before applying `Ordinal`. The example
 calls. Two produce build warning ARC013. Zero or three prevent loading. The default requires at
 least one match. Set `MinMatches = 0` for an optional call within a required method.
 
+For a specific exit, use `At.Return` with a zero-based `Ordinal` and require
+ArcLoader 0.8.1 or later. The order follows the compiled method. Use `At.Tail`
+for its final return. Recheck the selection after changing game builds.
+
 For library hooks use `[WhenUsed(typeof(MyEvents))]` to activate a mixin when a different mod
 references any member of the class. Use `[WhenUsed(typeof(MyEvents), nameof(MyEvents.Tick))]`
 to limit it to one member. These forms require ArcLoader 0.3. An existing string selector

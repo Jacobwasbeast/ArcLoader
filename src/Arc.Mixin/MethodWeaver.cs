@@ -230,7 +230,7 @@ internal sealed class MethodWeaver
             List<Instr> code = null;
             foreach (Injection handler in handlers)
             {
-                if (handler.At == At.Tail && index != returns.Count - 1)
+                if (handler.At == At.Tail ? index != returns.Count - 1 : !handler.Selects(index))
                     continue;
                 if (code == null)
                 {
@@ -327,7 +327,7 @@ internal sealed class MethodWeaver
             List<Instr> sites = _resolver.ResolveSites(c.Body, hook);
             for (int i = 0; i < sites.Count; ++i)
             {
-                if (hook.Ordinal >= 0 && hook.Ordinal != i)
+                if (!hook.Selects(i))
                     continue;
                 Instr site = sites[i];
                 if (hook.Kind == InjectionKind.Redirect)

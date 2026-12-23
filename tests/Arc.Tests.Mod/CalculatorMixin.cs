@@ -29,7 +29,13 @@ public static class CalculatorMixin
         Record.Events.Add("classify-return " + result);
     }
 
-    [Inject("Classify", At.Tail)]
+    [Inject("Classify", At.Return, Ordinal = 1, MinMatches = 3, MaxMatches = 3)]
+    public static void ClassifyMiddle(Calculator self, int x, ref CallbackInfo ci, ref int result)
+    {
+        Record.Events.Add("middle return " + result);
+    }
+
+    [Inject("Classify", At.Tail, Ordinal = 0)]
     public static void ClassifyTail(Calculator self, int x, ref CallbackInfo ci, ref int result)
     {
         Record.Events.Add("classify-tail " + result);

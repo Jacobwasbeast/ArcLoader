@@ -22,6 +22,11 @@ public sealed class Injection
     public uint TargetMethod { get; internal set; }
     public List<string> WhenUsed { get; internal set; }
 
+    internal bool Selects(int index)
+    {
+        return Ordinal < 0 || Ordinal == index;
+    }
+
     internal void CheckMatches(int count)
     {
         MatchCount = count;

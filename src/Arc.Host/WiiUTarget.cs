@@ -123,6 +123,12 @@ internal static class WiiUTarget
             return 3;
         }
 
+        if (woven.Ok && !VersionRange.Satisfies(build.LoaderVersion, ">=0.8.1"))
+            foreach (Injection injection in woven.Injections)
+                if (injection.At == At.Return && injection.Ordinal >= 0)
+                    woven.Errors.Add(injection.Where + ": a return ordinal requires ArcLoader 0.8.1 or newer. " +
+                                     "This Wii U target includes " + build.LoaderVersion + ".");
+
         for (int i = 0; i < woven.Errors.Count; ++i)
             Console.Error.WriteLine("ArcLoader : error ARC014: " + woven.Errors[i]);
         if (!woven.Ok)

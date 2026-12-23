@@ -31,6 +31,17 @@ public sealed class WeaverTests
     }
 
     [Fact]
+    public void ReturnOrdinalSelectsOnlyTheMiddleBranch()
+    {
+        object calc = mW.New("Calculator");
+        mW.Call(calc, "Classify", -4);
+        mW.Call(calc, "Classify", 0);
+        mW.Call(calc, "Classify", 4);
+        Assert.Equal(new[] { "classify-return -1", "classify-return 0", "middle return 0", "classify-return 1", "classify-tail 1" },
+            mW.Events.ToArray());
+    }
+
+    [Fact]
     public void ReturnRunsAtEveryReturnAndTailOnlyAtTheLast()
     {
         object calc = mW.New("Calculator");

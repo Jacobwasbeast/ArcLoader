@@ -108,6 +108,9 @@
     <member name="M:Arc.CallbackInfo.Cancel">
       <summary>Return from the target at the injection point. For a value-returning method, assign the result first.</summary>
     </member>
+    <member name="P:Arc.InjectAttribute.Ordinal">
+      <summary>Zero-based position among matching calls or returns. The default selects all matches. Tail has only the last return.</summary>
+    </member>
     <member name="P:Arc.InjectAttribute.MinMatches">
       <summary>Smallest number of matching instructions required before ordinal selection. Set zero for an optional site.</summary>
     </member>
