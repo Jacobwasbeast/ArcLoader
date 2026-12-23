@@ -89,9 +89,28 @@ public static class CalculatorMixin
         }
     }
 
-    [Redirect("Absolute", "System.Math::Abs(int)")]
+    [Inject("Absolute", At.Invoke, Target = "System.Math::Abs(int)")]
+    public static void ObserveBefore(Calculator self, ref CallbackInfo ci, ref int result)
+    {
+        Record.Events.Add("before");
+    }
+
+    [Inject("Absolute", At.Invoke, Target = "System.Math::Abs(int)", After = true)]
+    public static void ObserveAfter(Calculator self, ref CallbackInfo ci, ref int result)
+    {
+        Record.Events.Add("after");
+    }
+
+    [Inject("Absolute", At.Tail)]
+    public static void ObserveResult(Calculator self, ref CallbackInfo ci, ref int result)
+    {
+        Record.Events.Add("result " + result);
+    }
+
+    [Redirect("Absolute", "System.Math::Abs(int)", MinMatches = 0)]
     public static int AbsoluteRedirect(int x)
     {
+        Record.Events.Add("redirect");
         return x * 2;
     }
 

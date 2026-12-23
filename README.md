@@ -108,6 +108,17 @@ generic constraints. It skips mixin classes. ARC015 fails the check if the versi
 or public signatures changed without a version increase. ARC016 warns about removed signatures.
 Check behavior separately by running a consuming mod.
 
+## Combining mixins
+
+In ArcLoader 0.4.1, lower priority numbers run first at each hook point. Ties follow mod
+load order, then handler declaration order. Before and after observers target the original
+call and can run around one redirect. Two redirects for the same call fail the check
+with both owners, even when the target is optional. Use an ordinal for distinct calls.
+
+Cancelling a return or tail callback keeps its result and skips subsequent callbacks at
+that return. An overwrite replaces the method body, so required hooks inside the old
+body conflict with it.
+
 ## Checking a mixin across game updates
 
 ArcLoader 0.3 supports `MinMatches`, `MaxMatches` and `ExpectedMatches` on `Inject` and `Redirect`.

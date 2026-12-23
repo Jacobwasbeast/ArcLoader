@@ -93,6 +93,20 @@ public sealed class WeaverTests
     }
 
     [Fact]
+    public void ObserveTheRedirectInPriorityOrder()
+    {
+        Assert.Equal(-10, mW.Call(mW.New("Calculator"), "Absolute", -5));
+        Assert.Equal(new[] { "before", "redirect", "early-after", "after", "result -10" }, mW.Events.ToArray());
+    }
+
+    [Fact]
+    public void ReturnCancellationBypassesLaterHandlers()
+    {
+        Assert.Equal(41, mW.Call(mW.New("Calculator"), "Absolute", -7));
+        Assert.Equal(new[] { "before", "redirect", "early-after", "after" }, mW.Events.ToArray());
+    }
+
+    [Fact]
     public void RedirectReplacesStaticAndVirtualCalls()
     {
         object calc = mW.New("Calculator");

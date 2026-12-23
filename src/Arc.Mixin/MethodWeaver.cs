@@ -85,7 +85,7 @@ internal sealed class MethodWeaver
             if (list[i].Kind == InjectionKind.Overwrite)
             {
                 if (overwrite != null)
-                    throw new WeaveException("overwritten by both " + overwrite.Mod.Id + " and " + list[i].Mod.Id);
+                    throw new WeaveException("overwritten by both " + overwrite.Where + " and " + list[i].Where);
                 overwrite = list[i];
             }
 
@@ -100,26 +100,8 @@ internal sealed class MethodWeaver
             if (c.Body.Code[i].Code == OpCodes.Ret)
                 rets.Add(c.Body.Code[i]);
 
-        for (int i = 0; i < list.Count; ++i)
-            if (list[i].Kind == InjectionKind.Redirect)
-                ApplyCallSite(c, list[i]);
-        for (int i = 0; i < list.Count; ++i)
-            if (list[i].Kind == InjectionKind.Inject && list[i].At == At.Invoke)
-                ApplyCallSite(c, list[i]);
-        for (int i = 0; i < list.Count; ++i)
-        {
-            Injection inj = list[i];
-            if (inj.Kind != InjectionKind.Inject || (inj.At != At.Return && inj.At != At.Tail))
-                continue;
-            inj.CheckMatches(inj.At == At.Tail && rets.Count != 0 ? 1 : rets.Count);
-            if (rets.Count == 0)
-                continue;
-            if (inj.At == At.Tail)
-                ApplyReturn(c, inj, rets[rets.Count - 1]);
-            else
-                for (int r = 0; r < rets.Count; ++r)
-                    ApplyReturn(c, inj, rets[r]);
-        }
+        ApplyCallSites(c, list, overwrite);
+        ApplyReturns(c, list, rets);
 
         List<Instr> head = new List<Instr>();
         for (int i = 0; i < list.Count; ++i)
@@ -229,16 +211,49 @@ internal sealed class MethodWeaver
         head.AddRange(code);
     }
 
-    private void ApplyReturn(MethodContext c, Injection inj, Instr ret)
+    private void ApplyReturns(MethodContext c, List<Injection> hooks, List<Instr> returns)
     {
-        List<Instr> code = new List<Instr>();
-        if (!c.Sig.Return.IsVoid)
-            code.Add(Instr.Int(OpCodes.Stloc, ResultLocal(c)));
-        ResetCallback(c, code);
-        EmitHandlerCall(c, inj, code);
-        if (!c.Sig.Return.IsVoid)
-            code.Add(Instr.Int(OpCodes.Ldloc, ResultLocal(c)));
-        InsertBefore(c.Body, ret, code, true);
+        List<Injection> handlers = null;
+        foreach (Injection hook in hooks)
+        {
+            if (hook.Kind != InjectionKind.Inject || (hook.At != At.Return && hook.At != At.Tail))
+                continue;
+            hook.CheckMatches(hook.At == At.Tail && returns.Count > 0 ? 1 : returns.Count);
+            handlers ??= new List<Injection>();
+            handlers.Add(hook);
+        }
+
+        if (handlers == null)
+            return;
+        for (int index = 0; index < returns.Count; ++index)
+        {
+            List<Instr> code = null;
+            foreach (Injection handler in handlers)
+            {
+                if (handler.At == At.Tail && index != returns.Count - 1)
+                    continue;
+                if (code == null)
+                {
+                    code = new List<Instr>();
+                    if (!c.Sig.Return.IsVoid)
+                        code.Add(Instr.Int(OpCodes.Stloc, ResultLocal(c)));
+                }
+                else
+                {
+                    Instr resume = Instr.Op(OpCodes.Nop);
+                    EmitCancelCheck(c, code, resume);
+                    code.Add(resume);
+                }
+                ResetCallback(c, code);
+                EmitHandlerCall(c, handler, code);
+            }
+
+            if (code == null)
+                continue;
+            if (!c.Sig.Return.IsVoid)
+                code.Add(Instr.Int(OpCodes.Ldloc, ResultLocal(c)));
+            InsertBefore(c.Body, returns[index], code, true);
+        }
     }
 
     private void ApplyOverwrite(MethodContext c, Injection inj)
@@ -293,17 +308,54 @@ internal sealed class MethodWeaver
         body.Code.InsertRange(index, code);
     }
 
-    private void ApplyCallSite(MethodContext c, Injection inj)
+    private void ApplyCallSites(MethodContext c, List<Injection> hooks, Injection overwrite)
     {
-        List<Instr> sites = _resolver.ResolveSites(c.Body, inj);
-        for (int s = 0; s < sites.Count; ++s)
+        List<(Injection Hook, Instr Site)> calls = null;
+        Dictionary<Instr, Injection> redirects = null;
+        foreach (Injection hook in hooks)
         {
-            if (inj.Ordinal >= 0 && s != inj.Ordinal)
+            if (hook.Kind != InjectionKind.Redirect && (hook.Kind != InjectionKind.Inject || hook.At != At.Invoke))
                 continue;
-            if (inj.Kind == InjectionKind.Redirect)
-                Redirect(c, inj, sites[s]);
-            else
-                InjectAtCall(c, inj, sites[s]);
+            if (overwrite != null)
+            {
+                if (hook.MinMatches > 0)
+                    throw new WeaveException(hook.Where + " targets " + hook.Target + " removed by " + overwrite.Where);
+                hook.CheckMatches(0);
+                continue;
+            }
+
+            List<Instr> sites = _resolver.ResolveSites(c.Body, hook);
+            for (int i = 0; i < sites.Count; ++i)
+            {
+                if (hook.Ordinal >= 0 && hook.Ordinal != i)
+                    continue;
+                Instr site = sites[i];
+                if (hook.Kind == InjectionKind.Redirect)
+                {
+                    redirects ??= new Dictionary<Instr, Injection>();
+                    if (redirects.TryGetValue(site, out Injection previous))
+                        throw new WeaveException(hook.Target + " redirected by both " + previous.Where + " and " + hook.Where);
+                    redirects.Add(site, hook);
+                }
+
+                calls ??= new List<(Injection, Instr)>();
+                calls.Add((hook, site));
+            }
+        }
+
+        if (calls == null)
+            return;
+        foreach (var call in calls)
+            if (call.Hook.Kind == InjectionKind.Redirect)
+                Redirect(c, call.Hook, call.Site);
+        foreach (var call in calls)
+            if (call.Hook.Kind == InjectionKind.Inject && !call.Hook.After)
+                InjectAtCall(c, call.Hook, call.Site);
+        for (int i = calls.Count - 1; i >= 0; --i)
+        {
+            var call = calls[i];
+            if (call.Hook.Kind == InjectionKind.Inject && call.Hook.After)
+                InjectAtCall(c, call.Hook, call.Site);
         }
     }
 

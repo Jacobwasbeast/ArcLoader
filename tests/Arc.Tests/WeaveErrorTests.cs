@@ -14,6 +14,21 @@ public sealed class WeaveErrorTests
         return Image.Read(name, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "fixtures", name + ".dll")));
     }
 
+    [Theory]
+    [InlineData("first", "second")]
+    [InlineData("second", "first")]
+    public void OptionalRedirectsCannotClaimTheSameCall(string first, string second)
+    {
+        var weaver = new Weaver(Load("Arc.Tests.Target"));
+        weaver.AddMod(first, Load("Arc.Tests.Mod"));
+        weaver.AddMod(second, Load("Arc.Tests.Mod"));
+        weaver.ClaimOnly(hook => hook.Method == "Absolute" && hook.Kind == InjectionKind.Redirect);
+        string failure = Assert.Single(weaver.Weave().Errors);
+        Assert.Contains("first:", failure);
+        Assert.Contains("second:", failure);
+        Assert.Contains("System.Math::Abs(int)", failure);
+    }
+
     [Fact]
     public void TheWovenImageRoundTripsThroughTheReader()
     {
