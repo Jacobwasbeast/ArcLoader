@@ -98,6 +98,10 @@ build, loader version, side, discovered mods, load order, exit code and diagnost
 diagnostic includes a code, severity, source, message and suggested action. Reports include
 local paths. Review them before sharing.
 
+ARC022 identifies a direct field or method reference that the selected game or
+Arc runtime cannot resolve. Check the named mod and any helper DLLs against that
+installation. Rebuild against the matching SDK and run the check again.
+
 ## Separating client and server code
 
 Use the client entrypoint for rendering and input. Keep references to client types in that class

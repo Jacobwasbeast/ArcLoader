@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Arc.Loader;
+using Arc.Metadata;
 
 namespace Arc.Host.Tests;
 
@@ -44,6 +45,33 @@ public sealed class LibraryLoadingTests : IDisposable
         var assembly = context.LoadFromAssemblyName(assemblies.Identity("consumer"));
         var uses = assembly.GetType("Arc.Tests.Consumer.Uses", true);
         Assert.Equal(0, uses.GetMethod("Touch").Invoke(null, null));
+    }
+
+    [Fact]
+    public void PreflightNamesTheConsumerOfARemovedField()
+    {
+        ModEntry consumer = Entry("consumer", "Arc.Tests.Consumer.dll", s_fixtures);
+        ModAssemblies assemblies = Resolve(consumer);
+        GameContext context = new(_root.FullName);
+        assemblies.Register(context);
+
+        const string name = "Arc.Tests.Mod";
+        Image target = Image.Read(name, File.ReadAllBytes(Path.Combine(s_fixtures, name + ".dll")));
+        Module module = new(target);
+        TypeInfo hub = module.FindType("Arc.Tests.Mod.Hub");
+        for (uint row = hub.FieldStart; row < hub.FieldEnd; ++row)
+            if (module.FieldName(row) == "Wanted")
+                target.Row(TableId.Field, row)[1] = target.AddString("Renamed");
+        context.AddImage(name, target.Write());
+
+        string report = Path.Combine(_root.FullName, "check.json");
+        LaunchDiagnostics diagnostics = new(report);
+        Assert.False(assemblies.CheckGame(context, new[] { name }, diagnostics));
+        diagnostics.Finish(4, false);
+        string result = File.ReadAllText(report);
+        Assert.Contains("ARC022", result);
+        Assert.Contains("consumer", result);
+        Assert.Contains("Hub::Wanted", result);
     }
 
     [Fact]

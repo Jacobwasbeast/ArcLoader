@@ -110,6 +110,18 @@ internal sealed class ModAssemblies
         }
     }
 
+    public bool CheckGame(GameContext context, string[] names, LaunchDiagnostics diagnostics)
+    {
+        var targets = new HashSet<string>(names, StringComparer.OrdinalIgnoreCase) { "Arc.Runtime" };
+        foreach (ModAssembly mod in _mods.Values)
+            if (!GameReferences.Check(mod, context, targets, diagnostics))
+                return false;
+        foreach (ModAssembly library in _libraries.Values)
+            if (!GameReferences.Check(library, context, targets, diagnostics))
+                return false;
+        return true;
+    }
+
     public bool References(string owner, string name)
     {
         return _byModId[owner].References.Exists(reference => reference.Name == name);

@@ -177,6 +177,8 @@ internal sealed class DesktopLaunch
                               + woven.Unused.Count + " unused hooks left out");
         context = CreateContext(gameDir, woven);
         assemblies.Register(context);
+        if (!assemblies.CheckGame(context, names, diagnostics))
+            return 4;
         return RegisterMods(plan, assemblies, context, diagnostics, references);
     }
 
