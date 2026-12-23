@@ -4,8 +4,8 @@ namespace Arc.Metadata;
 
 public sealed class AttributeArgs
 {
-    public List<object> Fixed = new List<object>();
-    public Dictionary<string, object> Named = new Dictionary<string, object>();
+    public List<object> Fixed { get; } = new List<object>();
+    public Dictionary<string, object> Named { get; set; } = new Dictionary<string, object>();
 
     public static AttributeArgs Read(Module m, CustomAttr a)
     {
@@ -31,6 +31,7 @@ public sealed class AttributeArgs
             string name = r.SerString();
             args.Named[name] = ReadElement(ref r, type, enumName);
         }
+
         return args;
     }
 
@@ -52,6 +53,7 @@ public sealed class AttributeArgs
                 items[i] = ReadValue(m, ref r, t.Inner);
             return items;
         }
+
         throw new MetadataException("unsupported attribute argument type");
     }
 
@@ -77,6 +79,7 @@ public sealed class AttributeArgs
             case 0x50: return r.SerString();
             case 0x55: return (int)r.U32();
         }
+
         throw new MetadataException("unsupported attribute element 0x" + type.ToString("x2"));
     }
 }

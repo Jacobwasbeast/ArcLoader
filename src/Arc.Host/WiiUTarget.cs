@@ -11,7 +11,11 @@ namespace Arc.Host;
 
 internal static class WiiUTarget
 {
-    private static readonly string[] sBundledAliases = { "ConsolesForever.Common", "ConsolesForever.Server", "ConsolesForever", "ConsolesForever.Platform.WiiU", "Arc.Runtime", "Arc.Game" };
+    private static readonly string[] s_bundledAliases =
+    {
+        "ConsolesForever.Common", "ConsolesForever.Server", "ConsolesForever", "ConsolesForever.Platform.WiiU",
+        "Arc.Runtime", "Arc.Game"
+    };
 
     private static string LoaderVersion(byte[] game)
     {
@@ -28,7 +32,8 @@ internal static class WiiUTarget
             foreach (FieldDefinitionHandle fieldHandle in type.GetFields())
             {
                 FieldDefinition field = reader.GetFieldDefinition(fieldHandle);
-                if (!reader.StringComparer.Equals(field.Name, nameof(ArcVersion.Value)) || field.GetDefaultValue().IsNil)
+                if (!reader.StringComparer.Equals(field.Name, nameof(ArcVersion.Value)) ||
+                    field.GetDefaultValue().IsNil)
                     continue;
                 Constant value = reader.GetConstant(field.GetDefaultValue());
                 if (value.TypeCode == ConstantTypeCode.String)
@@ -40,6 +45,7 @@ internal static class WiiUTarget
                 }
             }
         }
+
         throw new LoadException("The Wii U assembly has no readable ArcLoader version");
     }
 
@@ -52,20 +58,26 @@ internal static class WiiUTarget
             Console.Error.WriteLine("Wii U : error ARC003: Supply at least one --mod folder.");
             return 2;
         }
-        foreach (string path in new[] { compiler, Path.Combine(target, "T4WiiU.dll"), Path.Combine(target, "game.arcmap"),
-                                       Path.Combine(target, "game.rpl"), Path.Combine(target, "System.Private.CoreLib.dll") })
+
+        foreach (string path in new[]
+                 {
+                     compiler, Path.Combine(target, "T4WiiU.dll"), Path.Combine(target, "game.arcmap"),
+                     Path.Combine(target, "game.rpl"), Path.Combine(target, "System.Private.CoreLib.dll")
+                 })
         {
             if (File.Exists(path))
                 continue;
             Console.Error.WriteLine("Wii U : error ARC003: Cannot check mods. Missing " + path);
             return 2;
         }
+
         string bundled = Path.Combine(target, "bundled");
         if (!Directory.Exists(bundled))
         {
             Console.Error.WriteLine("Wii U : error ARC003: Cannot check mods. Missing " + bundled);
             return 2;
         }
+
         DirectoryInfo work = Directory.CreateTempSubdirectory("arc-check-");
         try
         {
@@ -87,15 +99,23 @@ internal static class WiiUTarget
         }
     }
 
-    public static int Weave(string gamePath, string bundledDir, string modsDir, string dump, List<string> explicitMods = null)
+    public static int Weave(string gamePath, string bundledDir, string modsDir, string dump,
+        List<string> explicitMods = null)
     {
         byte[] game = File.ReadAllBytes(gamePath);
         List<string> scanErrors = new List<string>();
-        List<ModEntry> builtIn = new List<ModEntry> { new ModEntry { Manifest = Program.LoaderManifest(null, LoaderVersion(game)), Folder = "builtin", BuiltIn = true } };
-        List<string> aliases = new List<string>(sBundledAliases);
+        List<ModEntry> builtIn = new List<ModEntry>
+        {
+            new ModEntry
+            {
+                Manifest = Program.LoaderManifest(null, LoaderVersion(game)), Folder = "builtin", BuiltIn = true
+            }
+        };
+        List<string> aliases = new List<string>(s_bundledAliases);
         if (bundledDir != null)
         {
-            List<ModEntry> bundled = Discovery.ScanBundled(new DiskFiles(), Path.GetFullPath(bundledDir).Replace('\\', '/'), scanErrors);
+            List<ModEntry> bundled = Discovery.ScanBundled(new DiskFiles(),
+                Path.GetFullPath(bundledDir).Replace('\\', '/'), scanErrors);
             for (int i = 0; i < bundled.Count; ++i)
             {
                 builtIn.Add(bundled[i]);
@@ -103,6 +123,7 @@ internal static class WiiUTarget
                     aliases.Add(Path.GetFileNameWithoutExtension(bundled[i].Manifest.Assembly));
             }
         }
+
         DiskFiles files = new DiskFiles();
         List<ModEntry> found = explicitMods == null
             ? Discovery.Scan(files, Path.GetFullPath(modsDir ?? "mods").Replace('\\', '/'), scanErrors)
@@ -116,21 +137,26 @@ internal static class WiiUTarget
             Console.Error.WriteLine("Wii U : error ARC003: " + found[0].Manifest.Id + " is excluded from this target");
             return 3;
         }
+
         List<ModEntry> wovenMods = new List<ModEntry>();
-        WeaveResult woven = Pipeline.WeaveBundled(Path.GetFileNameWithoutExtension(gamePath), game, aliases.ToArray(), plan, wovenMods,
-                                                  "/vol/external01/wiiu/ConsolesForever", "/vol/external01/wiiu/ConsolesForever/config");
+        WeaveResult woven = Pipeline.WeaveBundled(Path.GetFileNameWithoutExtension(gamePath), game, aliases.ToArray(),
+            plan, wovenMods,
+            "/vol/external01/wiiu/ConsolesForever", "/vol/external01/wiiu/ConsolesForever/config");
         for (int i = 0; i < woven.Errors.Count; ++i)
             Console.Error.WriteLine("arc: " + woven.Errors[i]);
         if (!woven.Ok)
             return 4;
-        Console.WriteLine("wove " + woven.Injections.Count + " injections into " + woven.ChangedMethods.Count + " methods for " + plan.Mods.Count + " mods, "
+        Console.WriteLine("wove " + woven.Injections.Count + " injections into " + woven.ChangedMethods.Count +
+                          " methods for " + plan.Mods.Count + " mods, "
                           + woven.Unused.Count + " unused hooks left out");
         if (explicitMods == null)
         {
             Arc.Metadata.Module named = new Arc.Metadata.Module(Arc.Metadata.Image.Read(gamePath, game));
             for (int i = 0; i < woven.ChangedMethods.Count; ++i)
-                Console.WriteLine("  changed 0x" + (0x06000000u | woven.ChangedMethods[i]).ToString("x8") + " " + named.MethodKey(woven.ChangedMethods[i]));
+                Console.WriteLine("  changed 0x" + (0x06000000u | woven.ChangedMethods[i]).ToString("x8") + " " +
+                                  named.MethodKey(woven.ChangedMethods[i]));
         }
+
         if (dump != null)
         {
             File.WriteAllBytes(dump, woven.Image);
@@ -144,8 +170,10 @@ internal static class WiiUTarget
                 File.WriteAllBytes(dump + ".mod" + i, wovenMods[i].Assembly);
                 modIds.Add(wovenMods[i].Manifest.Id);
             }
+
             File.WriteAllLines(dump + ".mods", modIds);
         }
+
         return 0;
     }
 }

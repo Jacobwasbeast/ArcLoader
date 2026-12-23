@@ -41,6 +41,7 @@ public static class Discovery
             else
                 ReadMod(files, folder, false, found, errors);
         }
+
         return found;
     }
 
@@ -50,15 +51,16 @@ public static class Discovery
         try
         {
             Manifest m = Manifest.Parse(Encoding.UTF8.GetString(files.Read(manifestPath)), manifestPath);
-            ModEntry e = new ModEntry { Manifest = m, Folder = dir, BuiltIn = bundled };
+            byte[] image = null;
             if (m.Assembly != null && !bundled)
             {
                 string asm = dir + "/" + m.Assembly;
                 if (!files.Exists(asm))
                     throw new LoadException(manifestPath + ": " + m.Assembly + " is missing");
-                e.Assembly = files.Read(asm);
+                image = files.Read(asm);
             }
-            found.Add(e);
+
+            found.Add(new ModEntry { Manifest = m, Folder = dir, BuiltIn = bundled, Assembly = image });
         }
         catch (LoadException ex)
         {

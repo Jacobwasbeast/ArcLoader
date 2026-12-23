@@ -2,11 +2,11 @@ namespace Arc.Metadata;
 
 public sealed class EhClause
 {
-    public uint Flags;
-    public Instr TryStart;
-    public Instr TryEnd;
-    public Instr HandlerStart;
-    public Instr HandlerEnd;
-    public uint ClassToken;
-    public Instr FilterStart;
+    public uint Flags { get; set; }
+    public Instr TryStart { get; set; }
+    public Instr TryEnd { get; set; }
+    public Instr HandlerStart { get; set; }
+    public Instr HandlerEnd { get; set; }
+    public uint ClassToken { get; set; }
+    public Instr FilterStart { get; set; }
 }

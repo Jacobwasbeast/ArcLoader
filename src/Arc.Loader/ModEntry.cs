@@ -2,9 +2,9 @@ namespace Arc.Loader;
 
 public sealed class ModEntry
 {
-    public Manifest Manifest;
-    public string Folder;
-    public byte[] Assembly;
-    public bool BuiltIn;
-    public int Order;
+    public Manifest Manifest { get; init; }
+    public string Folder { get; init; }
+    public byte[] Assembly { get; init; }
+    public bool BuiltIn { get; init; }
+    public int Order { get; internal set; }
 }

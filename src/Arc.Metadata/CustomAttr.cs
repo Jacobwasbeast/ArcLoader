@@ -2,7 +2,7 @@ namespace Arc.Metadata;
 
 public struct CustomAttr
 {
-    public uint Parent;
-    public uint Ctor;
-    public uint Blob;
+    public uint Parent { get; internal set; }
+    public uint Ctor { get; internal set; }
+    public uint Blob { get; internal set; }
 }

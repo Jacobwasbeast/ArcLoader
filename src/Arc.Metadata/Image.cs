@@ -5,27 +5,27 @@ namespace Arc.Metadata;
 
 public sealed class Image
 {
-    public string Name;
-    public byte[] File;
-    public List<Section> Sections = new List<Section>();
-    public uint CliRva;
-    public uint EntryPointToken;
-    public string MetadataVersion;
-    public uint SortedMask;
-    public List<uint[]>[] Rows = new List<uint[]>[Schema.TableCount];
+    public string Name { get; private set; }
+    public byte[] File { get; private set; }
+    public List<Section> Sections { get; private set; } = new List<Section>();
+    public uint CliRva { get; private set; }
+    public uint EntryPointToken { get; private set; }
+    public string MetadataVersion { get; private set; }
+    public uint SortedMask { get; private set; }
+    public List<uint[]>[] Rows { get; private set; } = new List<uint[]>[Schema.TableCount];
 
-    private byte[] mStrings;
-    private byte[] mBlobs;
-    private byte[] mUserStrings;
-    private byte[] mGuids;
-    private readonly ByteBuffer mExtraStrings = new ByteBuffer();
-    private readonly ByteBuffer mExtraBlobs = new ByteBuffer();
-    private readonly ByteBuffer mExtraUserStrings = new ByteBuffer();
-    private readonly Dictionary<string, uint> mStringIndex = new Dictionary<string, uint>();
-    private readonly Dictionary<string, uint> mBlobIndex = new Dictionary<string, uint>();
-    private readonly Dictionary<string, uint> mUserStringIndex = new Dictionary<string, uint>();
-    private readonly Dictionary<uint, byte[]> mNewBodies = new Dictionary<uint, byte[]>();
-    private bool mStringIndexBuilt;
+    private byte[] _strings;
+    private byte[] _blobs;
+    private byte[] _userStrings;
+    private byte[] _guids;
+    private readonly ByteBuffer _extraStrings = new ByteBuffer();
+    private readonly ByteBuffer _extraBlobs = new ByteBuffer();
+    private readonly ByteBuffer _extraUserStrings = new ByteBuffer();
+    private readonly Dictionary<string, uint> _stringIndex = new Dictionary<string, uint>();
+    private readonly Dictionary<string, uint> _blobIndex = new Dictionary<string, uint>();
+    private readonly Dictionary<string, uint> _userStringIndex = new Dictionary<string, uint>();
+    private readonly Dictionary<uint, byte[]> _newBodies = new Dictionary<uint, byte[]>();
+    private bool _stringIndexBuilt;
 
     public static Image Read(string name, byte[] file)
     {
@@ -73,6 +73,7 @@ public sealed class Image
             if (rva >= s.VirtualAddress && rva < s.VirtualAddress + span)
                 return (int)(s.RawPointer + (rva - s.VirtualAddress));
         }
+
         throw new MetadataException(Name + ": rva " + rva.ToString("x") + " is not in a section");
     }
 
@@ -80,18 +81,19 @@ public sealed class Image
     {
         byte[] heap;
         int at;
-        if (offset < mStrings.Length)
+        if (offset < _strings.Length)
         {
-            heap = mStrings;
+            heap = _strings;
             at = (int)offset;
         }
         else
         {
-            heap = mExtraStrings.ToArray();
-            at = (int)(offset - mStrings.Length);
+            heap = _extraStrings.ToArray();
+            at = (int)(offset - _strings.Length);
             if (at >= heap.Length)
                 throw new MetadataException(Name + ": string offset out of range");
         }
+
         int end = at;
         while (heap[end] != 0)
             ++end;
@@ -102,16 +104,17 @@ public sealed class Image
     {
         byte[] heap;
         int at;
-        if (offset < mBlobs.Length)
+        if (offset < _blobs.Length)
         {
-            heap = mBlobs;
+            heap = _blobs;
             at = (int)offset;
         }
         else
         {
-            heap = mExtraBlobs.ToArray();
-            at = (int)(offset - mBlobs.Length);
+            heap = _extraBlobs.ToArray();
+            at = (int)(offset - _blobs.Length);
         }
+
         BlobReader r = new BlobReader(heap, at, heap.Length);
         int n = (int)r.Compressed();
         return new BlobReader(heap, r.At, r.At + n);
@@ -129,16 +132,17 @@ public sealed class Image
     {
         byte[] heap;
         int at;
-        if (offset < mUserStrings.Length)
+        if (offset < _userStrings.Length)
         {
-            heap = mUserStrings;
+            heap = _userStrings;
             at = (int)offset;
         }
         else
         {
-            heap = mExtraUserStrings.ToArray();
-            at = (int)(offset - mUserStrings.Length);
+            heap = _extraUserStrings.ToArray();
+            at = (int)(offset - _userStrings.Length);
         }
+
         BlobReader r = new BlobReader(heap, at, heap.Length);
         int n = (int)r.Compressed();
         StringBuilder sb = new StringBuilder();
@@ -149,18 +153,18 @@ public sealed class Image
 
     private void BuildStringIndex()
     {
-        if (mStringIndexBuilt)
+        if (_stringIndexBuilt)
             return;
-        mStringIndexBuilt = true;
+        _stringIndexBuilt = true;
         int at = 0;
-        while (at < mStrings.Length)
+        while (at < _strings.Length)
         {
             int end = at;
-            while (end < mStrings.Length && mStrings[end] != 0)
+            while (end < _strings.Length && _strings[end] != 0)
                 ++end;
-            string s = Bytes.Utf8(mStrings, at, end - at);
-            if (!mStringIndex.ContainsKey(s))
-                mStringIndex[s] = (uint)at;
+            string s = Bytes.Utf8(_strings, at, end - at);
+            if (!_stringIndex.ContainsKey(s))
+                _stringIndex[s] = (uint)at;
             at = end + 1;
         }
     }
@@ -170,12 +174,12 @@ public sealed class Image
         if (s == null || s.Length == 0)
             return 0;
         BuildStringIndex();
-        if (mStringIndex.TryGetValue(s, out uint found))
+        if (_stringIndex.TryGetValue(s, out uint found))
             return found;
-        uint offset = (uint)(mStrings.Length + mExtraStrings.Length);
-        mExtraStrings.Write(Encoding.UTF8.GetBytes(s));
-        mExtraStrings.U8(0);
-        mStringIndex[s] = offset;
+        uint offset = (uint)(_strings.Length + _extraStrings.Length);
+        _extraStrings.Write(Encoding.UTF8.GetBytes(s));
+        _extraStrings.U8(0);
+        _stringIndex[s] = offset;
         return offset;
     }
 
@@ -184,20 +188,20 @@ public sealed class Image
         if (data.Length == 0)
             return 0;
         string key = System.Convert.ToBase64String(data);
-        if (mBlobIndex.TryGetValue(key, out uint found))
+        if (_blobIndex.TryGetValue(key, out uint found))
             return found;
-        uint offset = (uint)(mBlobs.Length + mExtraBlobs.Length);
-        mExtraBlobs.Compressed((uint)data.Length);
-        mExtraBlobs.Write(data);
-        mBlobIndex[key] = offset;
+        uint offset = (uint)(_blobs.Length + _extraBlobs.Length);
+        _extraBlobs.Compressed((uint)data.Length);
+        _extraBlobs.Write(data);
+        _blobIndex[key] = offset;
         return offset;
     }
 
     public uint AddUserString(string s)
     {
-        if (mUserStringIndex.TryGetValue(s, out uint found))
+        if (_userStringIndex.TryGetValue(s, out uint found))
             return Token.Make(TableId.UserString, found);
-        uint offset = (uint)(mUserStrings.Length + mExtraUserStrings.Length);
+        uint offset = (uint)(_userStrings.Length + _extraUserStrings.Length);
         bool high = false;
         for (int i = 0; i < s.Length; ++i)
         {
@@ -205,11 +209,12 @@ public sealed class Image
             if (c >= 0x7F || (c <= 0x08) || (c >= 0x0E && c <= 0x1F) || c == 0x27 || c == 0x2D)
                 high = true;
         }
-        mExtraUserStrings.Compressed((uint)(s.Length * 2 + 1));
+
+        _extraUserStrings.Compressed((uint)(s.Length * 2 + 1));
         for (int i = 0; i < s.Length; ++i)
-            mExtraUserStrings.U16(s[i]);
-        mExtraUserStrings.U8(high ? 1u : 0u);
-        mUserStringIndex[s] = offset;
+            _extraUserStrings.U16(s[i]);
+        _extraUserStrings.U8(high ? 1u : 0u);
+        _userStringIndex[s] = offset;
         if (offset >= 0x1000000)
             throw new MetadataException("user string heap too large");
         return Token.Make(TableId.UserString, offset);
@@ -217,17 +222,17 @@ public sealed class Image
 
     public void SetBody(uint methodRow, byte[] body)
     {
-        mNewBodies[methodRow] = body;
+        _newBodies[methodRow] = body;
     }
 
     public bool HasNewBody(uint methodRow)
     {
-        return mNewBodies.ContainsKey(methodRow);
+        return _newBodies.ContainsKey(methodRow);
     }
 
     public byte[] NewBody(uint methodRow)
     {
-        return mNewBodies.TryGetValue(methodRow, out byte[] body) ? body : null;
+        return _newBodies.TryGetValue(methodRow, out byte[] body) ? body : null;
     }
 
     private void Load()
@@ -259,6 +264,7 @@ public sealed class Image
             section.Characteristics = Bytes.U32(f, s + 36);
             Sections.Add(section);
         }
+
         if (CliRva == 0)
             throw new MetadataException(Name + " has no CLI header");
         int cli = RvaToOffset(CliRva);
@@ -293,24 +299,26 @@ public sealed class Image
                 tables = md + off;
             }
             else if (name == "#Strings")
-                mStrings = data;
+                _strings = data;
             else if (name == "#Blob")
-                mBlobs = data;
+                _blobs = data;
             else if (name == "#US")
-                mUserStrings = data;
+                _userStrings = data;
             else if (name == "#GUID")
-                mGuids = data;
+                _guids = data;
+
             p = nameEnd + 1;
             p = (p + 3) & ~3;
         }
-        if (tables < 0 || mStrings == null)
+
+        if (tables < 0 || _strings == null)
             throw new MetadataException(Name + " lacks metadata streams");
-        if (mBlobs == null)
-            mBlobs = new byte[] { 0 };
-        if (mUserStrings == null)
-            mUserStrings = new byte[] { 0 };
-        if (mGuids == null)
-            mGuids = new byte[0];
+        if (_blobs == null)
+            _blobs = new byte[] { 0 };
+        if (_userStrings == null)
+            _userStrings = new byte[] { 0 };
+        if (_guids == null)
+            _guids = new byte[0];
         ReadTables(f, tables);
     }
 
@@ -350,6 +358,7 @@ public sealed class Image
                 sizes[c] = size;
             }
         }
+
         return sizes;
     }
 
@@ -369,6 +378,7 @@ public sealed class Image
             counts[t] = Bytes.U32(f, p);
             p += 4;
         }
+
         if ((heapSizes & 0x40) != 0)
             p += 4;
         int sw = HeapWidth(heapSizes, 1), gw = HeapWidth(heapSizes, 2), bw = HeapWidth(heapSizes, 4);
@@ -393,8 +403,10 @@ public sealed class Image
                     else
                         values[c] = raw;
                 }
+
                 rows.Add(values);
             }
+
             Rows[t] = rows;
         }
     }
@@ -409,12 +421,13 @@ public sealed class Image
             if (counts[t] != 0)
                 valid |= 1ul << t;
         }
-        int stringsSize = mStrings.Length + mExtraStrings.Length;
-        int blobsSize = mBlobs.Length + mExtraBlobs.Length;
+
+        int stringsSize = _strings.Length + _extraStrings.Length;
+        int blobsSize = _blobs.Length + _extraBlobs.Length;
         int heapSizes = 0;
         if (stringsSize >= 0x10000)
             heapSizes |= 1;
-        if (mGuids.Length >= 0x10000)
+        if (_guids.Length >= 0x10000)
             heapSizes |= 2;
         if (blobsSize >= 0x10000)
             heapSizes |= 4;
@@ -463,6 +476,7 @@ public sealed class Image
                 }
             }
         }
+
         b.AlignTo(4);
         return b.ToArray();
     }
@@ -479,10 +493,10 @@ public sealed class Image
     private byte[] WriteMetadata()
     {
         byte[] tables = WriteTables();
-        byte[] strings = Concat(mStrings, mExtraStrings);
-        byte[] us = Concat(mUserStrings, mExtraUserStrings);
-        byte[] blobs = Concat(mBlobs, mExtraBlobs);
-        byte[] guids = mGuids;
+        byte[] strings = Concat(_strings, _extraStrings);
+        byte[] us = Concat(_userStrings, _extraUserStrings);
+        byte[] blobs = Concat(_blobs, _extraBlobs);
+        byte[] guids = _guids;
         string[] names = { "#~", "#Strings", "#US", "#GUID", "#Blob" };
         byte[][] datas = { tables, strings, us, guids, blobs };
         byte[] version = Encoding.ASCII.GetBytes(MetadataVersion);
@@ -510,6 +524,7 @@ public sealed class Image
             b.Zeros(((nb.Length + 1 + 3) & ~3) - nb.Length);
             offset += datas[i].Length;
         }
+
         for (int i = 0; i < datas.Length; ++i)
             b.Write(datas[i]);
         return b.ToArray();
@@ -543,6 +558,7 @@ public sealed class Image
             if (raw != 0)
                 Bytes.Put32(output, s + 20, raw + shift);
         }
+
         for (int i = 0; i < Sections.Count; ++i)
             if (Sections[i].RawPointer != 0)
                 Sections[i].RawPointer += shift;
@@ -559,12 +575,14 @@ public sealed class Image
                     Bytes.Put32(output, d + (int)e + 24, raw + shift);
             }
         }
+
         uint certificates = Bytes.U32(output, dirs + 4 * 8);
         if (certificates != 0)
         {
             Bytes.Put32(output, dirs + 4 * 8, 0);
             Bytes.Put32(output, dirs + 4 * 8 + 4, 0);
         }
+
         return output;
     }
 
@@ -588,8 +606,15 @@ public sealed class Image
         {
             List<Section> saved = new List<Section>();
             for (int i = 0; i < Sections.Count; ++i)
-                saved.Add(new Section { Name = Sections[i].Name, VirtualAddress = Sections[i].VirtualAddress, VirtualSize = Sections[i].VirtualSize,
-                                        RawPointer = Sections[i].RawPointer, RawSize = Sections[i].RawSize, Characteristics = Sections[i].Characteristics });
+                saved.Add(new Section
+                {
+                    Name = Sections[i].Name,
+                    VirtualAddress = Sections[i].VirtualAddress,
+                    VirtualSize = Sections[i].VirtualSize,
+                    RawPointer = Sections[i].RawPointer,
+                    RawSize = Sections[i].RawSize,
+                    Characteristics = Sections[i].Characteristics
+                });
             byte[] original = File;
             File = WithHeaderRoom(f, newHeader + 40);
             try
@@ -610,19 +635,21 @@ public sealed class Image
             if (end > lastEnd)
                 lastEnd = end;
         }
+
         uint sectionRva = Bytes.Align(lastEnd, sectionAlign);
 
         ByteBuffer content = new ByteBuffer();
-        List<uint> rows = new List<uint>(mNewBodies.Keys);
+        List<uint> rows = new List<uint>(_newBodies.Keys);
         rows.Sort();
         for (int i = 0; i < rows.Count; ++i)
         {
-            byte[] body = mNewBodies[rows[i]];
+            byte[] body = _newBodies[rows[i]];
             content.AlignTo(4);
             uint rva = sectionRva + (uint)content.Length;
             content.Write(body);
             Row(TableId.MethodDef, rows[i])[0] = rva;
         }
+
         content.AlignTo(4);
         uint metadataRva = sectionRva + (uint)content.Length;
         byte[] metadata = WriteMetadata();

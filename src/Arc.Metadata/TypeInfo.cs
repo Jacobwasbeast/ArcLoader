@@ -4,19 +4,19 @@ namespace Arc.Metadata;
 
 public sealed class TypeInfo
 {
-    public uint Token;
-    public uint Row;
-    public string Namespace;
-    public string Name;
-    public string FullName;
-    public uint Flags;
-    public uint Extends;
-    public uint FieldStart;
-    public uint FieldEnd;
-    public uint MethodStart;
-    public uint MethodEnd;
-    public TypeInfo Outer;
-    public List<TypeInfo> Nested = new List<TypeInfo>();
+    public uint Token { get; internal set; }
+    public uint Row { get; internal set; }
+    public string Namespace { get; internal set; }
+    public string Name { get; internal set; }
+    public string FullName { get; internal set; }
+    public uint Flags { get; internal set; }
+    public uint Extends { get; internal set; }
+    public uint FieldStart { get; internal set; }
+    public uint FieldEnd { get; internal set; }
+    public uint MethodStart { get; internal set; }
+    public uint MethodEnd { get; internal set; }
+    public TypeInfo Outer { get; internal set; }
+    public List<TypeInfo> Nested { get; } = new List<TypeInfo>();
 
     public bool IsInterface => (Flags & 0x20) != 0;
     public bool IsAbstract => (Flags & 0x80) != 0;

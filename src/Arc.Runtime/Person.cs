@@ -2,15 +2,10 @@ namespace Arc;
 
 public sealed class Person
 {
-    private readonly string mName;
-
     public Person(string name)
     {
-        mName = name ?? "";
+        Name = name ?? "";
     }
 
-    public string getName()
-    {
-        return mName;
-    }
+    public string Name { get; }
 }

@@ -6,44 +6,44 @@ namespace Arc.Mixin;
 
 public sealed class Weaver
 {
-    private readonly Module mGame;
-    private readonly Importer mImport;
-    private readonly List<ModSource> mMods = new List<ModSource>();
-    private readonly List<Injection> mInjections = new List<Injection>();
-    private readonly List<string> mErrors = new List<string>();
-    private uint mCallbackType;
-    private uint mCancelledField;
+    private readonly Module _game;
+    private readonly Importer _import;
+    private readonly List<ModSource> _mods = new List<ModSource>();
+    private readonly List<Injection> _injections = new List<Injection>();
+    private readonly List<string> _errors = new List<string>();
+    private uint _callbackType;
+    private uint _getCancelled;
     private BootstrapWriter _bootstrap;
-    private System.Func<Injection, bool> mClaims;
+    private System.Func<Injection, bool> _claims;
 
     public Weaver(Image game)
     {
-        mGame = new Module(game);
-        mImport = new Importer(mGame);
+        _game = new Module(game);
+        _import = new Importer(_game);
     }
 
-    public Module Game => mGame;
+    public Module Game => _game;
 
     public void Bootstrap(List<BootEntry> entries, string gameDir = null, string configDir = null)
     {
-        _bootstrap = new BootstrapWriter(mGame, mImport, mMods, entries, gameDir, configDir);
+        _bootstrap = new BootstrapWriter(_game, _import, _mods, entries, gameDir, configDir);
     }
 
     public void AliasGame(string assembly)
     {
-        mImport.Alias(assembly);
+        _import.Alias(assembly);
     }
 
     public void AddMod(string id, Image image)
     {
-        ModSource mod = new ModSource { Id = id, Module = new Module(image), Order = mMods.Count };
-        mMods.Add(mod);
+        ModSource mod = new ModSource { Id = id, Module = new Module(image), Order = _mods.Count };
+        _mods.Add(mod);
         Collect(mod);
     }
 
     public void ClaimOnly(System.Func<Injection, bool> claims)
     {
-        mClaims = claims;
+        _claims = claims;
     }
 
     private static string CleanTypeName(string name)
@@ -84,6 +84,7 @@ public sealed class Weaver
                     whenUsed.Add((string)AttributeArgs.Read(m, attrs[a]).Fixed[0]);
                     continue;
                 }
+
                 if (attrName != "Arc.MixinAttribute")
                     continue;
                 AttributeArgs args = AttributeArgs.Read(m, attrs[a]);
@@ -93,13 +94,15 @@ public sealed class Weaver
                 if (args.Named.TryGetValue("Priority", out object p))
                     priority = (int)p;
             }
+
             if (target == null)
                 continue;
             if ((type.Flags & 7) != 1 && (type.Flags & 7) != 2)
             {
-                mErrors.Add(mod.Id + ": mixin class " + type.FullName + " must be public");
+                _errors.Add(mod.Id + ": mixin class " + type.FullName + " must be public");
                 continue;
             }
+
             for (uint row = type.MethodStart; row < type.MethodEnd; ++row)
             {
                 List<CustomAttr> mattrs = m.AttributesOf(Token.Make(TableId.MethodDef, row));
@@ -110,7 +113,10 @@ public sealed class Weaver
                     if (name == "Arc.InjectAttribute")
                     {
                         AttributeArgs args = AttributeArgs.Read(m, mattrs[a]);
-                        inj = new Injection { Kind = InjectionKind.Inject, Method = (string)args.Fixed[0], At = (At)(int)args.Fixed[1] };
+                        inj = new Injection
+                        {
+                            Kind = InjectionKind.Inject, Method = (string)args.Fixed[0], At = (At)(int)args.Fixed[1]
+                        };
                         if (args.Named.TryGetValue("Target", out object t))
                             inj.Target = (string)t;
                         inj.Ordinal = args.Named.TryGetValue("Ordinal", out object o) ? (int)o : -1;
@@ -119,7 +125,12 @@ public sealed class Weaver
                     else if (name == "Arc.RedirectAttribute")
                     {
                         AttributeArgs args = AttributeArgs.Read(m, mattrs[a]);
-                        inj = new Injection { Kind = InjectionKind.Redirect, Method = (string)args.Fixed[0], Target = (string)args.Fixed[1] };
+                        inj = new Injection
+                        {
+                            Kind = InjectionKind.Redirect,
+                            Method = (string)args.Fixed[0],
+                            Target = (string)args.Fixed[1]
+                        };
                         inj.Ordinal = args.Named.TryGetValue("Ordinal", out object o) ? (int)o : -1;
                     }
                     else if (name == "Arc.OverwriteAttribute")
@@ -127,6 +138,7 @@ public sealed class Weaver
                         AttributeArgs args = AttributeArgs.Read(m, mattrs[a]);
                         inj = new Injection { Kind = InjectionKind.Overwrite, Method = (string)args.Fixed[0] };
                     }
+
                     if (inj == null)
                         continue;
                     inj.Mod = mod;
@@ -135,7 +147,7 @@ public sealed class Weaver
                     inj.TargetType = target;
                     inj.TargetAssembly = targetAssembly;
                     inj.WhenUsed = whenUsed;
-                    mInjections.Add(inj);
+                    _injections.Add(inj);
                 }
             }
         }
@@ -189,15 +201,16 @@ public sealed class Weaver
                 start = i + 1;
             }
         }
+
         parts.Add(s.Substring(start));
         return parts.ToArray();
     }
 
     private string SelfName(TypeInfo owner)
     {
-        int n = mGame.Image.RowCount(TableId.GenericParam);
+        int n = _game.Image.RowCount(TableId.GenericParam);
         for (uint i = 1; i <= n; ++i)
-            if (mGame.Image.Row(TableId.GenericParam, i)[2] == owner.Token)
+            if (_game.Image.Row(TableId.GenericParam, i)[2] == owner.Token)
                 throw new WeaveException(owner.FullName + " is generic; mixins into generic types are not supported");
         return IsValueTypeToken(owner.Token) ? owner.FullName + "&" : owner.FullName;
     }
@@ -206,24 +219,26 @@ public sealed class Weaver
     {
         Module mm = inj.Mod.Module;
         MethodSig h = mm.MethodSignature(inj.Handler);
-        MethodSig t = mGame.MethodSignature(target);
-        TypeInfo owner = mGame.Types[(int)mGame.MethodOwner(target) - 1];
+        MethodSig t = _game.MethodSignature(target);
+        TypeInfo owner = _game.Types[(int)_game.MethodOwner(target) - 1];
         List<string> expect = new List<string>();
         if (t.HasThis)
             expect.Add(SelfName(owner));
         if (inj.Kind == InjectionKind.Redirect)
             return true;
         for (int i = 0; i < t.Params.Length; ++i)
-            expect.Add(t.Params[i].Describe(mGame));
+            expect.Add(t.Params[i].Describe(_game));
         if (inj.Kind == InjectionKind.Overwrite)
         {
-            if (h.Params.Length != expect.Count || h.Return.Describe(mm) != t.Return.Describe(mGame))
+            if (h.Params.Length != expect.Count || h.Return.Describe(mm) != t.Return.Describe(_game))
                 return false;
             for (int i = 0; i < expect.Count; ++i)
-                if (h.Params[i].Describe(mm) != expect[i] && !(i == 0 && t.HasThis && h.Params[0].Describe(mm) == "object"))
+                if (h.Params[i].Describe(mm) != expect[i] &&
+                    !(i == 0 && t.HasThis && h.Params[0].Describe(mm) == "object"))
                     return false;
             return true;
         }
+
         int selfCount = t.HasThis ? 1 : 0;
         int tail = IsVoid(t.Return) ? 1 : 2;
         bool withArgs = h.Params.Length == expect.Count + tail;
@@ -236,14 +251,14 @@ public sealed class Weaver
                 return false;
         if (h.Params[checkCount].Describe(mm) != "Arc.CallbackInfo&")
             return false;
-        if (tail == 2 && h.Params[checkCount + 1].Describe(mm) != t.Return.Describe(mGame) + "&")
+        if (tail == 2 && h.Params[checkCount + 1].Describe(mm) != t.Return.Describe(_game) + "&")
             return false;
         return IsVoid(h.Return);
     }
 
     private uint ResolveTarget(Injection inj)
     {
-        TypeInfo type = mGame.FindType(inj.TargetType);
+        TypeInfo type = _game.FindType(inj.TargetType);
         if (type == null)
             throw new WeaveException("target type " + inj.TargetType + " does not exist");
         string name = inj.Method;
@@ -256,9 +271,10 @@ public sealed class Weaver
             sig = name.Substring(paren + 1, name.Length - paren - 2);
             name = name.Substring(0, paren);
         }
+
         List<uint> named = new List<uint>();
         for (uint row = type.MethodStart; row < type.MethodEnd; ++row)
-            if (mGame.MethodName(row) == name)
+            if (_game.MethodName(row) == name)
                 named.Add(row);
         if (named.Count == 0)
             throw new WeaveException("method " + name + " is not on " + type.FullName);
@@ -266,7 +282,7 @@ public sealed class Weaver
         if (sig != null)
         {
             for (int i = 0; i < named.Count; ++i)
-                if (ParamsMatch(sig, mGame, mGame.MethodSignature(named[i]).Params))
+                if (ParamsMatch(sig, _game, _game.MethodSignature(named[i]).Params))
                     chosen.Add(named[i]);
         }
         else if (named.Count == 1)
@@ -277,23 +293,26 @@ public sealed class Weaver
                 if (HandlerFits(inj, named[i]))
                     chosen.Add(named[i]);
         }
+
         if (chosen.Count == 0)
             throw new WeaveException("no overload of " + type.FullName + "::" + name + " matches the handler");
         if (chosen.Count > 1)
-            throw new WeaveException(type.FullName + "::" + name + " is overloaded; give its parameters, such as \"" + name + "(int)\"");
+            throw new WeaveException(type.FullName + "::" + name + " is overloaded; give its parameters, such as \"" +
+                                     name + "(int)\"");
         uint target = chosen[0];
         if (!HandlerFits(inj, target))
-            throw new WeaveException("handler signature does not fit " + mGame.MethodKey(target) + ExpectedShape(inj, target));
+            throw new WeaveException("handler signature does not fit " + _game.MethodKey(target) +
+                                     ExpectedShape(inj, target));
         return target;
     }
 
     private string ExpectedShape(Injection inj, uint target)
     {
-        MethodSig t = mGame.MethodSignature(target);
-        TypeInfo owner = mGame.Types[(int)mGame.MethodOwner(target) - 1];
+        MethodSig t = _game.MethodSignature(target);
+        TypeInfo owner = _game.Types[(int)_game.MethodOwner(target) - 1];
         StringBuilder sb = new StringBuilder("; expected static ");
         if (inj.Kind == InjectionKind.Overwrite)
-            sb.Append(t.Return.Describe(mGame));
+            sb.Append(t.Return.Describe(_game));
         else if (inj.Kind == InjectionKind.Redirect)
             return "";
         else
@@ -305,17 +324,20 @@ public sealed class Weaver
             sb.Append(SelfName(owner)).Append(" self");
             first = false;
         }
+
         for (int i = 0; i < t.Params.Length; ++i)
         {
-            sb.Append(first ? "" : ", ").Append(t.Params[i].Describe(mGame));
+            sb.Append(first ? "" : ", ").Append(t.Params[i].Describe(_game));
             first = false;
         }
+
         if (inj.Kind == InjectionKind.Inject)
         {
             sb.Append(first ? "" : ", ").Append("ref Arc.CallbackInfo ci");
             if (!IsVoid(t.Return))
-                sb.Append(", ref ").Append(t.Return.Describe(mGame)).Append(" result");
+                sb.Append(", ref ").Append(t.Return.Describe(_game)).Append(" result");
         }
+
         sb.Append(')');
         return sb.ToString();
     }
@@ -323,13 +345,13 @@ public sealed class Weaver
     public WeaveResult Weave()
     {
         WeaveResult result = new WeaveResult();
-        result.Errors.AddRange(mErrors);
+        result.Errors.AddRange(_errors);
         Dictionary<uint, List<Injection>> byTarget = new Dictionary<uint, List<Injection>>();
         List<uint> order = new List<uint>();
-        for (int i = 0; i < mInjections.Count; ++i)
+        for (int i = 0; i < _injections.Count; ++i)
         {
-            Injection inj = mInjections[i];
-            if (mClaims != null && !mClaims(inj))
+            Injection inj = _injections[i];
+            if (_claims != null && !_claims(inj))
                 continue;
             try
             {
@@ -338,6 +360,7 @@ public sealed class Weaver
                     result.Unused.Add(inj);
                     continue;
                 }
+
                 uint mm = inj.Mod.Module.MethodFlags(inj.Handler);
                 if ((mm & 0x10) == 0)
                     throw new WeaveException("handler must be static");
@@ -350,6 +373,7 @@ public sealed class Weaver
                     byTarget[inj.TargetMethod] = list;
                     order.Add(inj.TargetMethod);
                 }
+
                 list.Add(inj);
                 result.Injections.Add(inj);
             }
@@ -358,6 +382,7 @@ public sealed class Weaver
                 result.Errors.Add(inj.Where + ": " + e.Message);
             }
         }
+
         for (int i = 0; i < order.Count; ++i)
         {
             uint target = order[i];
@@ -370,13 +395,14 @@ public sealed class Weaver
             }
             catch (WeaveException e)
             {
-                result.Errors.Add(mGame.MethodKey(target) + ": " + e.Message);
+                result.Errors.Add(_game.MethodKey(target) + ": " + e.Message);
             }
             catch (MetadataException e)
             {
-                result.Errors.Add(mGame.MethodKey(target) + ": " + e.Message);
+                result.Errors.Add(_game.MethodKey(target) + ": " + e.Message);
             }
         }
+
         if (_bootstrap != null)
         {
             try
@@ -388,8 +414,9 @@ public sealed class Weaver
                 result.Errors.Add("bootstrap: " + e.Message);
             }
         }
+
         if (result.Errors.Count == 0)
-            result.Image = mGame.Image.Write();
+            result.Image = _game.Image.Write();
         return result;
     }
 
@@ -403,10 +430,11 @@ public sealed class Weaver
                 throw new WeaveException("WhenUsed needs \"Type::member\", got \"" + member + "\"");
             string type = member.Substring(0, split);
             string name = member.Substring(split + 2);
-            for (int i = 0; i < mMods.Count; ++i)
-                if (mMods[i] != inj.Mod && mMods[i].Module.ReferencesMember(type, name))
+            for (int i = 0; i < _mods.Count; ++i)
+                if (_mods[i] != inj.Mod && _mods[i].Module.ReferencesMember(type, name))
                     return true;
         }
+
         return false;
     }
 
@@ -421,6 +449,7 @@ public sealed class Weaver
                 list[j + 1] = list[j];
                 --j;
             }
+
             list[j + 1] = x;
         }
     }
@@ -438,25 +467,26 @@ public sealed class Weaver
 
     private void EnsureCallbackRefs()
     {
-        if (mCallbackType != 0)
+        if (_callbackType != 0)
             return;
-        mCallbackType = mImport.ExternalType("Arc.Runtime", "Arc.CallbackInfo");
-        if (Token.Table(mCallbackType) == TableId.TypeDef)
-            mCancelledField = mImport.LocalField(mCallbackType, "Cancelled");
-        else
-            mCancelledField = mImport.MemberRef(mCallbackType, "Cancelled", new byte[] { 0x06, 0x02 });
+        _callbackType = _import.ExternalType("Arc.Runtime", "Arc.CallbackInfo");
+        byte[] getter = { 0x20, 0x00, 0x02 };
+        string name = "get_" + nameof(CallbackInfo.Cancelled);
+        _getCancelled = Token.Table(_callbackType) == TableId.TypeDef
+            ? _import.LocalMethod(_callbackType, name, getter)
+            : _import.MemberRef(_callbackType, name, getter);
     }
 
     private sealed class Ctx
     {
-        public MethodBody Body;
-        public List<SigType> Locals;
-        public MethodSig Sig;
-        public int ArgCount;
-        public int CallbackLocal = -1;
-        public int ResultLocal = -1;
-        public int ExtraStack;
-        public List<Instr> Epilogue;
+        public MethodBody Body { get; set; }
+        public List<SigType> Locals { get; set; }
+        public MethodSig Sig { get; set; }
+        public int ArgCount { get; set; }
+        public int CallbackLocal { get; set; } = -1;
+        public int ResultLocal { get; set; } = -1;
+        public int ExtraStack { get; set; }
+        public List<Instr> Epilogue { get; set; }
     }
 
     private int AddLocal(Ctx c, SigType t)
@@ -470,8 +500,9 @@ public sealed class Weaver
         if (c.CallbackLocal < 0)
         {
             EnsureCallbackRefs();
-            c.CallbackLocal = AddLocal(c, new SigType { Kind = SigKind.ValueType, Token = mCallbackType });
+            c.CallbackLocal = AddLocal(c, new SigType { Kind = SigKind.ValueType, Token = _callbackType });
         }
+
         return c.CallbackLocal;
     }
 
@@ -484,14 +515,14 @@ public sealed class Weaver
 
     private void WeaveMethod(uint target, List<Injection> list)
     {
-        Image image = mGame.Image;
+        Image image = _game.Image;
         uint[] row = image.Row(TableId.MethodDef, target);
         if (row[0] == 0)
             throw new WeaveException("method has no body");
         Ctx c = new Ctx();
         c.Body = MethodBody.Read(image, row[0]);
         c.Locals = LocalSig.Read(image, c.Body.LocalSig);
-        c.Sig = mGame.MethodSignature(target);
+        c.Sig = _game.MethodSignature(target);
         c.ArgCount = c.Sig.Params.Length + (c.Sig.HasThis ? 1 : 0);
         int originalLocals = c.Locals.Count;
 
@@ -503,6 +534,7 @@ public sealed class Weaver
                     throw new WeaveException("overwritten by both " + overwrite.Mod.Id + " and " + list[i].Mod.Id);
                 overwrite = list[i];
             }
+
         if (overwrite != null)
             ApplyOverwrite(c, overwrite);
 
@@ -530,6 +562,7 @@ public sealed class Weaver
                 for (int r = 0; r < rets.Count; ++r)
                     ApplyReturn(c, inj, rets[r]);
         }
+
         List<Instr> head = new List<Instr>();
         for (int i = 0; i < list.Count; ++i)
             if (list[i].Kind == InjectionKind.Inject && list[i].At == At.Head)
@@ -548,19 +581,22 @@ public sealed class Weaver
                     if (cl.HandlerEnd == end)
                         cl.HandlerEnd = c.Epilogue[0];
                 }
+
                 for (int i = 0; i < c.Body.Code.Count; ++i)
                     if (c.Body.Code[i].Target == end)
                         c.Body.Code[i].Target = c.Epilogue[0];
                 c.Body.EndMarker = null;
             }
+
             c.Body.Code.AddRange(c.Epilogue);
         }
 
         if (c.Locals.Count != originalLocals)
         {
-            c.Body.LocalSig = mImport.StandAloneSig(LocalSig.Write(c.Locals, x => x));
+            c.Body.LocalSig = _import.StandAloneSig(LocalSig.Write(c.Locals, x => x));
             c.Body.InitLocals = true;
         }
+
         c.Body.MaxStack = c.Body.MaxStack + c.ExtraStack + 4;
         c.Body.Invalidate();
         image.SetBody(target, c.Body.Encode());
@@ -575,7 +611,7 @@ public sealed class Weaver
     private int HandlerArgShape(Injection inj, out bool withArgs)
     {
         MethodSig h = inj.Mod.Module.MethodSignature(inj.Handler);
-        MethodSig t = mGame.MethodSignature(inj.TargetMethod);
+        MethodSig t = _game.MethodSignature(inj.TargetMethod);
         int tail = IsVoid(t.Return) ? 1 : 2;
         int all = t.Params.Length + (t.HasThis ? 1 : 0);
         withArgs = h.Params.Length == all + tail;
@@ -592,21 +628,20 @@ public sealed class Weaver
         code.Add(Instr.Int(OpCodes.Ldloca, CallbackLocal(c)));
         if (!IsVoid(c.Sig.Return))
             code.Add(Instr.Int(OpCodes.Ldloca, ResultLocal(c)));
-        code.Add(Instr.Tok(OpCodes.Call, mImport.ImportMethod(inj.Mod.Module, inj.Handler)));
+        code.Add(Instr.Tok(OpCodes.Call, _import.ImportMethod(inj.Mod.Module, inj.Handler)));
         c.ExtraStack = System.Math.Max(c.ExtraStack, c.ArgCount + 2);
     }
 
     private void ResetCallback(Ctx c, List<Instr> code)
     {
         code.Add(Instr.Int(OpCodes.Ldloca, CallbackLocal(c)));
-        code.Add(Instr.Int(OpCodes.LdcI4, 0));
-        code.Add(Instr.Tok(OpCodes.Stfld, mCancelledField));
+        code.Add(Instr.Tok(OpCodes.Initobj, _callbackType));
     }
 
     private void EmitCancelCheck(Ctx c, List<Instr> code, Instr resume)
     {
         code.Add(Instr.Int(OpCodes.Ldloca, CallbackLocal(c)));
-        code.Add(Instr.Tok(OpCodes.Ldfld, mCancelledField));
+        code.Add(Instr.Tok(OpCodes.Call, _getCancelled));
         code.Add(Instr.Jump(OpCodes.Brfalse, resume));
         if (c.Epilogue == null)
         {
@@ -615,6 +650,7 @@ public sealed class Weaver
                 c.Epilogue.Add(Instr.Int(OpCodes.Ldloc, ResultLocal(c)));
             c.Epilogue.Add(Instr.Op(OpCodes.Ret));
         }
+
         code.Add(Instr.Jump(OpCodes.Leave, c.Epilogue[0]));
     }
 
@@ -643,11 +679,11 @@ public sealed class Weaver
 
     private void ApplyOverwrite(Ctx c, Injection inj)
     {
-        List<Instr> code = new List<Instr>();
+        List<Instr> code = c.Body.Code;
+        code.Clear();
         LoadArgs(c, code);
-        code.Add(Instr.Tok(OpCodes.Call, mImport.ImportMethod(inj.Mod.Module, inj.Handler)));
+        code.Add(Instr.Tok(OpCodes.Call, _import.ImportMethod(inj.Mod.Module, inj.Handler)));
         code.Add(Instr.Op(OpCodes.Ret));
-        c.Body.Code = code;
         c.Body.Clauses.Clear();
         c.Body.EndMarker = null;
         c.ExtraStack = System.Math.Max(c.ExtraStack, c.ArgCount);
@@ -673,6 +709,7 @@ public sealed class Weaver
                         if (ins.Targets[k] == at)
                             ins.Targets[k] = first;
             }
+
             for (int i = 0; i < body.Clauses.Count; ++i)
             {
                 EhClause cl = body.Clauses[i];
@@ -688,14 +725,15 @@ public sealed class Weaver
                     cl.HandlerEnd = first;
             }
         }
+
         body.Code.InsertRange(index, code);
     }
 
     private sealed class CallTarget
     {
-        public string Owner;
-        public string Name;
-        public string Params;
+        public string Owner { get; set; }
+        public string Name { get; set; }
+        public string Params { get; set; }
     }
 
     private static CallTarget ParseCallTarget(string text)
@@ -713,26 +751,28 @@ public sealed class Weaver
             t.Params = rest.Substring(paren + 1, rest.Length - paren - 2);
             rest = rest.Substring(0, paren);
         }
+
         t.Name = rest;
         return t;
     }
 
     private void CalleeOf(uint token, out string owner, out string name, out MethodSig sig, out uint ownerToken)
     {
-        Image image = mGame.Image;
+        Image image = _game.Image;
         TableId t = Token.Table(token);
         if (t == TableId.MethodSpec)
             token = image.Row(token)[0];
         t = Token.Table(token);
         if (t == TableId.MethodDef)
         {
-            TypeInfo o = mGame.Types[(int)mGame.MethodOwner(Token.Row(token)) - 1];
+            TypeInfo o = _game.Types[(int)_game.MethodOwner(Token.Row(token)) - 1];
             owner = o.FullName;
             ownerToken = o.Token;
-            name = mGame.MethodName(Token.Row(token));
-            sig = mGame.MethodSignature(Token.Row(token));
+            name = _game.MethodName(Token.Row(token));
+            sig = _game.MethodSignature(Token.Row(token));
             return;
         }
+
         if (t == TableId.MemberRef)
         {
             uint[] r = image.Row(token);
@@ -742,15 +782,17 @@ public sealed class Weaver
             {
                 BlobReader b = image.Blob(image.Row(r[0])[0]);
                 SigType spec = SigType.Read(ref b);
-                owner = spec.Kind == SigKind.GenericInst ? mGame.TypeName(spec.Inner.Token) : spec.Describe(mGame);
+                owner = spec.Kind == SigKind.GenericInst ? _game.TypeName(spec.Inner.Token) : spec.Describe(_game);
             }
             else
-                owner = mGame.TypeName(r[0]);
+                owner = _game.TypeName(r[0]);
+
             name = image.String(r[1]);
             BlobReader s = image.Blob(r[2]);
             sig = MethodSig.Read(ref s);
             return;
         }
+
         throw new WeaveException("unexpected call operand");
     }
 
@@ -768,14 +810,16 @@ public sealed class Weaver
             CalleeOf(ins.TokenValue, out string owner, out string name, out MethodSig sig, out _);
             if (!SameTypeName(want.Owner, owner) || want.Name != name)
                 continue;
-            if (want.Params != null && !ParamsMatch(want.Params, mGame, sig.Params))
+            if (want.Params != null && !ParamsMatch(want.Params, _game, sig.Params))
                 continue;
             sites.Add(ins);
         }
+
         if (sites.Count == 0)
             throw new WeaveException("no call to " + inj.Target + " in the target method");
         if (inj.Ordinal >= sites.Count)
-            throw new WeaveException("only " + sites.Count + " calls to " + inj.Target + ", Ordinal " + inj.Ordinal + " is out of range");
+            throw new WeaveException("only " + sites.Count + " calls to " + inj.Target + ", Ordinal " + inj.Ordinal +
+                                     " is out of range");
         for (int s = 0; s < sites.Count; ++s)
         {
             if (inj.Ordinal >= 0 && s != inj.Ordinal)
@@ -798,20 +842,23 @@ public sealed class Weaver
         bool newobj = site.Code == OpCodes.Newobj;
         int expectCount = sig.Params.Length + (sig.HasThis && !newobj ? 1 : 0);
         if (h.Params.Length != expectCount)
-            throw new WeaveException("redirect handler takes " + h.Params.Length + " parameters, the call passes " + expectCount);
-        string ret = newobj ? owner : sig.Return.Describe(mGame);
+            throw new WeaveException("redirect handler takes " + h.Params.Length + " parameters, the call passes " +
+                                     expectCount);
+        string ret = newobj ? owner : sig.Return.Describe(_game);
         if (h.Return.Describe(mm) != ret && !IsGenericPlaceholder(ret))
             throw new WeaveException("redirect handler must return " + ret);
         int offset = expectCount - sig.Params.Length;
         for (int i = 0; i < sig.Params.Length; ++i)
         {
-            string passed = sig.Params[i].Describe(mGame);
+            string passed = sig.Params[i].Describe(_game);
             string taken = h.Params[i + offset].Describe(mm);
             if (taken != passed && !IsGenericPlaceholder(passed))
-                throw new WeaveException("redirect handler parameter " + (i + offset + 1) + " is " + taken + ", the call passes " + passed);
+                throw new WeaveException("redirect handler parameter " + (i + offset + 1) + " is " + taken +
+                                         ", the call passes " + passed);
         }
+
         site.Code = OpCodes.Call;
-        site.Value = mImport.ImportMethod(mm, inj.Handler);
+        site.Value = _import.ImportMethod(mm, inj.Handler);
         c.ExtraStack = System.Math.Max(c.ExtraStack, 1);
     }
 
@@ -824,10 +871,10 @@ public sealed class Weaver
     {
         if (Token.Table(token) != TableId.TypeDef)
             return false;
-        TypeInfo t = mGame.TypeOf(token);
+        TypeInfo t = _game.TypeOf(token);
         if (Token.IsNil(t.Extends))
             return false;
-        string b = mGame.TypeName(t.Extends);
+        string b = _game.TypeName(t.Extends);
         return (b == "System.ValueType" || b == "System.Enum") && t.FullName != "System.Enum";
     }
 
@@ -847,6 +894,7 @@ public sealed class Weaver
                     return true;
             }
         }
+
         return false;
     }
 
@@ -875,24 +923,28 @@ public sealed class Weaver
             InsertBefore(c.Body, site, code, true);
             return;
         }
+
         int index = c.Body.Code.IndexOf(site);
         c.Body.Code.InsertRange(index + 1, code);
     }
 
-    private uint mRefusalCtor;
+    private uint _refusalCtor;
 
     private void EmitCancelRefusal(Ctx c, List<Instr> code, Injection inj, Instr resume)
     {
-        if (mRefusalCtor == 0)
+        if (_refusalCtor == 0)
         {
-            uint ex = mImport.ExternalType("System.Runtime", "System.InvalidOperationException");
-            mRefusalCtor = mImport.MemberRef(ex, ".ctor", new byte[] { 0x20, 0x01, 0x01, 0x0E });
+            uint ex = _import.ExternalType("System.Runtime", "System.InvalidOperationException");
+            _refusalCtor = _import.MemberRef(ex, ".ctor", new byte[] { 0x20, 0x01, 0x01, 0x0E });
         }
+
         code.Add(Instr.Int(OpCodes.Ldloca, CallbackLocal(c)));
-        code.Add(Instr.Tok(OpCodes.Ldfld, mCancelledField));
+        code.Add(Instr.Tok(OpCodes.Call, _getCancelled));
         code.Add(Instr.Jump(OpCodes.Brfalse, resume));
-        code.Add(Instr.Tok(OpCodes.Ldstr, mGame.Image.AddUserString(inj.Where + " cancelled inside a finally or filter block, where the method cannot return")));
-        code.Add(Instr.Tok(OpCodes.Newobj, mRefusalCtor));
+        code.Add(Instr.Tok(OpCodes.Ldstr,
+            _game.Image.AddUserString(inj.Where +
+                                      " cancelled inside a finally or filter block, where the method cannot return")));
+        code.Add(Instr.Tok(OpCodes.Newobj, _refusalCtor));
         code.Add(Instr.Op(OpCodes.Throw));
     }
 }

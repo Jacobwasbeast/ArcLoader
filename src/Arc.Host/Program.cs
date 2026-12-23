@@ -9,22 +9,41 @@ namespace Arc.Host;
 
 public static class Program
 {
-    private static readonly string[] sClientAssemblies = { "ConsolesForever.Common", "ConsolesForever.Server", "ConsolesForever.Platform.Pc", "ConsolesForever" };
-    private static readonly string[] sServerAssemblies = { "ConsolesForever.Common", "ConsolesForever.Server", "ConsolesForever.Platform.Pc", "ConsolesForeverServer" };
+    private static readonly string[] s_clientAssemblies =
+    {
+        "ConsolesForever.Common", "ConsolesForever.Server", "ConsolesForever.Platform.Pc", "ConsolesForever"
+    };
+
+    private static readonly string[] s_serverAssemblies =
+    {
+        "ConsolesForever.Common", "ConsolesForever.Server", "ConsolesForever.Platform.Pc", "ConsolesForeverServer"
+    };
 
     private static void Usage()
     {
-        Console.Error.WriteLine("usage: ArcLoader --game <folder> [--server] [--mods <folder>] [--dump <folder>] [-- game arguments]");
-        Console.Error.WriteLine("       ArcLoader --check --game <folder> [--server] --mod <built mod folder> [--mod <dependency folder>]");
-        Console.Error.WriteLine("       ArcLoader --check-wiiu <arc folder> --mod <built mod folder> [--mod <dependency folder>] [--c1host <executable>]");
-        Console.Error.WriteLine("       ArcLoader --bundled <game assembly with Arc inside> [--bundled-mods <folder>] [--mods <folder>] [--dump <file>]");
+        Console.Error.WriteLine(
+            "usage: ArcLoader --game <folder> [--server] [--mods <folder>] [--dump <folder>] [-- game arguments]");
+        Console.Error.WriteLine(
+            "       ArcLoader --check --game <folder> [--server] --mod <built mod folder> [--mod <dependency folder>]");
+        Console.Error.WriteLine(
+            "       ArcLoader --check-wiiu <arc folder> --mod <built mod folder> [--mod <dependency folder>] [--c1host <executable>]");
+        Console.Error.WriteLine(
+            "       ArcLoader --bundled <game assembly with Arc inside> [--bundled-mods <folder>] [--mods <folder>] [--dump <file>]");
     }
 
     public const string LoaderIcon = "assets/arcloader/icon.png";
 
     internal static Manifest LoaderManifest(string assembly, string version = ArcVersion.Value)
     {
-        return new Manifest { Id = "arcloader", Name = "ArcLoader", Version = version, Description = "The Arc mod loader", Assembly = assembly, Icon = LoaderIcon };
+        return new Manifest
+        {
+            Id = "arcloader",
+            Name = "ArcLoader",
+            Version = version,
+            Description = "The Arc mod loader",
+            Assembly = assembly,
+            Icon = LoaderIcon
+        };
     }
 
     internal static void ReportPlan(LoadPlan plan)
@@ -46,11 +65,11 @@ public static class Program
     private static Type EntrypointType(string key)
     {
         if (key == "main")
-            return typeof(ModInitializer);
+            return typeof(IModInitializer);
         if (key == "client")
-            return typeof(ClientModInitializer);
+            return typeof(IClientModInitializer);
         if (key == "server")
-            return typeof(DedicatedServerModInitializer);
+            return typeof(IDedicatedServerModInitializer);
         return null;
     }
 
@@ -77,6 +96,7 @@ public static class Program
                     gameArgs.Add(args[i]);
                 break;
             }
+
             if (a == "--game" && i + 1 < args.Length)
                 gameDir = args[++i];
             else if (a == "--mods" && i + 1 < args.Length)
@@ -103,28 +123,36 @@ public static class Program
                 return 2;
             }
         }
+
         if (target != null)
         {
-            if (gameDir != null || modsDir != null || dump != null || bundled != null || bundledMods != null || server || check || gameArgs.Count != 0)
+            if (gameDir != null || modsDir != null || dump != null || bundled != null || bundledMods != null ||
+                server || check || gameArgs.Count != 0)
             {
                 Usage();
                 return 2;
             }
+
             try
             {
                 return WiiUTarget.Check(target, mods, compiler);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or LoadException or BadImageFormatException or System.ComponentModel.Win32Exception)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or LoadException
+                                           or BadImageFormatException or System.ComponentModel.Win32Exception)
             {
                 Console.Error.WriteLine("Wii U : error ARC003: " + ex.Message);
                 return 2;
             }
         }
-        if (compiler != null || (mods.Count != 0 && !check) || (check && (bundled != null || bundledMods != null || gameArgs.Count != 0 || mods.Count == 0 || modsDir != null)))
+
+        if (compiler != null || (mods.Count != 0 && !check) || (check && (bundled != null || bundledMods != null ||
+                                                                          gameArgs.Count != 0 || mods.Count == 0 ||
+                                                                          modsDir != null)))
         {
             Usage();
             return 2;
         }
+
         if (bundled != null)
             return WiiUTarget.Weave(bundled, bundledMods, modsDir, dump);
         if (gameDir == null)
@@ -132,11 +160,12 @@ public static class Program
             Usage();
             return 2;
         }
+
         gameDir = Path.GetFullPath(gameDir);
         if (modsDir == null)
             modsDir = Path.Combine(Directory.GetCurrentDirectory(), "mods");
         modsDir = Path.GetFullPath(modsDir).Replace('\\', '/');
-        string[] names = server ? sServerAssemblies : sClientAssemblies;
+        string[] names = server ? s_serverAssemblies : s_clientAssemblies;
         byte[][] games = new byte[names.Length][];
         for (int i = 0; i < names.Length; ++i)
         {
@@ -146,20 +175,29 @@ public static class Program
                 Console.Error.WriteLine("arc: " + path + " was not found");
                 return 2;
             }
+
             games[i] = File.ReadAllBytes(path);
         }
 
         string runDir = Directory.GetCurrentDirectory();
-        ModLoader.SetEnvironment(server ? EnvType.SERVER : EnvType.CLIENT);
+        ModLoader.SetEnvironment(server ? EnvType.Server : EnvType.Client);
         ModLoader.SetPaths(runDir.Replace('\\', '/'), Path.Combine(runDir, "config").Replace('\\', '/'));
 
         string loaderPath = Path.Combine(AppContext.BaseDirectory, "builtin", "Arc.Game.dll");
         List<ModEntry> builtIn = new List<ModEntry>
         {
-            new ModEntry { Manifest = LoaderManifest("Arc.Game.dll"), Folder = Path.GetDirectoryName(loaderPath).Replace('\\', '/'), Assembly = File.ReadAllBytes(loaderPath), BuiltIn = true },
+            new ModEntry
+            {
+                Manifest = LoaderManifest("Arc.Game.dll"),
+                Folder = Path.GetDirectoryName(loaderPath).Replace('\\', '/'),
+                Assembly = File.ReadAllBytes(loaderPath),
+                BuiltIn = true
+            },
         };
         List<string> scanErrors = new List<string>();
-        List<ModEntry> found = check ? Discovery.ReadMods(new DiskFiles(), mods, scanErrors) : Discovery.Scan(new DiskFiles(), modsDir, scanErrors);
+        List<ModEntry> found = check
+            ? Discovery.ReadMods(new DiskFiles(), mods, scanErrors)
+            : Discovery.Scan(new DiskFiles(), modsDir, scanErrors);
         LoadPlan plan = Planner.Plan(builtIn, found, "pc", scanErrors, server);
         ReportPlan(plan);
         if (!plan.Ok)
@@ -172,15 +210,18 @@ public static class Program
         }
 
         DateTime started = DateTime.UtcNow;
-        WeaveSetResult woven = Pipeline.WeaveSet(names, games, plan, new[] { server ? "ConsolesForever" : "ConsolesForeverServer" });
+        WeaveSetResult woven = Pipeline.WeaveSet(names, games, plan,
+            new[] { server ? "ConsolesForever" : "ConsolesForeverServer" });
         if (!woven.Ok)
         {
             for (int i = 0; i < woven.Errors.Count; ++i)
                 Console.Error.WriteLine("arc: " + woven.Errors[i]);
             return 4;
         }
+
         double ms = (DateTime.UtcNow - started).TotalMilliseconds;
-        Log.Info("arcloader", "wove " + woven.Injections.Count + " injections into " + woven.ChangedMethodCount + " methods in " + ms.ToString("0") + " ms, "
+        Log.Info("arcloader", "wove " + woven.Injections.Count + " injections into " + woven.ChangedMethodCount +
+                              " methods in " + ms.ToString("0") + " ms, "
                               + woven.Unused.Count + " unused hooks left out");
         if (dump != null)
             Directory.CreateDirectory(dump);
@@ -195,18 +236,21 @@ public static class Program
             if (dump != null)
                 File.WriteAllBytes(Path.Combine(dump, a.Name + ".dll"), a.Image);
         }
+
         for (int i = 0; i < plan.Mods.Count; ++i)
         {
             ModEntry e = plan.Mods[i];
             if (e.Assembly != null)
-                context.AddFile(Path.GetFileNameWithoutExtension(e.Manifest.Assembly), Path.Combine(e.Folder, e.Manifest.Assembly));
+                context.AddFile(Path.GetFileNameWithoutExtension(e.Manifest.Assembly),
+                    Path.Combine(e.Folder, e.Manifest.Assembly));
         }
 
         for (int i = 0; i < plan.Mods.Count; ++i)
         {
             ModEntry e = plan.Mods[i];
             Manifest m = e.Manifest;
-            ModLoader.Register(m.Id, m.Name, m.Version, m.Description, e.Folder, string.Join("\n", m.Authors), m.Icon, ModDependency.Encode(m.Depends));
+            ModLoader.Register(m.Id, m.Name, m.Version, m.Description, e.Folder, string.Join("\n", m.Authors), m.Icon,
+                ModDependency.Encode(m.Depends));
         }
 
         for (int i = 0; i < plan.Mods.Count; ++i)
@@ -221,12 +265,15 @@ public static class Program
                 string className = manifest.Entrypoints[p].Value;
                 try
                 {
-                    assembly ??= context.LoadFromAssemblyName(new AssemblyName(Path.GetFileNameWithoutExtension(manifest.Assembly)));
+                    assembly ??=
+                        context.LoadFromAssemblyName(
+                            new AssemblyName(Path.GetFileNameWithoutExtension(manifest.Assembly)));
                     Type type = assembly.GetType(className, true);
                     Type expected = EntrypointType(key);
                     if (expected != null && !expected.IsAssignableFrom(type))
                         throw new LoadException("must implement " + expected.FullName);
-                    if (type.IsAbstract || type.ContainsGenericParameters || type.GetConstructor(Type.EmptyTypes) == null)
+                    if (type.IsAbstract || type.ContainsGenericParameters ||
+                        type.GetConstructor(Type.EmptyTypes) == null)
                         throw new LoadException("must be a concrete class with a public parameterless constructor");
                     if (!check)
                         ModLoader.AddEntrypoint(manifest.Id, key, Activator.CreateInstance(type));
@@ -234,7 +281,8 @@ public static class Program
                 catch (Exception error)
                 {
                     string side = server ? "server" : "client";
-                    Console.Error.WriteLine(manifest.Id + " : error ARC012: " + manifest.Version + " (" + side + ", " + key
+                    Console.Error.WriteLine(manifest.Id + " : error ARC012: " + manifest.Version + " (" + side + ", " +
+                                            key
                                             + " entrypoint " + className + "): " + error.GetBaseException().Message);
                     if (!check)
                         Console.Error.WriteLine(error);
@@ -242,6 +290,7 @@ public static class Program
                 }
             }
         }
+
         if (check)
             return 0;
 
@@ -257,6 +306,7 @@ public static class Program
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();
             throw;
         }
+
         return result is int code ? code : 0;
     }
 }

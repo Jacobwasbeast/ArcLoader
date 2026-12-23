@@ -2,41 +2,41 @@ namespace Arc.Metadata;
 
 public sealed class ByteBuffer
 {
-    private byte[] mData = new byte[256];
-    private int mLength;
+    private byte[] _data = new byte[256];
+    private int _length;
 
-    public int Length => mLength;
+    public int Length => _length;
 
     public void Reserve(int extra)
     {
-        if (mLength + extra <= mData.Length)
+        if (_length + extra <= _data.Length)
             return;
-        int size = mData.Length * 2;
-        while (size < mLength + extra)
+        int size = _data.Length * 2;
+        while (size < _length + extra)
             size *= 2;
         byte[] grown = new byte[size];
-        System.Array.Copy(mData, grown, mLength);
-        mData = grown;
+        System.Array.Copy(_data, grown, _length);
+        _data = grown;
     }
 
     public void U8(uint v)
     {
         Reserve(1);
-        mData[mLength++] = (byte)v;
+        _data[_length++] = (byte)v;
     }
 
     public void U16(uint v)
     {
         Reserve(2);
-        Bytes.Put16(mData, mLength, v);
-        mLength += 2;
+        Bytes.Put16(_data, _length, v);
+        _length += 2;
     }
 
     public void U32(uint v)
     {
         Reserve(4);
-        Bytes.Put32(mData, mLength, v);
-        mLength += 4;
+        Bytes.Put32(_data, _length, v);
+        _length += 4;
     }
 
     public void U64(ulong v)
@@ -53,21 +53,21 @@ public sealed class ByteBuffer
     public void Write(byte[] src, int at, int count)
     {
         Reserve(count);
-        System.Array.Copy(src, at, mData, mLength, count);
-        mLength += count;
+        System.Array.Copy(src, at, _data, _length, count);
+        _length += count;
     }
 
     public void Zeros(int count)
     {
         Reserve(count);
         for (int i = 0; i < count; ++i)
-            mData[mLength + i] = 0;
-        mLength += count;
+            _data[_length + i] = 0;
+        _length += count;
     }
 
     public void AlignTo(int a)
     {
-        while (mLength % a != 0)
+        while (_length % a != 0)
             U8(0);
     }
 
@@ -93,13 +93,13 @@ public sealed class ByteBuffer
 
     public void PatchU32(int at, uint v)
     {
-        Bytes.Put32(mData, at, v);
+        Bytes.Put32(_data, at, v);
     }
 
     public byte[] ToArray()
     {
-        byte[] result = new byte[mLength];
-        System.Array.Copy(mData, result, mLength);
+        byte[] result = new byte[_length];
+        System.Array.Copy(_data, result, _length);
         return result;
     }
 }

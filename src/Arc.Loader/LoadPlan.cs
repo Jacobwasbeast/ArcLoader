@@ -4,8 +4,8 @@ namespace Arc.Loader;
 
 public sealed class LoadPlan
 {
-    public List<ModEntry> Mods = new List<ModEntry>();
-    public List<string> Errors = new List<string>();
-    public List<string> Warnings = new List<string>();
+    public List<ModEntry> Mods { get; } = new List<ModEntry>();
+    public List<string> Errors { get; } = new List<string>();
+    public List<string> Warnings { get; } = new List<string>();
     public bool Ok => Errors.Count == 0;
 }

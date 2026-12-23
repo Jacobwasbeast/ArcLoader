@@ -4,60 +4,26 @@ namespace Arc;
 
 public sealed class ModMetadata
 {
-    private readonly string mId;
-    private readonly Version mVersion;
-    private readonly string mName;
-    private readonly string mDescription;
-    private readonly List<Person> mAuthors;
-    private readonly string mIcon;
-    private readonly List<ModDependency> mDependencies;
+    private readonly List<Person> _authors;
+    private readonly List<ModDependency> _dependencies;
 
-    internal ModMetadata(string id, string name, string version, string description, List<Person> authors, string icon, List<ModDependency> dependencies)
+    internal ModMetadata(string id, string name, string version, string description, List<Person> authors, string icon,
+        List<ModDependency> dependencies)
     {
-        mIcon = string.IsNullOrEmpty(icon) ? null : icon;
-        mDependencies = dependencies;
-        mId = id;
-        mName = name ?? id;
-        mVersion = new Version(version);
-        mDescription = description ?? "";
-        mAuthors = authors;
+        IconPath = string.IsNullOrEmpty(icon) ? null : icon;
+        _dependencies = dependencies;
+        Id = id;
+        Name = name ?? id;
+        Version = new Version(version);
+        Description = description ?? "";
+        _authors = authors;
     }
 
-    public string getId()
-    {
-        return mId;
-    }
-
-    public Version getVersion()
-    {
-        return mVersion;
-    }
-
-    public string getName()
-    {
-        return mName;
-    }
-
-    public string getDescription()
-    {
-        return mDescription;
-    }
-
-    public string getIconPath()
-    {
-        return mIcon;
-    }
-
-    public List<Person> getAuthors()
-    {
-        return new List<Person>(mAuthors);
-    }
-
-    public List<ModDependency> getDependencies()
-    {
-        List<ModDependency> copy = new List<ModDependency>(mDependencies.Count);
-        for (int i = 0; i < mDependencies.Count; ++i)
-            copy.Add(mDependencies[i]);
-        return copy;
-    }
+    public string Id { get; }
+    public Version Version { get; }
+    public string Name { get; }
+    public string Description { get; }
+    public string IconPath { get; }
+    public List<Person> Authors => _authors.GetRange(0, _authors.Count);
+    public List<ModDependency> Dependencies => _dependencies.GetRange(0, _dependencies.Count);
 }

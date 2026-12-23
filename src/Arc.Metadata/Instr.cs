@@ -2,13 +2,13 @@ namespace Arc.Metadata;
 
 public sealed class Instr
 {
-    public ushort Code;
-    public long Value;
-    public double Real;
-    public Instr Target;
-    public Instr[] Targets;
-    public long[] SwitchRaw;
-    public int Offset;
+    public ushort Code { get; set; }
+    public long Value { get; set; }
+    public double Real { get; set; }
+    public Instr Target { get; set; }
+    public Instr[] Targets { get; set; }
+    public long[] SwitchRaw { get; set; }
+    public int Offset { get; set; }
 
     public static Instr Op(ushort code)
     {

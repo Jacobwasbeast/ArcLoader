@@ -4,17 +4,17 @@ namespace Arc.Loader;
 
 public sealed class Manifest
 {
-    public string Id;
-    public string Name;
-    public string Version;
-    public string Description;
-    public string Assembly;
-    public string Icon;
-    public string Environment = "*";
-    public List<string> Authors = new List<string>();
-    public List<KeyValuePair<string, string>> Entrypoints = new List<KeyValuePair<string, string>>();
+    public string Id { get; init; }
+    public string Name { get; init; }
+    public string Version { get; init; }
+    public string Description { get; init; }
+    public string Assembly { get; init; }
+    public string Icon { get; init; }
+    public string Environment { get; init; } = "*";
+    public List<string> Authors { get; } = new List<string>();
+    public List<KeyValuePair<string, string>> Entrypoints { get; } = new List<KeyValuePair<string, string>>();
     public List<ModDependency> Depends { get; } = new List<ModDependency>();
-    public List<string> Platforms = new List<string>();
+    public List<string> Platforms { get; } = new List<string>();
 
     public static Manifest Parse(string text, string where)
     {
@@ -27,22 +27,26 @@ public sealed class Manifest
         {
             throw new LoadException(where + ": " + e.Message);
         }
+
         if (!(root is Dictionary<string, object> obj))
             throw new LoadException(where + ": the manifest must be a JSON object");
-        Manifest m = new Manifest();
-        m.Id = Text(obj, "id", where, true);
-        m.Name = Text(obj, "name", where, false) ?? m.Id;
-        m.Version = Text(obj, "version", where, true);
-        m.Description = Text(obj, "description", where, false) ?? "";
-        m.Assembly = Text(obj, "assembly", where, false);
-        m.Icon = Text(obj, "icon", where, false);
+        string id = Text(obj, "id", where, true);
+        Manifest m = new Manifest
+        {
+            Id = id,
+            Name = Text(obj, "name", where, false) ?? id,
+            Version = Text(obj, "version", where, true),
+            Description = Text(obj, "description", where, false) ?? "",
+            Assembly = Text(obj, "assembly", where, false),
+            Icon = Text(obj, "icon", where, false),
+            Environment = Text(obj, "environment", where, false) ?? "*"
+        };
         if (m.Assembly != null && !ValidPath(m.Assembly, ".dll"))
             throw new LoadException(where + ": assembly must be a .dll path inside the mod folder");
         if (m.Icon != null && !ValidPath(m.Icon, ".png"))
             throw new LoadException(where + ": icon \"" + m.Icon + "\" must be a .png path inside the mod folder");
         if (obj.TryGetValue("schemaVersion", out object schema) && schema != null && !(schema is double d && d == 1.0))
             throw new LoadException(where + ": schemaVersion must be 1");
-        m.Environment = Text(obj, "environment", where, false) ?? "*";
         if (m.Environment != "*" && m.Environment != "client" && m.Environment != "server")
             throw new LoadException(where + ": environment must be \"*\", \"client\" or \"server\"");
         AddAuthors(m, obj, where);
@@ -63,6 +67,7 @@ public sealed class Manifest
             for (int i = 0; i < list.Count; ++i)
                 m.Platforms.Add(list[i] as string ?? throw new LoadException(where + ": platforms must hold names"));
         }
+
         if (m.Entrypoints.Count != 0 && m.Assembly == null)
             throw new LoadException(where + ": entrypoints need an assembly");
         return m;
@@ -83,7 +88,8 @@ public sealed class Manifest
         {
             if (list[i] is string name)
                 m.Authors.Add(name);
-            else if (list[i] is Dictionary<string, object> person && person.TryGetValue("name", out object n) && n is string personName)
+            else if (list[i] is Dictionary<string, object> person && person.TryGetValue("name", out object n) &&
+                     n is string personName)
                 m.Authors.Add(personName);
             else
                 throw new LoadException(where + ": each author must be a name or an object with a name");
@@ -103,7 +109,8 @@ public sealed class Manifest
             for (int i = 0; i < list.Count; ++i)
             {
                 string type = list[i] as string;
-                if (type == null && list[i] is Dictionary<string, object> entry && entry.TryGetValue("value", out object v))
+                if (type == null && list[i] is Dictionary<string, object> entry &&
+                    entry.TryGetValue("value", out object v))
                     type = v as string;
                 if (string.IsNullOrEmpty(type))
                     throw new LoadException(where + ": entrypoints." + key.Key + " must hold class names");
@@ -112,7 +119,8 @@ public sealed class Manifest
         }
     }
 
-    private static void AddDeps(Manifest m, Dictionary<string, object> obj, string key, DependencyKind kind, string where)
+    private static void AddDeps(Manifest m, Dictionary<string, object> obj, string key, DependencyKind kind,
+        string where)
     {
         if (!obj.TryGetValue(key, out object d) || d == null)
             return;
@@ -127,13 +135,15 @@ public sealed class Manifest
             {
                 List<string> ranges = new List<string>();
                 for (int i = 0; i < alternatives.Count; ++i)
-                    ranges.Add(alternatives[i] as string ?? throw new LoadException(where + ": expected a version range for " + e.Key));
+                    ranges.Add(alternatives[i] as string ??
+                               throw new LoadException(where + ": expected a version range for " + e.Key));
                 range = string.Join(" || ", ranges);
             }
             else
             {
                 range = e.Value as string ?? throw new LoadException(where + ": expected a version range for " + e.Key);
             }
+
             if (!VersionRange.Valid(range))
                 throw new LoadException(where + ": bad version range \"" + range + "\" for " + e.Key);
             m.Depends.Add(new ModDependency(e.Key, range, kind));
@@ -142,7 +152,8 @@ public sealed class Manifest
 
     private static bool ValidPath(string path, string extension)
     {
-        if (path.Length == 0 || path[0] == '/' || path.Contains('\\') || path.Contains(':') || !path.EndsWith(extension, System.StringComparison.Ordinal))
+        if (path.Length == 0 || path[0] == '/' || path.Contains('\\') || path.Contains(':') ||
+            !path.EndsWith(extension, System.StringComparison.Ordinal))
             return false;
         string[] parts = path.Split('/');
         for (int i = 0; i < parts.Length; ++i)
@@ -159,6 +170,7 @@ public sealed class Manifest
                 throw new LoadException(where + ": missing \"" + key + "\"");
             return null;
         }
+
         if (!(v is string s))
             throw new LoadException(where + ": \"" + key + "\" must be text");
         return s;
@@ -174,6 +186,7 @@ public sealed class Manifest
             if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_'))
                 return false;
         }
+
         return true;
     }
 }

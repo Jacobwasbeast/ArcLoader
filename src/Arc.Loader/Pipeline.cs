@@ -16,6 +16,7 @@ public static class Pipeline
             if (e.Assembly != null)
                 weaver.AddMod(e.Manifest.Id, Image.Read(e.Manifest.Id, e.Assembly));
         }
+
         return weaver.Weave();
     }
 
@@ -33,12 +34,14 @@ public static class Pipeline
             for (int g = 0; g < weavers.Length; ++g)
                 weavers[g].AddMod(e.Manifest.Id, mod);
         }
+
         TargetOwners owners = new TargetOwners(weavers, absent ?? new string[0]);
         for (int g = 0; g < weavers.Length; ++g)
         {
             int index = g;
             weavers[g].ClaimOnly(inj => owners.Of(inj) == index);
         }
+
         WeaveSetResult result = new WeaveSetResult();
         HashSet<string> reported = new HashSet<string>();
         for (int g = 0; g < weavers.Length; ++g)
@@ -49,8 +52,12 @@ public static class Pipeline
                     result.Errors.Add(woven.Errors[i]);
             result.Injections.AddRange(woven.Injections);
             result.Unused.AddRange(woven.Unused);
-            result.Assemblies.Add(new WovenAssembly { Name = names[g], Image = woven.Image, ChangedMethods = woven.ChangedMethods });
+            result.Assemblies.Add(new WovenAssembly
+            {
+                Name = names[g], Image = woven.Image, ChangedMethods = woven.ChangedMethods
+            });
         }
+
         for (int i = 0; i < owners.Errors.Count; ++i)
             if (reported.Add(owners.Errors[i]))
                 result.Errors.Add(owners.Errors[i]);
@@ -61,60 +68,64 @@ public static class Pipeline
     {
         private const int Absent = -2;
 
-        private readonly Weaver[] mWeavers;
-        private readonly string[] mAbsent;
-        private readonly Dictionary<string, int> mOwners = new Dictionary<string, int>();
-        public readonly List<string> Errors = new List<string>();
+        private readonly Weaver[] _weavers;
+        private readonly string[] _absent;
+        private readonly Dictionary<string, int> _owners = new Dictionary<string, int>();
+        public List<string> Errors { get; } = new List<string>();
 
         public TargetOwners(Weaver[] weavers, string[] absent)
         {
-            mWeavers = weavers;
-            mAbsent = absent;
+            _weavers = weavers;
+            _absent = absent;
         }
 
         public int Of(Injection inj)
         {
             string key = inj.TargetType + "," + inj.TargetAssembly;
-            if (!mOwners.TryGetValue(key, out int owner))
+            if (!_owners.TryGetValue(key, out int owner))
             {
                 owner = Resolve(inj);
-                mOwners[key] = owner;
+                _owners[key] = owner;
             }
+
             if (owner == -1)
-                Errors.Add(inj.Where + ": target type " + inj.TargetType + " is in more than one game assembly; name its assembly, such as \""
-                           + inj.TargetType + ", " + mWeavers[First(inj.TargetType)].Game.AssemblyName + "\"");
+                Errors.Add(inj.Where + ": target type " + inj.TargetType +
+                           " is in more than one game assembly; name its assembly, such as \""
+                           + inj.TargetType + ", " + _weavers[First(inj.TargetType)].Game.AssemblyName + "\"");
             return owner;
         }
 
         private int First(string type)
         {
-            for (int g = 0; g < mWeavers.Length; ++g)
-                if (mWeavers[g].Game.FindType(type) != null)
+            for (int g = 0; g < _weavers.Length; ++g)
+                if (_weavers[g].Game.FindType(type) != null)
                     return g;
             return 0;
         }
 
         private int Resolve(Injection inj)
         {
-            for (int g = 0; g < mWeavers.Length; ++g)
-                if (mWeavers[g].Game.AssemblyName == inj.TargetAssembly)
+            for (int g = 0; g < _weavers.Length; ++g)
+                if (_weavers[g].Game.AssemblyName == inj.TargetAssembly)
                     return g;
-            if (System.Array.IndexOf(mAbsent, inj.TargetAssembly) >= 0)
+            if (System.Array.IndexOf(_absent, inj.TargetAssembly) >= 0)
                 return Absent;
             int found = -1;
-            for (int g = 0; g < mWeavers.Length; ++g)
+            for (int g = 0; g < _weavers.Length; ++g)
             {
-                if (mWeavers[g].Game.FindType(inj.TargetType) == null)
+                if (_weavers[g].Game.FindType(inj.TargetType) == null)
                     continue;
                 if (found >= 0)
                     return -1;
                 found = g;
             }
+
             return found < 0 ? 0 : found;
         }
     }
 
-    public static WeaveResult WeaveBundled(string gameName, byte[] game, string[] aliases, LoadPlan plan, List<ModEntry> wovenMods, string gameDir = null, string configDir = null)
+    public static WeaveResult WeaveBundled(string gameName, byte[] game, string[] aliases, LoadPlan plan,
+        List<ModEntry> wovenMods, string gameDir = null, string configDir = null)
     {
         Weaver weaver = new Weaver(Image.Read(gameName, game));
         for (int i = 0; i < aliases.Length; ++i)
@@ -132,6 +143,7 @@ public static class Pipeline
                     bundle = Image.Read(gameName, game);
                     weaver.AddMod(e.Manifest.Id, bundle);
                 }
+
                 image = bundle;
             }
             else if (e.Assembly != null)
@@ -142,6 +154,7 @@ public static class Pipeline
             }
             else if (e.Manifest.Entrypoints.Count != 0)
                 throw new LoadException(e.Manifest.Id + ": entrypoints need an assembly");
+
             boot.Add(new BootEntry
             {
                 Id = e.Manifest.Id,
@@ -156,6 +169,7 @@ public static class Pipeline
                 Assembly = image,
             });
         }
+
         weaver.Bootstrap(boot, gameDir, configDir);
         return weaver.Weave();
     }
@@ -167,6 +181,7 @@ public static class Pipeline
             h ^= data[i];
             h *= 0x100000001b3UL;
         }
+
         return h;
     }
 
@@ -182,6 +197,7 @@ public static class Pipeline
             if (e.Assembly != null)
                 h = Hash(h, e.Assembly);
         }
+
         return h;
     }
 }

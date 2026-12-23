@@ -5,18 +5,20 @@ namespace Arc.Metadata;
 
 public sealed class Module
 {
-    public readonly Image Image;
-    public readonly string AssemblyName;
-    public readonly List<TypeInfo> Types = new List<TypeInfo>();
-    private readonly Dictionary<string, TypeInfo> mByName = new Dictionary<string, TypeInfo>();
-    private uint[] mMethodOwner;
-    private uint[] mFieldOwner;
-    private Dictionary<uint, List<CustomAttr>> mAttributes;
+    public Image Image { get; }
+    public string AssemblyName { get; }
+    public List<TypeInfo> Types { get; } = new List<TypeInfo>();
+    private readonly Dictionary<string, TypeInfo> _byName = new Dictionary<string, TypeInfo>();
+    private uint[] _methodOwner;
+    private uint[] _fieldOwner;
+    private Dictionary<uint, List<CustomAttr>> _attributes;
 
     public Module(Image image)
     {
         Image = image;
-        AssemblyName = image.RowCount(TableId.Assembly) > 0 ? image.String(image.Row(TableId.Assembly, 1)[7]) : image.Name;
+        AssemblyName = image.RowCount(TableId.Assembly) > 0
+            ? image.String(image.Row(TableId.Assembly, 1)[7])
+            : image.Name;
         int count = image.RowCount(TableId.TypeDef);
         for (uint row = 1; row <= count; ++row)
         {
@@ -41,8 +43,10 @@ public sealed class Module
                 t.FieldEnd = (uint)image.RowCount(TableId.Field) + 1;
                 t.MethodEnd = (uint)image.RowCount(TableId.MethodDef) + 1;
             }
+
             Types.Add(t);
         }
+
         int nested = image.RowCount(TableId.NestedClass);
         for (uint i = 1; i <= nested; ++i)
         {
@@ -52,11 +56,12 @@ public sealed class Module
             inner.Outer = outer;
             outer.Nested.Add(inner);
         }
+
         for (int i = 0; i < Types.Count; ++i)
         {
             TypeInfo t = Types[i];
             t.FullName = FullNameOf(t);
-            mByName[t.FullName] = t;
+            _byName[t.FullName] = t;
         }
     }
 
@@ -69,7 +74,7 @@ public sealed class Module
 
     public TypeInfo FindType(string fullName)
     {
-        return mByName.TryGetValue(fullName, out TypeInfo t) ? t : null;
+        return _byName.TryGetValue(fullName, out TypeInfo t) ? t : null;
     }
 
     public TypeInfo TypeOf(uint typeDefToken)
@@ -79,40 +84,46 @@ public sealed class Module
 
     public uint MethodOwner(uint methodRow)
     {
-        if (mMethodOwner == null)
+        if (_methodOwner == null)
         {
-            mMethodOwner = new uint[Image.RowCount(TableId.MethodDef) + 2];
+            _methodOwner = new uint[Image.RowCount(TableId.MethodDef) + 2];
             for (int i = 0; i < Types.Count; ++i)
-                for (uint m = Types[i].MethodStart; m < Types[i].MethodEnd; ++m)
-                    mMethodOwner[m] = Types[i].Row;
+            for (uint m = Types[i].MethodStart; m < Types[i].MethodEnd; ++m)
+                _methodOwner[m] = Types[i].Row;
         }
-        return mMethodOwner[methodRow];
+
+        return _methodOwner[methodRow];
     }
 
     public uint FieldOwner(uint fieldRow)
     {
-        if (mFieldOwner == null)
+        if (_fieldOwner == null)
         {
-            mFieldOwner = new uint[Image.RowCount(TableId.Field) + 2];
+            _fieldOwner = new uint[Image.RowCount(TableId.Field) + 2];
             for (int i = 0; i < Types.Count; ++i)
-                for (uint f = Types[i].FieldStart; f < Types[i].FieldEnd; ++f)
-                    mFieldOwner[f] = Types[i].Row;
+            for (uint f = Types[i].FieldStart; f < Types[i].FieldEnd; ++f)
+                _fieldOwner[f] = Types[i].Row;
         }
-        return mFieldOwner[fieldRow];
+
+        return _fieldOwner[fieldRow];
     }
 
     public bool ReferencesMember(string typeName, string memberName)
     {
+        string getter = "get_" + memberName;
+        string setter = "set_" + memberName;
         int n = Image.RowCount(TableId.MemberRef);
         for (uint i = 1; i <= n; ++i)
         {
             uint[] r = Image.Row(TableId.MemberRef, i);
-            if (Image.String(r[1]) != memberName)
+            string name = Image.String(r[1]);
+            if (name != memberName && name != getter && name != setter)
                 continue;
             TableId parent = Token.Table(r[0]);
             if ((parent == TableId.TypeRef || parent == TableId.TypeDef) && TypeName(r[0]) == typeName)
                 return true;
         }
+
         return false;
     }
 
@@ -159,11 +170,13 @@ public sealed class Module
                 return TypeName(r[0]) + "/" + name;
             return ns.Length > 0 ? ns + "." + name : name;
         }
+
         if (t == TableId.TypeSpec)
         {
             BlobReader b = Image.Blob(Image.Row(token)[0]);
             return SigType.Read(ref b).Describe(this);
         }
+
         throw new MetadataException("not a type token: " + token.ToString("x8"));
     }
 
@@ -187,22 +200,24 @@ public sealed class Module
 
     public List<CustomAttr> AttributesOf(uint parent)
     {
-        if (mAttributes == null)
+        if (_attributes == null)
         {
-            mAttributes = new Dictionary<uint, List<CustomAttr>>();
+            _attributes = new Dictionary<uint, List<CustomAttr>>();
             int n = Image.RowCount(TableId.CustomAttribute);
             for (uint i = 1; i <= n; ++i)
             {
                 uint[] r = Image.Row(TableId.CustomAttribute, i);
-                if (!mAttributes.TryGetValue(r[0], out List<CustomAttr> list))
+                if (!_attributes.TryGetValue(r[0], out List<CustomAttr> list))
                 {
                     list = new List<CustomAttr>();
-                    mAttributes[r[0]] = list;
+                    _attributes[r[0]] = list;
                 }
+
                 list.Add(new CustomAttr { Parent = r[0], Ctor = r[1], Blob = r[2] });
             }
         }
-        return mAttributes.TryGetValue(parent, out List<CustomAttr> found) ? found : new List<CustomAttr>();
+
+        return _attributes.TryGetValue(parent, out List<CustomAttr> found) ? found : new List<CustomAttr>();
     }
 
     public uint AttributeType(CustomAttr a)
@@ -239,6 +254,7 @@ public sealed class Module
                 sb.Append(',');
             sig.Params[i].Describe(sb, this);
         }
+
         sb.Append(')');
         return sb.ToString();
     }
@@ -255,6 +271,7 @@ public sealed class Module
             if (r[1] == index + 1)
                 return Image.String(r[2]);
         }
+
         return null;
     }
 }

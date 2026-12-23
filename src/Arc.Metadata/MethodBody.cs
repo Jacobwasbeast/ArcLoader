@@ -4,11 +4,11 @@ namespace Arc.Metadata;
 
 public sealed class MethodBody
 {
-    public int MaxStack;
-    public bool InitLocals;
-    public uint LocalSig;
-    public List<Instr> Code = new List<Instr>();
-    public List<EhClause> Clauses = new List<EhClause>();
+    public int MaxStack { get; set; }
+    public bool InitLocals { get; set; }
+    public uint LocalSig { get; set; }
+    public List<Instr> Code { get; } = new List<Instr>();
+    public List<EhClause> Clauses { get; } = new List<EhClause>();
 
     public static MethodBody Read(Image image, uint rva)
     {
@@ -38,6 +38,7 @@ public sealed class MethodBody
         }
         else
             throw new MetadataException(image.Name + ": bad method header");
+
         Dictionary<int, Instr> byOffset = new Dictionary<int, Instr>();
         List<int> branchTargets = new List<int>();
         int p = codeAt;
@@ -117,9 +118,11 @@ public sealed class MethodBody
                     break;
                 }
             }
+
             byOffset[ins.Offset] = ins;
             body.Code.Add(ins);
         }
+
         Instr endMarker = new Instr { Code = OpCodes.Nop, Offset = codeSize };
         byOffset[codeSize] = endMarker;
         for (int i = 0; i < body.Code.Count; ++i)
@@ -135,6 +138,7 @@ public sealed class MethodBody
                 ins.SwitchRaw = null;
             }
         }
+
         if (more)
         {
             int s = (end + 3) & ~3;
@@ -169,6 +173,7 @@ public sealed class MethodBody
                         hLen = f[e + 7];
                         extra = Bytes.U32(f, e + 8);
                     }
+
                     c.TryStart = Lookup(byOffset, (int)tryOff, image);
                     c.TryEnd = Lookup(byOffset, (int)(tryOff + tryLen), image);
                     c.HandlerStart = Lookup(byOffset, (int)hOff, image);
@@ -179,12 +184,14 @@ public sealed class MethodBody
                         c.ClassToken = extra;
                     body.Clauses.Add(c);
                 }
+
                 s += dataSize;
                 if (!again)
                     break;
                 s = (s + 3) & ~3;
             }
         }
+
         if (byOffset[codeSize] == endMarker)
         {
             bool used = false;
@@ -193,15 +200,17 @@ public sealed class MethodBody
                 EhClause c = body.Clauses[i];
                 used = c.TryEnd == endMarker || c.HandlerEnd == endMarker;
             }
+
             for (int i = 0; i < body.Code.Count && !used; ++i)
                 used = body.Code[i].Target == endMarker;
             if (used)
                 body.EndMarker = endMarker;
         }
+
         return body;
     }
 
-    public Instr EndMarker;
+    public Instr EndMarker { get; set; }
 
     private static Instr Lookup(Dictionary<int, Instr> byOffset, int offset, Image image)
     {
@@ -234,12 +243,13 @@ public sealed class MethodBody
             case Operand.Switch:
                 return size + 4 + ins.Targets.Length * 4;
         }
+
         return size;
     }
 
     public byte[] Encode()
     {
-        mIndex = null;
+        _index = null;
         for (int i = 0; i < Code.Count; ++i)
             Code[i].Code = OpCodes.LongForm(Code[i].Code);
         int offset = 0;
@@ -248,6 +258,7 @@ public sealed class MethodBody
             Code[i].Offset = offset;
             offset += SizeOf(Code[i]);
         }
+
         int codeSize = offset;
         if (EndMarker != null)
             EndMarker.Offset = codeSize;
@@ -262,6 +273,7 @@ public sealed class MethodBody
             }
             else
                 code.U8(ins.Code);
+
             int next = ins.Offset + SizeOf(ins);
             switch (OpCodes.OperandOf(ins.Code))
             {
@@ -294,6 +306,7 @@ public sealed class MethodBody
                     break;
             }
         }
+
         ByteBuffer b = new ByteBuffer();
         uint flags = 0x3003;
         if (InitLocals)
@@ -325,6 +338,7 @@ public sealed class MethodBody
                     b.U32(c.ClassToken);
             }
         }
+
         return b.ToArray();
     }
 
@@ -338,21 +352,22 @@ public sealed class MethodBody
         return ins.Offset;
     }
 
-    private Dictionary<Instr, int> mIndex;
+    private Dictionary<Instr, int> _index;
 
     private int IndexOf(Instr ins)
     {
-        if (mIndex == null || mIndex.Count != Code.Count)
+        if (_index == null || _index.Count != Code.Count)
         {
-            mIndex = new Dictionary<Instr, int>();
+            _index = new Dictionary<Instr, int>();
             for (int i = 0; i < Code.Count; ++i)
-                mIndex[Code[i]] = i;
+                _index[Code[i]] = i;
         }
-        return mIndex.TryGetValue(ins, out int at) ? at : -1;
+
+        return _index.TryGetValue(ins, out int at) ? at : -1;
     }
 
     public void Invalidate()
     {
-        mIndex = null;
+        _index = null;
     }
 }

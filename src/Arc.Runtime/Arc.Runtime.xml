@@ -1,0 +1,106 @@
+<doc>
+  <assembly>
+    <name>Arc.Runtime</name>
+  </assembly>
+  <members>
+    <member name="T:Arc.ArcLoader">
+      <summary>Inspect the mods and folders available in the current game process.</summary>
+    </member>
+    <member name="P:Arc.ArcLoader.Instance">
+      <summary>Access the loader after it registers mod metadata.</summary>
+    </member>
+    <member name="P:Arc.ArcLoader.AllMods">
+      <summary>Get a snapshot of loaded mods in initialization order.</summary>
+    </member>
+    <member name="P:Arc.ArcLoader.ConfigDir">
+      <summary>Directory for mod settings. Use a subdirectory named after your mod ID.</summary>
+    </member>
+    <member name="P:Arc.ArcLoader.GameDir">
+      <summary>Game working directory for this launch.</summary>
+    </member>
+    <member name="P:Arc.ArcLoader.EnvironmentType">
+      <summary>Physical client or dedicated server. An integrated server runs in the client process.</summary>
+    </member>
+    <member name="M:Arc.ArcLoader.IsModLoaded(System.String)">
+      <summary>Check whether a mod ID is present before using an optional integration.</summary>
+    </member>
+    <member name="M:Arc.ArcLoader.GetModContainer(System.String)">
+      <summary>Find the installed mod by ID. Returns null when absent.</summary>
+    </member>
+    <member name="M:Arc.ArcLoader.GetEntrypoints``1(System.String)">
+      <summary>Collect instances registered for a key that implement the requested contract, in load order.</summary>
+    </member>
+    <member name="T:Arc.IModInitializer">
+      <summary>Implement this interface for a main entrypoint. Declare the full class name under main in arc.mod.json.</summary>
+    </member>
+    <member name="M:Arc.IModInitializer.OnInitialize">
+      <summary>Register shared content and events before client or dedicated server initialization.</summary>
+    </member>
+    <member name="T:Arc.IClientModInitializer">
+      <summary>Implement this interface for a client entrypoint. Keep rendering, screens and bindings here.</summary>
+    </member>
+    <member name="M:Arc.IClientModInitializer.OnInitializeClient">
+      <summary>Register client behavior after shared initialization.</summary>
+    </member>
+    <member name="T:Arc.IDedicatedServerModInitializer">
+      <summary>Implement this interface for a dedicated server entrypoint. Use main for logic that also runs on integrated servers.</summary>
+    </member>
+    <member name="M:Arc.IDedicatedServerModInitializer.OnInitializeServer">
+      <summary>Run after shared initialization on a dedicated server.</summary>
+    </member>
+    <member name="T:Arc.ModContainer">
+      <summary>A loaded mod, including its storage location and declared metadata.</summary>
+    </member>
+    <member name="P:Arc.ModContainer.Metadata">
+      <summary>Metadata read from this mod’s manifest.</summary>
+    </member>
+    <member name="P:Arc.ModContainer.RootPath">
+      <summary>Root of this mod’s resources for the current installation.</summary>
+    </member>
+    <member name="P:Arc.ModMetadata.Id">
+      <summary>Stable mod ID used in dependencies. Use this as the namespace for your content.</summary>
+    </member>
+    <member name="P:Arc.ModMetadata.Name">
+      <summary>Display name. Defaults to the mod ID.</summary>
+    </member>
+    <member name="P:Arc.ModMetadata.Version">
+      <summary>The version declared by the installed mod.</summary>
+    </member>
+    <member name="P:Arc.ModMetadata.Authors">
+      <summary>Snapshot of the people credited by this mod.</summary>
+    </member>
+    <member name="P:Arc.ModMetadata.Dependencies">
+      <summary>Snapshot of version requirements and compatibility declarations.</summary>
+    </member>
+    <member name="P:Arc.ModDependency.Kind">
+      <summary>Defines whether this relationship affects loading, warns about an incompatibility or suggests another mod.</summary>
+    </member>
+    <member name="P:Arc.ModDependency.Range">
+      <summary>The version expression from the manifest. Space-separated terms must all match. Double bars separate alternatives.</summary>
+    </member>
+    <member name="T:Arc.MixinAttribute">
+      <summary>Select a target type for a group of static injection handlers.</summary>
+    </member>
+    <member name="T:Arc.InjectAttribute">
+      <summary>Invoke a handler at a selected point in the target method. Include parameter types for overloads.</summary>
+    </member>
+    <member name="P:Arc.InjectAttribute.Ordinal">
+      <summary>Zero-based occurrence of the matching site. A negative value selects all matches.</summary>
+    </member>
+    <member name="T:Arc.RedirectAttribute">
+      <summary>Replace a matching call with a handler accepting the receiver and arguments as appropriate.</summary>
+    </member>
+    <member name="T:Arc.WhenUsedAttribute">
+      <summary>Apply a mixin only if another mod references the named member. Use a fully qualified type and double colon before the member.</summary>
+    </member>
+    <member name="T:Arc.CallbackInfo">
+      <summary>Pass by reference to an injection handler to control whether the target method continues.</summary>
+    </member>
+    <member name="P:Arc.CallbackInfo.Cancelled">
+      <summary>True after the handler has cancelled this invocation.</summary>
+    </member>
+    <member name="M:Arc.CallbackInfo.Cancel">
+      <summary>Return from the target at the injection point. For a value-returning method, assign the result first.</summary>
+    </member>
+  </members>
+</doc>

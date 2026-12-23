@@ -8,5 +8,5 @@
   "entrypoints": {
     "main": ["ArcSelfTest.SelfTest"]
   },
-  "depends": { "arcloader": ">=0.1.0" }
+  "depends": { "arcloader": ">=0.2.0" }
 }

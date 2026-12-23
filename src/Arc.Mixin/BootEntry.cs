@@ -5,14 +5,14 @@ namespace Arc.Mixin;
 
 public sealed class BootEntry
 {
-    public string Id;
-    public string Name;
-    public string Version;
-    public string Description;
-    public string Folder;
-    public string Authors;
-    public string Icon;
-    public string Depends;
-    public List<KeyValuePair<string, string>> Entrypoints = new List<KeyValuePair<string, string>>();
-    public Image Assembly;
+    public string Id { get; init; }
+    public string Name { get; init; }
+    public string Version { get; init; }
+    public string Description { get; init; }
+    public string Folder { get; init; }
+    public string Authors { get; init; }
+    public string Icon { get; init; }
+    public string Depends { get; init; }
+    public List<KeyValuePair<string, string>> Entrypoints { get; init; } = new List<KeyValuePair<string, string>>();
+    public Image Assembly { get; init; }
 }

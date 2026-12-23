@@ -2,19 +2,72 @@ namespace Arc.Metadata;
 
 public static class OpCodes
 {
-    public const ushort Nop = 0x00, Ldarg0 = 0x02, Ldloc0 = 0x06, Stloc0 = 0x0A, LdargS = 0x0E, LdargaS = 0x0F, StargS = 0x10,
-        LdlocS = 0x11, LdlocaS = 0x12, StlocS = 0x13, Ldnull = 0x14, LdcI4M1 = 0x15, LdcI4S = 0x1F, LdcI4 = 0x20, LdcI8 = 0x21,
-        LdcR4 = 0x22, LdcR8 = 0x23, Dup = 0x25, Pop = 0x26, Call = 0x28, Ret = 0x2A, BrS = 0x2B, Br = 0x38, BrfalseS = 0x2C,
-        Brfalse = 0x39, BrtrueS = 0x2D, Brtrue = 0x3A, Switch = 0x45, Callvirt = 0x6F, Ldobj = 0x71, Ldstr = 0x72, Newobj = 0x73,
-        Castclass = 0x74, Isinst = 0x75, Throw = 0x7A, Ldfld = 0x7B, Ldflda = 0x7C, Stfld = 0x7D, Ldsfld = 0x7E, Ldsflda = 0x7F,
-        Stsfld = 0x80, Stobj = 0x81, Box = 0x8C, Newarr = 0x8D, UnboxAny = 0xA5, Ldtoken = 0xD0, Endfinally = 0xDC, Leave = 0xDD,
-        LeaveS = 0xDE, Ldarg = 0xFE09, Ldarga = 0xFE0A, Starg = 0xFE0B, Ldloc = 0xFE0C, Ldloca = 0xFE0D, Stloc = 0xFE0E,
-        Initobj = 0xFE15, Constrained = 0xFE16, Ldftn = 0xFE06, Ldvirtftn = 0xFE07, Endfilter = 0xFE11, Rethrow = 0xFE1A;
+    public const ushort Nop = 0x00,
+        Ldarg0 = 0x02,
+        Ldloc0 = 0x06,
+        Stloc0 = 0x0A,
+        LdargS = 0x0E,
+        LdargaS = 0x0F,
+        StargS = 0x10,
+        LdlocS = 0x11,
+        LdlocaS = 0x12,
+        StlocS = 0x13,
+        Ldnull = 0x14,
+        LdcI4M1 = 0x15,
+        LdcI4S = 0x1F,
+        LdcI4 = 0x20,
+        LdcI8 = 0x21,
+        LdcR4 = 0x22,
+        LdcR8 = 0x23,
+        Dup = 0x25,
+        Pop = 0x26,
+        Call = 0x28,
+        Ret = 0x2A,
+        BrS = 0x2B,
+        Br = 0x38,
+        BrfalseS = 0x2C,
+        Brfalse = 0x39,
+        BrtrueS = 0x2D,
+        Brtrue = 0x3A,
+        Switch = 0x45,
+        Callvirt = 0x6F,
+        Ldobj = 0x71,
+        Ldstr = 0x72,
+        Newobj = 0x73,
+        Castclass = 0x74,
+        Isinst = 0x75,
+        Throw = 0x7A,
+        Ldfld = 0x7B,
+        Ldflda = 0x7C,
+        Stfld = 0x7D,
+        Ldsfld = 0x7E,
+        Ldsflda = 0x7F,
+        Stsfld = 0x80,
+        Stobj = 0x81,
+        Box = 0x8C,
+        Newarr = 0x8D,
+        UnboxAny = 0xA5,
+        Ldtoken = 0xD0,
+        Endfinally = 0xDC,
+        Leave = 0xDD,
+        LeaveS = 0xDE,
+        Ldarg = 0xFE09,
+        Ldarga = 0xFE0A,
+        Starg = 0xFE0B,
+        Ldloc = 0xFE0C,
+        Ldloca = 0xFE0D,
+        Stloc = 0xFE0E,
+        Initobj = 0xFE15,
+        Constrained = 0xFE16,
+        Ldftn = 0xFE06,
+        Ldvirtftn = 0xFE07,
+        Endfilter = 0xFE11,
+        Rethrow = 0xFE1A;
 
-    private static readonly Operand[] sOne = BuildOne();
-    private static readonly Operand[] sTwo = BuildTwo();
-    private static readonly bool[] sValidOne = BuildValidOne();
-    private static readonly bool[] sValidTwo = BuildValidTwo();
+    private static readonly Operand[] s_one = BuildOne();
+    private static readonly Operand[] s_two = BuildTwo();
+    private static readonly bool[] s_validOne = BuildValidOne();
+    private static readonly bool[] s_validTwo = BuildValidTwo();
 
     private static Operand[] BuildOne()
     {
@@ -34,8 +87,11 @@ public static class OpCodes
         for (int i = 0x38; i <= 0x44; ++i)
             o[i] = Operand.Branch;
         o[0x45] = Operand.Switch;
-        int[] tokens = { 0x6F, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x79, 0x7B, 0x7C, 0x7D, 0x7E, 0x7F, 0x80, 0x81, 0x8C, 0x8D, 0x8F,
-                         0xA3, 0xA4, 0xA5, 0xC2, 0xC6, 0xD0 };
+        int[] tokens =
+        {
+            0x6F, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x79, 0x7B, 0x7C, 0x7D, 0x7E, 0x7F, 0x80, 0x81, 0x8C, 0x8D,
+            0x8F, 0xA3, 0xA4, 0xA5, 0xC2, 0xC6, 0xD0
+        };
         for (int i = 0; i < tokens.Length; ++i)
             o[tokens[i]] = Operand.Token;
         o[0xDD] = Operand.Branch;
@@ -91,13 +147,14 @@ public static class OpCodes
         if (code >= 0xFE00)
         {
             int low = code & 0xFF;
-            if (!sValidTwo[low])
+            if (!s_validTwo[low])
                 throw new MetadataException("invalid opcode 0xFE" + low.ToString("x2"));
-            return sTwo[low];
+            return s_two[low];
         }
-        if (code > 0xFF || !sValidOne[code])
+
+        if (code > 0xFF || !s_validOne[code])
             throw new MetadataException("invalid opcode 0x" + code.ToString("x2"));
-        return sOne[code];
+        return s_one[code];
     }
 
     public static bool IsBranch(ushort code)
@@ -117,7 +174,8 @@ public static class OpCodes
 
     public static bool EndsBlock(ushort code)
     {
-        return code == Ret || code == Br || code == BrS || code == Throw || code == Rethrow || code == Leave || code == LeaveS
-            || code == Endfinally || code == Endfilter || code == 0x27;
+        return code == Ret || code == Br || code == BrS || code == Throw || code == Rethrow || code == Leave ||
+               code == LeaveS
+               || code == Endfinally || code == Endfilter || code == 0x27;
     }
 }

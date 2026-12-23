@@ -16,12 +16,6 @@ public sealed class ModDependency
     public string Range { get; }
     public DependencyKind Kind { get; }
 
-    public string getModId() => ModId;
-
-    public string getVersionRange() => Range;
-
-    public bool isOptional() => Kind != DependencyKind.Required;
-
     public static string Encode(List<ModDependency> dependencies)
     {
         StringBuilder text = new StringBuilder();

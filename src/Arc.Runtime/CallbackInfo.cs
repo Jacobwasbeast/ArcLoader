@@ -2,7 +2,7 @@ namespace Arc;
 
 public struct CallbackInfo
 {
-    public bool Cancelled;
+    public bool Cancelled { get; private set; }
 
     public void Cancel()
     {

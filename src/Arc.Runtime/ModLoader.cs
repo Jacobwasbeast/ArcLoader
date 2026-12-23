@@ -5,32 +5,33 @@ namespace Arc;
 
 public static class ModLoader
 {
-    private static readonly List<ModContainer> sMods = new List<ModContainer>();
-    private static bool sInitialised;
-    private static string sConstructing;
-    private static bool sBootstrapped;
-    private static ILogSink sLog;
+    private static readonly List<ModContainer> s_mods = new List<ModContainer>();
+    private static bool s_initialised;
+    private static string s_constructing;
+    private static bool s_bootstrapped;
+    private static ILogSink s_log;
 
     internal static List<ModContainer> Mods
     {
         get
         {
             EnsureRegistered();
-            return sMods;
+            return s_mods;
         }
     }
-    internal static EnvType Environment { get; private set; } = EnvType.CLIENT;
+
+    internal static EnvType Environment { get; private set; } = EnvType.Client;
     internal static string GameDir { get; private set; } = "";
     internal static string ConfigDir { get; private set; } = "config";
 
-    public static bool Initialised => sInitialised;
+    public static bool Initialised => s_initialised;
     public static int Count => Mods.Count;
 
-    public static bool HasLog => sLog != null;
+    public static bool HasLog => s_log != null;
 
     public static void SetLog(ILogSink sink)
     {
-        sLog = sink;
+        s_log = sink;
     }
 
     public static void SetEnvironment(EnvType environment)
@@ -44,7 +45,8 @@ public static class ModLoader
         ConfigDir = configDir ?? "";
     }
 
-    public static void Register(string id, string name, string version, string description, string folder, string authors, string icon, string depends)
+    public static void Register(string id, string name, string version, string description, string folder,
+        string authors, string icon, string depends)
     {
         List<Person> people = new List<Person>();
         if (!string.IsNullOrEmpty(authors))
@@ -54,20 +56,22 @@ public static class ModLoader
                 if (parts[i].Length != 0)
                     people.Add(new Person(parts[i]));
         }
-        sMods.Add(new ModContainer(new ModMetadata(id, name, version, description, people, icon, ModDependency.Decode(depends)), folder));
+
+        s_mods.Add(new ModContainer(
+            new ModMetadata(id, name, version, description, people, icon, ModDependency.Decode(depends)), folder));
     }
 
     public static void ConstructingEntrypoint(string id, string key, string typeName)
     {
         ModContainer mod = Find(id);
-        sConstructing = Describe(mod, key, typeName);
+        s_constructing = Describe(mod, key, typeName);
     }
 
     private static string Describe(ModContainer mod, string key, string typeName)
     {
-        ModMetadata metadata = mod.getMetadata();
-        string side = Environment == EnvType.SERVER ? "server" : "client";
-        return metadata.getId() + " " + metadata.getVersion() + " (" + side + ", " + key + " entrypoint " + typeName + ")";
+        ModMetadata metadata = mod.Metadata;
+        string side = Environment == EnvType.Server ? "server" : "client";
+        return metadata.Id + " " + metadata.Version + " (" + side + ", " + key + " entrypoint " + typeName + ")";
     }
 
     public static void AddEntrypoint(string id, string key, object instance)
@@ -78,7 +82,7 @@ public static class ModLoader
         if (instance == null)
             throw new ArgumentNullException(nameof(instance));
         mod.Entrypoints.Add(new KeyValuePair<string, object>(key, instance));
-        sConstructing = null;
+        s_constructing = null;
     }
 
     public static void Bootstrap()
@@ -93,24 +97,24 @@ public static class ModLoader
     {
         List<ModContainer> mods = Mods;
         for (int i = 0; i < mods.Count; ++i)
-            if (mods[i].getMetadata().getId() == id)
+            if (mods[i].Metadata.Id == id)
                 return mods[i];
         return null;
     }
 
     private static void EnsureRegistered()
     {
-        if (sBootstrapped)
+        if (s_bootstrapped)
             return;
-        sBootstrapped = true;
+        s_bootstrapped = true;
         Bootstrap();
     }
 
     public static void InitializeAll()
     {
-        if (sInitialised)
+        if (s_initialised)
             return;
-        sInitialised = true;
+        s_initialised = true;
         EnsureRegistered();
         try
         {
@@ -118,19 +122,20 @@ public static class ModLoader
         }
         catch (Exception error)
         {
-            Log.Error("arcloader", "Could not construct " + sConstructing + ": " + error.Message);
+            Log.Error("arcloader", "Could not construct " + s_constructing + ": " + error.Message);
             throw;
         }
-        Log.Info("arcloader", "loading " + sMods.Count + " mods");
+
+        Log.Info("arcloader", "loading " + s_mods.Count + " mods");
         Run("main");
-        Run(Environment == EnvType.SERVER ? "server" : "client");
+        Run(Environment == EnvType.Server ? "server" : "client");
     }
 
     private static void Run(string key)
     {
-        for (int i = 0; i < sMods.Count; ++i)
+        for (int i = 0; i < s_mods.Count; ++i)
         {
-            ModContainer mod = sMods[i];
+            ModContainer mod = s_mods[i];
             List<KeyValuePair<string, object>> entries = mod.Entrypoints;
             for (int e = 0; e < entries.Count; ++e)
             {
@@ -140,11 +145,11 @@ public static class ModLoader
                 try
                 {
                     if (key == "main")
-                        ((ModInitializer)instance).onInitialize();
+                        ((IModInitializer)instance).OnInitialize();
                     else if (key == "client")
-                        ((ClientModInitializer)instance).onInitializeClient();
+                        ((IClientModInitializer)instance).OnInitializeClient();
                     else
-                        ((DedicatedServerModInitializer)instance).onInitializeServer();
+                        ((IDedicatedServerModInitializer)instance).OnInitializeServer();
                 }
                 catch (Exception error)
                 {
@@ -152,14 +157,15 @@ public static class ModLoader
                     Log.Error("arcloader", "Could not initialize " + entry + ": " + error.Message);
                     throw;
                 }
-                Log.Info("arcloader", "ran " + key + " entrypoint of " + mod.getMetadata().getId());
+
+                Log.Info("arcloader", "ran " + key + " entrypoint of " + mod.Metadata.Id);
             }
         }
     }
 
     internal static void Write(string level, string source, string message)
     {
-        if (sLog != null)
-            sLog.Write("[" + level + "] [" + source + "] " + message);
+        if (s_log != null)
+            s_log.Write("[" + level + "] [" + source + "] " + message);
     }
 }

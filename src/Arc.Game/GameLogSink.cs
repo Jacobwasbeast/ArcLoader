@@ -4,10 +4,10 @@ namespace Arc.Game;
 
 internal sealed class GameLogSink : ILogSink
 {
-    private readonly Logger mLogger = new Logger("arcloader");
+    private readonly Logger _logger = new Logger("arcloader");
 
     public void Write(string line)
     {
-        mLogger.WriteText(LogLevel.Info, line);
+        _logger.WriteText(LogLevel.Info, line);
     }
 }

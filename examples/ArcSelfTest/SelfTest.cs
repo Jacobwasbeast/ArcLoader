@@ -6,7 +6,7 @@ using ConsolesForever.Util.Math;
 
 namespace ArcSelfTest;
 
-public sealed class SelfTest : ModInitializer
+public sealed class SelfTest : IModInitializer
 {
     private static int sPassed;
     private static int sFailed;
@@ -19,6 +19,7 @@ public sealed class SelfTest : ModInitializer
             ++sPassed;
             return;
         }
+
         ++sFailed;
         sFailures.Append(' ').Append(name);
         Log.Error("selftest", "FAIL " + name);
@@ -38,7 +39,7 @@ public sealed class SelfTest : ModInitializer
         Check(name, got == want);
     }
 
-    public void onInitialize()
+    public void OnInitialize()
     {
         Run("arithmetic", Arithmetic);
         Run("strings", Strings);
@@ -114,6 +115,7 @@ public sealed class SelfTest : ModInitializer
         {
             threw = true;
         }
+
         Check("checked overflow", threw);
         threw = false;
         try
@@ -125,6 +127,7 @@ public sealed class SelfTest : ModInitializer
         {
             threw = true;
         }
+
         Check("divide by zero", threw);
         Check("byte wrap", (byte)(a & 0xFF) + 1, 0x88);
         int high = a - a + 0xF0;
@@ -172,6 +175,7 @@ public sealed class SelfTest : ModInitializer
             map.TryGetValue(w, out int c);
             map[w] = c + 1;
         }
+
         Check("dictionary", map["the"], 3);
         Check("dictionary count", map.Count, 9);
         HashSet<long> set = new HashSet<long>();
@@ -276,6 +280,7 @@ public sealed class SelfTest : ModInitializer
         {
             threw = true;
         }
+
         Check("bad cast", threw);
     }
 
@@ -368,6 +373,7 @@ public sealed class SelfTest : ModInitializer
         {
             log.Add("caught " + e.Code);
         }
+
         Check("try finally catch", string.Join(",", log), "try,finally,caught 7");
         Check("finally on return", FinallyReturn(log), 1);
         Check("finally ran", log[log.Count - 1], "return-finally");
@@ -379,6 +385,7 @@ public sealed class SelfTest : ModInitializer
         {
             log.Add(e.Message);
         }
+
         Check("rethrow", log[log.Count - 1], "inner");
         bool caught = false;
         try
@@ -389,6 +396,7 @@ public sealed class SelfTest : ModInitializer
         {
             caught = true;
         }
+
         Check("game throws", caught);
         caught = false;
         try
@@ -400,6 +408,7 @@ public sealed class SelfTest : ModInitializer
         {
             caught = true;
         }
+
         Check("null reference", caught);
         caught = false;
         try
@@ -412,6 +421,7 @@ public sealed class SelfTest : ModInitializer
         {
             caught = true;
         }
+
         Check("index range", caught);
         Disposer disposer = new Disposer();
         using (disposer)
@@ -472,6 +482,7 @@ public sealed class SelfTest : ModInitializer
                 ++total;
             }
         }
+
         return total;
     }
 
@@ -507,19 +518,23 @@ public sealed class SelfTest : ModInitializer
 
     private static void Switches()
     {
-        Check("string switch", Classify("pear") + Classify("apple") + Classify("kiwi") + Classify("fig") + Classify("x"), "fruit2fruit1fruit3fruit4none");
+        Check("string switch",
+            Classify("pear") + Classify("apple") + Classify("kiwi") + Classify("fig") + Classify("x"),
+            "fruit2fruit1fruit3fruit4none");
         int total = 0;
         for (int i = 0; i < 12; ++i)
         {
             switch (i)
             {
                 case 0: total += 1; break;
-                case 1: case 2: total += 10; break;
+                case 1:
+                case 2: total += 10; break;
                 case 5: total += 100; break;
                 case 11: total += 1000; break;
                 default: total += 10000; break;
             }
         }
+
         Check("int switch", total, 1121 + 70000);
         object o = 3L;
         string kind = o switch

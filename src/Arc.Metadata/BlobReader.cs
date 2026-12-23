@@ -2,9 +2,9 @@ namespace Arc.Metadata;
 
 public struct BlobReader
 {
-    public byte[] Data;
-    public int At;
-    public int End;
+    public byte[] Data { get; set; }
+    public int At { get; set; }
+    public int End { get; set; }
 
     public BlobReader(byte[] data, int at, int end)
     {
@@ -90,6 +90,7 @@ public struct BlobReader
             At++;
             return null;
         }
+
         int n = (int)Compressed();
         string s = Bytes.Utf8(Data, At, n);
         At += n;

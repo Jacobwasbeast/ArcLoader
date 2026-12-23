@@ -4,9 +4,9 @@ namespace Arc.Loader;
 
 public sealed class WovenAssembly
 {
-    public string Name;
-    public byte[] Image;
-    public List<uint> ChangedMethods = new List<uint>();
+    public string Name { get; init; }
+    public byte[] Image { get; init; }
+    public List<uint> ChangedMethods { get; init; } = new List<uint>();
 
     public bool Changed => ChangedMethods.Count != 0;
 }

@@ -4,10 +4,10 @@ namespace Arc.Metadata;
 
 public sealed class MethodSig
 {
-    public byte Convention;
-    public uint GenericCount;
-    public SigType Return;
-    public SigType[] Params;
+    public byte Convention { get; private set; }
+    public uint GenericCount { get; private set; }
+    public SigType Return { get; private set; }
+    public SigType[] Params { get; private set; }
 
     public bool HasThis => (Convention & 0x20) != 0;
     public bool IsGeneric => (Convention & 0x10) != 0;
@@ -29,8 +29,10 @@ public sealed class MethodSig
                 --i;
                 continue;
             }
+
             ps.Add(p);
         }
+
         s.Params = ps.ToArray();
         return s;
     }

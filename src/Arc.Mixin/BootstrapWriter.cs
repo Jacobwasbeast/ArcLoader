@@ -12,7 +12,8 @@ internal sealed class BootstrapWriter
     private readonly string _gameDir;
     private readonly string _configDir;
 
-    public BootstrapWriter(Module game, Importer importer, List<ModSource> mods, List<BootEntry> entries, string gameDir, string configDir)
+    public BootstrapWriter(Module game, Importer importer, List<ModSource> mods, List<BootEntry> entries,
+        string gameDir, string configDir)
     {
         _game = game;
         _import = importer;
@@ -50,8 +51,10 @@ internal sealed class BootstrapWriter
             else if (name == "SetPaths" && count == 2)
                 setPaths = row;
         }
+
         if (boot == 0 || bootEntrypoints == 0 || register == 0 || addEntrypoint == 0 || setPaths == 0)
-            throw new WeaveException("Arc.ModLoader is missing Bootstrap(), BootstrapEntrypoints(), Register(), AddEntrypoint() or SetPaths()");
+            throw new WeaveException(
+                "Arc.ModLoader is missing Bootstrap(), BootstrapEntrypoints(), Register(), AddEntrypoint() or SetPaths()");
         MethodBody body = new MethodBody { MaxStack = 8, InitLocals = false };
         MethodBody entries = new MethodBody { MaxStack = 3, InitLocals = false };
         if (_gameDir != null || _configDir != null)
@@ -60,6 +63,7 @@ internal sealed class BootstrapWriter
             body.Code.Add(Text(_configDir ?? ""));
             body.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, setPaths)));
         }
+
         for (int i = 0; i < _entries.Count; ++i)
         {
             BootEntry e = _entries[i];
@@ -81,12 +85,14 @@ internal sealed class BootstrapWriter
                     entries.Code.Add(Text(e.Entrypoints[p].Value));
                     entries.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, constructing)));
                 }
+
                 entries.Code.Add(Text(e.Id));
                 entries.Code.Add(Text(e.Entrypoints[p].Key));
                 entries.Code.Add(Instr.Tok(OpCodes.Newobj, EntryCtor(e, e.Entrypoints[p].Key, e.Entrypoints[p].Value)));
                 entries.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, addEntrypoint)));
             }
         }
+
         body.Code.Add(Instr.Op(OpCodes.Ret));
         entries.Code.Add(Instr.Op(OpCodes.Ret));
         _game.Image.SetBody(boot, body.Encode());
@@ -105,11 +111,11 @@ internal sealed class BootstrapWriter
     private static string EntrypointInterface(string key)
     {
         if (key == "main")
-            return "Arc.ModInitializer";
+            return "Arc.IModInitializer";
         if (key == "client")
-            return "Arc.ClientModInitializer";
+            return "Arc.IClientModInitializer";
         if (key == "server")
-            return "Arc.DedicatedServerModInitializer";
+            return "Arc.IDedicatedServerModInitializer";
         return null;
     }
 
@@ -124,10 +130,12 @@ internal sealed class BootstrapWriter
                 if (Token.Row(r[0]) == type.Row && m.TypeName(r[1]) == iface)
                     return true;
             }
+
             if (Token.IsNil(type.Extends) || Token.Table(type.Extends) != TableId.TypeDef)
                 return false;
             type = m.TypeOf(type.Extends);
         }
+
         return false;
     }
 
@@ -141,13 +149,16 @@ internal sealed class BootstrapWriter
             m = new Module(e.Assembly);
         TypeInfo type = m.FindType(typeName);
         if (type == null || type.IsAbstract)
-            throw new WeaveException(e.Id + ": " + key + " entrypoint " + typeName + " is not a concrete class in its assembly");
+            throw new WeaveException(e.Id + ": " + key + " entrypoint " + typeName +
+                                     " is not a concrete class in its assembly");
         string iface = EntrypointInterface(key);
         if (iface != null && !Implements(m, type, iface))
             throw new WeaveException(e.Id + ": " + key + " entrypoint " + typeName + " does not implement " + iface);
         for (uint row = type.MethodStart; row < type.MethodEnd; ++row)
-            if (m.MethodName(row) == ".ctor" && m.MethodSignature(row).Params.Length == 0 && (m.MethodFlags(row) & 7) == 6)
+            if (m.MethodName(row) == ".ctor" && m.MethodSignature(row).Params.Length == 0 &&
+                (m.MethodFlags(row) & 7) == 6)
                 return _import.ImportMethod(m, row);
-        throw new WeaveException(e.Id + ": " + key + " entrypoint " + typeName + " has no public parameterless constructor");
+        throw new WeaveException(e.Id + ": " + key + " entrypoint " + typeName +
+                                 " has no public parameterless constructor");
     }
 }

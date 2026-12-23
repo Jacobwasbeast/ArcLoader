@@ -1,0 +1,80 @@
+# ArcLoader
+
+## Build a mod
+
+Install the .NET 10 SDK and extract the desktop release. Set `ArcSdk` to the absolute path of `bundled/loaders/ArcLoader/sdk` inside the game folder. Your mod can live anywhere.
+
+Create `Example.csproj` with these contents.
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="$(ArcSdk)/Arc.Mod.props" />
+</Project>
+```
+
+Save this as `arc.mod.json` next to the project.
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "example",
+  "name": "Example",
+  "version": "1.0.0",
+  "assembly": "Example.dll",
+  "entrypoints": { "main": ["Example.ExampleMod"] },
+  "depends": { "arcloader": ">=0.2.0", "arc-api": ">=0.2.0" }
+}
+```
+
+Save the following class as `ExampleMod.cs`.
+
+```csharp
+using Arc;
+using Arc.Api.Event.Lifecycle;
+
+namespace Example;
+
+public sealed class ExampleMod : IModInitializer
+{
+    public void OnInitialize()
+    {
+        ServerLifecycleEvents.ServerStarted.Register(server =>
+            Log.Info("example", "Server started"));
+    }
+}
+```
+
+Run `dotnet build -c Release`. The SDK checks dependencies, injection targets and the active entrypoint types. Copy the output folder under `bin/Release/net10.0` to its own directory in Mods. The manifest, DLL, assets and data belong together.
+
+Use `main` for shared behavior, `client` with `IClientModInitializer` for rendering and input, and `server` with `IDedicatedServerModInitializer` for dedicated startup. Client builds include an integrated server. Set `ArcSide` to `server` to check against the dedicated assemblies.
+
+## Local builds
+
+For separate installations, set `ArcGameDir` to the game directory, `ArcHostDir` to the loader directory and `ArcApiPath` to the installed API mod directory. Set `ArcUseApi` to `false` for a loader-only mod. Put overrides above the import. Add each extra mod folder with `<ArcModDependency Include="path/to/mod/output" />` in an item group, along with the normal C# project or assembly reference.
+
+Build the loader from source with `dotnet build src/Arc.Host -c Release -p:ArcGameDir=PATH`. The SDK is in the host output. Build the native checker with CMake, a C++17 compiler and zlib.
+
+```sh
+cmake -S wiiu/host -B out/host -DCMAKE_BUILD_TYPE=Release
+cmake --build out/host --config Release
+cmake --install out/host --config Release --prefix src/Arc.Host/bin/Release/net10.0
+```
+
+## Wii U compatibility
+
+Set `ArcWiiUTarget` to the staged `arc` folder from the Wii U build you support. Keep the DLLs, `game.arcmap`, `game.rpl` and `bundled` folder from that build together. Set `ArcC1Host` if the checker lives outside the loader directory.
+
+```sh
+dotnet build -c Release -p:ArcWiiUTarget=/path/to/arc
+```
+
+The build weaves against the bundled API and runs C1. ARC001 identifies a call that can stop the game if executed. Follow the printed call path to the mod method. Shared target dependencies also have a path from game code. ARC002 means compilation failed. ARC003 means the target or tooling could not be used. Test the result in strict Cemu, including the first use of each feature.
+
+## Manifest rules
+
+- `depends` requires a compatible version and orders that mod first.
+- `recommends` warns when missing or incompatible. `suggests` warns only for an incompatible installed version.
+- `breaks` rejects a matching installed version. `conflicts` warns.
+- A range such as `>=0.2.0 <0.3.0` requires both conditions. Use an array of ranges or `||` for alternatives. Partial wildcards such as `1.2.*` match that series.
+- `environment` selects `*`, `client` or `server`. Use `platforms` to limit the supported platforms.
+- Give each assembly a unique file name and use stable mod IDs. Load executable mods only from sources you trust.

@@ -5,16 +5,16 @@ namespace Arc.Metadata;
 
 public sealed class SigType
 {
-    public SigKind Kind;
-    public byte Element;
-    public uint Token;
-    public SigType Inner;
-    public SigType[] Args;
-    public uint Index;
-    public byte[] ArrayShape;
-    public MethodSig FnSig;
-    public uint[] Mods;
-    public bool[] ModRequired;
+    public SigKind Kind { get; init; }
+    public byte Element { get; init; }
+    public uint Token { get; init; }
+    public SigType Inner { get; init; }
+    public SigType[] Args { get; init; }
+    public uint Index { get; init; }
+    public byte[] ArrayShape { get; init; }
+    public MethodSig FnSig { get; init; }
+    public uint[] Mods { get; private set; }
+    public bool[] ModRequired { get; private set; }
 
     public static SigType Prim(byte element)
     {
@@ -36,16 +36,19 @@ public sealed class SigType
                     mods = new List<uint>();
                     required = new List<bool>();
                 }
+
                 required.Add(e == 0x1F);
                 mods.Add(r.TypeDefOrRef());
                 continue;
             }
+
             SigType t = ReadBare(ref r);
             if (mods != null)
             {
                 t.Mods = mods.ToArray();
                 t.ModRequired = required.ToArray();
             }
+
             return t;
         }
     }
@@ -56,8 +59,24 @@ public sealed class SigType
             byte e = r.Byte();
             switch (e)
             {
-                case 0x01: case 0x02: case 0x03: case 0x04: case 0x05: case 0x06: case 0x07: case 0x08: case 0x09: case 0x0A:
-                case 0x0B: case 0x0C: case 0x0D: case 0x0E: case 0x16: case 0x18: case 0x19: case 0x1C:
+                case 0x01:
+                case 0x02:
+                case 0x03:
+                case 0x04:
+                case 0x05:
+                case 0x06:
+                case 0x07:
+                case 0x08:
+                case 0x09:
+                case 0x0A:
+                case 0x0B:
+                case 0x0C:
+                case 0x0D:
+                case 0x0E:
+                case 0x16:
+                case 0x18:
+                case 0x19:
+                case 0x1C:
                     return Prim(e);
                 case 0x0F:
                     return new SigType { Kind = SigKind.Ptr, Inner = Read(ref r) };
@@ -117,6 +136,7 @@ public sealed class SigType
                 b.U8(ModRequired[i] ? 0x1Fu : 0x20u);
                 b.Compressed(Schema.Encode(Coded.TypeDefOrRef, map(Mods[i])));
             }
+
         switch (Kind)
         {
             case SigKind.Prim:
@@ -196,6 +216,7 @@ public sealed class SigType
             case 0x19: return "nuint";
             case 0x1C: return "object";
         }
+
         return "?";
     }
 
@@ -241,6 +262,7 @@ public sealed class SigType
                         sb.Append(',');
                     Args[i].Describe(sb, m);
                 }
+
                 sb.Append('>');
                 return;
             case SigKind.FnPtr:

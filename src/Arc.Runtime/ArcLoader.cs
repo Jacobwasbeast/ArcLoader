@@ -4,48 +4,31 @@ namespace Arc;
 
 public sealed class ArcLoader
 {
-    private static readonly ArcLoader sInstance = new ArcLoader();
-
     private ArcLoader()
     {
     }
 
-    public static ArcLoader getInstance()
-    {
-        return sInstance;
-    }
+    public static ArcLoader Instance { get; } = new ArcLoader();
 
-    public bool isModLoaded(string id)
+    public bool IsModLoaded(string id)
     {
         return ModLoader.Find(id) != null;
     }
 
-    public ModContainer getModContainer(string id)
+    public ModContainer GetModContainer(string id)
     {
         return ModLoader.Find(id);
     }
 
-    public List<ModContainer> getAllMods()
-    {
-        return new List<ModContainer>(ModLoader.Mods);
-    }
+    public List<ModContainer> AllMods => ModLoader.Mods.GetRange(0, ModLoader.Mods.Count);
 
-    public EnvType getEnvironmentType()
-    {
-        return ModLoader.Environment;
-    }
+    public EnvType EnvironmentType => ModLoader.Environment;
 
-    public string getGameDir()
-    {
-        return ModLoader.GameDir;
-    }
+    public string GameDir => ModLoader.GameDir;
 
-    public string getConfigDir()
-    {
-        return ModLoader.ConfigDir;
-    }
+    public string ConfigDir => ModLoader.ConfigDir;
 
-    public List<T> getEntrypoints<T>(string key) where T : class
+    public List<T> GetEntrypoints<T>(string key) where T : class
     {
         List<T> found = new List<T>();
         List<ModContainer> mods = ModLoader.Mods;
@@ -56,6 +39,7 @@ public sealed class ArcLoader
                 if (entries[e].Key == key && entries[e].Value is T typed)
                     found.Add(typed);
         }
+
         return found;
     }
 }
