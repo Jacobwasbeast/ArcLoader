@@ -50,6 +50,26 @@ public sealed class SplitWeaveTests
     }
 
     [Fact]
+    public void BundledAccessorsRequireSupportFromTheTargetLoader()
+    {
+        var plan = new LoadPlan();
+        plan.Mods.Add(new ModEntry
+        {
+            Manifest = new Manifest { Id = "arcloader", Version = "0.6.1" },
+            BuiltIn = true
+        });
+        plan.Mods.Add(new ModEntry { Manifest = new Manifest { Id = "widget" }, Assembly = Fixture("Arc.Tests.Mod") });
+
+        var result = Pipeline.WeaveBundled("game", Fixture("Arc.Tests.Target"), Array.Empty<string>(), plan,
+            new List<ModEntry>());
+
+        string error = Assert.Single(result.Errors);
+        Assert.Contains("widget", error);
+        Assert.Contains("UnsafeAccessor", error);
+        Assert.Contains("0.6.1", error);
+    }
+
+    [Fact]
     public void BundledBuildReservesTheAssembliesIncludedWithTheTarget()
     {
         LoadPlan plan = new LoadPlan();

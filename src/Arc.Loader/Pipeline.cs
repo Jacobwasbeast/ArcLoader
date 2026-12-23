@@ -149,6 +149,11 @@ public static class Pipeline
             owners[aliases[i]] = gameName;
         }
 
+        string loaderVersion = ArcVersion.Value;
+        foreach (ModEntry entry in plan.Mods)
+            if (entry.BuiltIn && entry.Manifest.Id == "arcloader")
+                loaderVersion = entry.Manifest.Version;
+
         Image target = weaver.Game.Image;
         for (uint i = 1; i <= target.RowCount(TableId.AssemblyRef); ++i)
             owners[target.String(target.Row(TableId.AssemblyRef, i)[6])] = gameName;
@@ -182,8 +187,16 @@ public static class Pipeline
                 }
 
                 owners.Add(name, e.Manifest.Id);
-                wovenMods.Add(e);
-                weaver.AddMod(e.Manifest.Id, image);
+                byte[] bound = weaver.AddBundledMod(e.Manifest.Id, image);
+                if (bound != null && !VersionRange.Satisfies(loaderVersion, ">=0.7.0"))
+                {
+                    WeaveResult incompatible = new WeaveResult();
+                    incompatible.Errors.Add(e.Manifest.Id + ": UnsafeAccessor requires ArcLoader 0.7.0 or newer on Wii U. " +
+                                            "This target includes " + loaderVersion + ".");
+                    return incompatible;
+                }
+
+                wovenMods.Add(bound == null ? e : e.WithAssembly(bound));
             }
             else if (e.Manifest.Entrypoints.Count != 0)
                 throw new LoadException(e.Manifest.Id + ": entrypoints need an assembly");

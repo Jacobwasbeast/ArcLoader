@@ -64,6 +64,19 @@ public sealed class WeaveErrorTests
     }
 
     [Fact]
+    public void BrokenAccessorsIdentifyTheirModAndTarget()
+    {
+        Weaver weaver = new Weaver(Load("Arc.Tests.Target"));
+        weaver.AddMod("broken-widget", Load("Arc.Tests.BadRedirect"));
+        WeaveResult result = weaver.Weave();
+
+        Assert.False(result.Ok);
+        Assert.Contains(result.Errors, e => e.Contains("broken-widget:") && e.Contains("Create") && e.Contains("ref"));
+        Assert.Contains(result.Errors, e => e.Contains("broken-widget:") && e.Contains("Widget::_oldName"));
+        Assert.Contains(result.Errors, e => e.Contains("broken-widget:") && e.Contains("Widget::Record") && e.Contains("int"));
+    }
+
+    [Fact]
     public void ManifestErrorsAreReported()
     {
         Assert.Throws<LoadException>(() => Manifest.Parse("{\"id\":\"Bad Id\",\"version\":\"1.0.0\"}", "x"));

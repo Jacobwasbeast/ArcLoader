@@ -40,9 +40,20 @@ public sealed class Weaver
 
     public void AddMod(string id, Image image)
     {
+        ReadMod(id, image, false);
+    }
+
+    public byte[] AddBundledMod(string id, Image image)
+    {
+        return ReadMod(id, image, true) ? image.Write() : null;
+    }
+
+    private bool ReadMod(string id, Image image, bool bundled)
+    {
         ModSource mod = new ModSource { Id = id, Module = new Module(image), Order = _mods.Count };
         _mods.Add(mod);
         InjectionReader.Collect(mod, _injections, _errors);
+        return MemberAccess.Bind(mod, _import, bundled, _errors);
     }
 
     public void ClaimOnly(System.Func<Injection, bool> claims)

@@ -138,6 +138,39 @@ Cancelling a return or tail callback keeps its result and skips subsequent callb
 that return. An overwrite replaces the method body, so required hooks inside the old
 body conflict with it.
 
+## Accessing a game member from C#
+
+Prefer Arc API events and public game methods. If a mod needs a specific non-public
+member, use a C# `UnsafeAccessor` declaration. Set `"arcloader": ">=0.7.0"` in
+`depends` and check the mod against each supported game build.
+
+This example reads the current state of a random number generator and calls its
+protected method. Try it on a generator owned by your mod. Calling `Step` advances it.
+
+```csharp
+using System.Runtime.CompilerServices;
+using Random = ConsolesForever.Util.Math.Random;
+
+internal static class RandomAccess
+{
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_seed")]
+    internal static extern ref long Seed(Random random);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "Next")]
+    internal static extern int Step(Random random, int bits);
+}
+```
+
+Use `RandomAccess.Seed(random)` to read the field and `RandomAccess.Step(random, 16)`
+to generate 16 bits. Declare the exact return and argument types. The first parameter
+identifies the declaring type. Pass the instance for a class, or `ref` for a struct.
+For `StaticField` and `StaticMethod`, pass `default` as the first argument.
+For `Constructor`, return the declaring type and supply only the constructor arguments.
+
+Use non-generic declarations and declaring types for portable mods. Run the Wii U
+check with the intended target. If ARC014 names a missing field or method, check its
+declaring type, name, static or instance kind and full signature against that build.
+
 ## Checking a mixin across game updates
 
 ArcLoader 0.3 supports `MinMatches`, `MaxMatches` and `ExpectedMatches` on `Inject` and `Redirect`.

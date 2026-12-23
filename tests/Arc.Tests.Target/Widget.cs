@@ -4,18 +4,23 @@ namespace Arc.Tests.Target;
 
 public class Widget
 {
-    public string Name;
+    private string _name;
     public List<string> Log = new List<string>();
 
     public Widget(string name)
     {
-        Name = name;
-        Log.Add("ctor");
+        _name = name;
+        Record("ctor");
+    }
+
+    private void Record(string message)
+    {
+        Log.Add(message);
     }
 
     public void AddParts(List<string> parts)
     {
         foreach (string part in parts)
-            Log.Add(part);
+            Record(part);
     }
 }
