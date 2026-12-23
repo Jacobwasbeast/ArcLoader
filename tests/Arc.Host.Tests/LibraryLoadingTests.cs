@@ -74,6 +74,36 @@ public sealed class LibraryLoadingTests : IDisposable
         Assert.Contains("Hub::Wanted", result);
     }
 
+    [Theory]
+    [InlineData(typeof(IModInitializer), true, null)]
+    [InlineData(typeof(IClientModInitializer), false, "ARC020")]
+    [InlineData(typeof(IDedicatedServerModInitializer), true, "ARC021")]
+    public void TracesOnlyTheSelectedOverloadInAHelper(Type contract, bool accepted, string code)
+    {
+        const string absent = "Arc.Tests.Target";
+        ModEntry consumer = Mod("consumer", "Arc.Tests.Consumer.dll", "Arc.Tests.Mod.dll");
+        ModAssemblies assemblies = new(_root.FullName, new List<ModEntry> { consumer }, absent);
+        GameContext context = new(_root.FullName);
+        assemblies.Register(context);
+        Type type = context.LoadFromAssemblyName(assemblies.Identity("consumer")).GetType("Arc.Tests.Consumer.SideConsumer", true);
+        string report = Path.Combine(_root.FullName, "check.json");
+        var diagnostics = new LaunchDiagnostics(report);
+        var references = new SideReferences(absent, diagnostics, assemblies.Managed, context);
+
+        Assert.Equal(accepted, references.ValidateEntrypoint("consumer", type, contract));
+        diagnostics.Finish(accepted ? 0 : 5, true);
+        string result = File.ReadAllText(report);
+        if (code == null)
+        {
+            Assert.DoesNotContain("ARC02", result);
+            return;
+        }
+        Assert.Contains(code, result);
+        Assert.Contains("Arc.Tests.Mod.dll", result);
+        Assert.Contains("DisplayHelper::Read(string)", result);
+        Assert.Contains("Arc.Tests.Target.Calculator", result);
+    }
+
     [Fact]
     public void ReportsTheModAndItsMissingTransitiveDependency()
     {

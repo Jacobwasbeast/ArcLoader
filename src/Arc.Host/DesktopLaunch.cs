@@ -162,24 +162,24 @@ internal sealed class DesktopLaunch
             return 4;
         }
 
-        var references = new SideReferences(AbsentAssembly, diagnostics);
+        double ms = (DateTime.UtcNow - started).TotalMilliseconds;
+        context = CreateContext(gameDir, woven);
+        assemblies.Register(context);
+        if (!assemblies.CheckGame(context, names, diagnostics))
+            return 4;
+        var references = new SideReferences(AbsentAssembly, diagnostics, assemblies.Managed, context);
         foreach (var injection in woven.Injections)
         {
-            if (injection.MatchCount > 0 && assemblies.References(injection.Mod.Id, AbsentAssembly) &&
+            if (injection.MatchCount > 0 &&
                 !references.Validate(injection.Mod.Id, injection.Mod.Module, injection.Handler))
                 return 4;
         }
 
         if (Check)
             diagnostics.ReportMatches(woven.Injections);
-        double ms = (DateTime.UtcNow - started).TotalMilliseconds;
         Log.Info("arcloader", "wove " + woven.Injections.Count + " injections into " + woven.ChangedMethodCount +
                               " methods in " + ms.ToString("0") + " ms, "
                               + woven.Unused.Count + " unused hooks left out");
-        context = CreateContext(gameDir, woven);
-        assemblies.Register(context);
-        if (!assemblies.CheckGame(context, names, diagnostics))
-            return 4;
         return RegisterMods(plan, assemblies, context, diagnostics, references);
     }
 
@@ -219,7 +219,6 @@ internal sealed class DesktopLaunch
         {
             Manifest manifest = plan.Mods[i].Manifest;
             Assembly assembly = null;
-            Arc.Metadata.Module module = null;
             for (int p = 0; p < manifest.Entrypoints.Count; ++p)
             {
                 string key = manifest.Entrypoints[p].Key;
@@ -236,12 +235,8 @@ internal sealed class DesktopLaunch
                     if (type.IsAbstract || type.ContainsGenericParameters ||
                         type.GetConstructor(Type.EmptyTypes) == null)
                         throw new LoadException("must be a concrete class with a public parameterless constructor");
-                    if (assemblies.References(manifest.Id, AbsentAssembly))
-                    {
-                        module ??= new Arc.Metadata.Module(Arc.Metadata.Image.Read(manifest.Id, plan.Mods[i].Assembly));
-                        if (!references.ValidateEntrypoint(manifest.Id, module, type, expected))
-                            return 5;
-                    }
+                    if (!references.ValidateEntrypoint(manifest.Id, type, expected))
+                        return 5;
                     if (!Check)
                         ModLoader.AddEntrypoint(manifest.Id, key, Activator.CreateInstance(type));
                 }

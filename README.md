@@ -129,10 +129,14 @@ gameplay test after updating, even if the hook counts match.
 Use the client entrypoint for rendering and input. Keep references to client types in that class
 or in a client helper. The dedicated server runs the shared and server entrypoints.
 
-The desktop host checks active entrypoint constructors, initializer methods and matched mixin
-handlers for calls into the other side. ARC020 identifies a direct reference or an unconditional
-path through a local helper. ARC021 asks you to review a conditional path or callback. A stored delegate may run later. Run the game on
-both sides to exercise callbacks and dynamically loaded code.
+The desktop host checks active entrypoints and mixin handlers. It follows calls
+through local methods and installed managed dependencies, including their type
+initializers. ARC020 identifies an unavailable type on an unconditional path.
+Follow the DLL and method names in order to find the reference. Move client
+work to a client entrypoint and dedicated host work to a server entrypoint.
+
+ARC021 flags conditional paths and callbacks for review. A stored delegate may
+run later. Test both sides to exercise callbacks and dynamically loaded code.
 
 ## Sharing a desktop library
 

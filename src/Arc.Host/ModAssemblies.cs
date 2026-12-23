@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using Arc.Loader;
 
@@ -89,14 +90,12 @@ internal sealed class ModAssemblies
                                     ". Use the same DLL in both mods.");
     }
 
+    public IEnumerable<ModAssembly> Managed => _mods.Values.Concat(_libraries.Values);
+
     public IEnumerable<Arc.Metadata.Module> Libraries()
     {
         foreach (ModAssembly library in _libraries.Values)
-        {
-            byte[] bytes = File.ReadAllBytes(library.FilePath);
-            var image = Arc.Metadata.Image.Read(library.FilePath, bytes);
-            yield return new Arc.Metadata.Module(image);
-        }
+            yield return library.Metadata;
     }
 
     public void Register(GameContext context)
@@ -113,18 +112,10 @@ internal sealed class ModAssemblies
     public bool CheckGame(GameContext context, string[] names, LaunchDiagnostics diagnostics)
     {
         var targets = new HashSet<string>(names, StringComparer.OrdinalIgnoreCase) { "Arc.Runtime" };
-        foreach (ModAssembly mod in _mods.Values)
-            if (!GameReferences.Check(mod, context, targets, diagnostics))
-                return false;
-        foreach (ModAssembly library in _libraries.Values)
-            if (!GameReferences.Check(library, context, targets, diagnostics))
+        foreach (ModAssembly assembly in Managed)
+            if (!GameReferences.Check(assembly, context, targets, diagnostics))
                 return false;
         return true;
-    }
-
-    public bool References(string owner, string name)
-    {
-        return _byModId[owner].References.Exists(reference => reference.Name == name);
     }
 
     public AssemblyName Identity(string owner)
