@@ -54,11 +54,11 @@ public sealed class GameContext : AssemblyLoadContext
         for (int i = 0; i < candidates.Length; ++i)
         {
             string path = Path.Combine(mGameDir, candidates[i]);
-            if (File.Exists(path))
-                return NativeLibrary.Load(path);
+            if (File.Exists(path) && NativeLibrary.TryLoad(path, out IntPtr library))
+                return library;
             string rid = Path.Combine(mGameDir, "runtimes", RuntimeInformation.RuntimeIdentifier, "native", candidates[i]);
-            if (File.Exists(rid))
-                return NativeLibrary.Load(rid);
+            if (File.Exists(rid) && NativeLibrary.TryLoad(rid, out library))
+                return library;
         }
         return IntPtr.Zero;
     }
