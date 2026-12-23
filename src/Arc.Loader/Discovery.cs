@@ -25,29 +25,44 @@ public static class Discovery
         List<string> dirs = files.Directories(modsDir);
         dirs.Sort(string.CompareOrdinal);
         for (int i = 0; i < dirs.Count; ++i)
+            if (files.Exists(dirs[i] + "/" + ManifestName))
+                ReadMod(files, dirs[i], bundled, found, errors);
+        return found;
+    }
+
+    public static List<ModEntry> ReadMods(IModFiles files, List<string> directories, List<string> errors)
+    {
+        List<ModEntry> found = new List<ModEntry>();
+        for (int i = 0; i < directories.Count; ++i)
         {
-            string dir = dirs[i];
-            string manifestPath = dir + "/" + ManifestName;
-            if (!files.Exists(manifestPath))
-                continue;
-            try
-            {
-                Manifest m = Manifest.Parse(Encoding.UTF8.GetString(files.Read(manifestPath)), manifestPath);
-                ModEntry e = new ModEntry { Manifest = m, Folder = dir, BuiltIn = bundled };
-                if (m.Assembly != null && !bundled)
-                {
-                    string asm = dir + "/" + m.Assembly;
-                    if (!files.Exists(asm))
-                        throw new LoadException(manifestPath + ": " + m.Assembly + " is missing");
-                    e.Assembly = files.Read(asm);
-                }
-                found.Add(e);
-            }
-            catch (LoadException ex)
-            {
-                errors.Add(ex.Message);
-            }
+            string folder = directories[i].Replace('\\', '/').TrimEnd('/');
+            if (!files.Exists(folder + "/" + ManifestName))
+                errors.Add("Missing manifest " + folder + "/" + ManifestName);
+            else
+                ReadMod(files, folder, false, found, errors);
         }
         return found;
+    }
+
+    private static void ReadMod(IModFiles files, string dir, bool bundled, List<ModEntry> found, List<string> errors)
+    {
+        string manifestPath = dir + "/" + ManifestName;
+        try
+        {
+            Manifest m = Manifest.Parse(Encoding.UTF8.GetString(files.Read(manifestPath)), manifestPath);
+            ModEntry e = new ModEntry { Manifest = m, Folder = dir, BuiltIn = bundled };
+            if (m.Assembly != null && !bundled)
+            {
+                string asm = dir + "/" + m.Assembly;
+                if (!files.Exists(asm))
+                    throw new LoadException(manifestPath + ": " + m.Assembly + " is missing");
+                e.Assembly = files.Read(asm);
+            }
+            found.Add(e);
+        }
+        catch (LoadException ex)
+        {
+            errors.Add(ex.Message);
+        }
     }
 }

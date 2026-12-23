@@ -13,9 +13,7 @@ public sealed class Weaver
     private readonly List<string> mErrors = new List<string>();
     private uint mCallbackType;
     private uint mCancelledField;
-    private List<BootEntry> mBoot;
-    private string mBootGameDir;
-    private string mBootConfigDir;
+    private BootstrapWriter _bootstrap;
     private System.Func<Injection, bool> mClaims;
 
     public Weaver(Image game)
@@ -28,9 +26,7 @@ public sealed class Weaver
 
     public void Bootstrap(List<BootEntry> entries, string gameDir = null, string configDir = null)
     {
-        mBoot = entries;
-        mBootGameDir = gameDir;
-        mBootConfigDir = configDir;
+        _bootstrap = new BootstrapWriter(mGame, mImport, mMods, entries, gameDir, configDir);
     }
 
     public void AliasGame(string assembly)
@@ -381,11 +377,11 @@ public sealed class Weaver
                 result.Errors.Add(mGame.MethodKey(target) + ": " + e.Message);
             }
         }
-        if (mBoot != null)
+        if (_bootstrap != null)
         {
             try
             {
-                WriteBootstrap(result.ChangedMethods);
+                _bootstrap.Write(result.ChangedMethods);
             }
             catch (WeaveException e)
             {
@@ -412,125 +408,6 @@ public sealed class Weaver
                     return true;
         }
         return false;
-    }
-
-    private void WriteBootstrap(List<uint> changed)
-    {
-        TypeInfo loader = mGame.FindType("Arc.ModLoader");
-        if (loader == null)
-            throw new WeaveException("Arc.ModLoader is not part of " + mGame.AssemblyName);
-        uint boot = 0;
-        uint bootEntrypoints = 0;
-        uint register = 0;
-        uint addEntrypoint = 0;
-        uint setPaths = 0;
-        for (uint row = loader.MethodStart; row < loader.MethodEnd; ++row)
-        {
-            string name = mGame.MethodName(row);
-            int count = mGame.MethodSignature(row).Params.Length;
-            if (name == "Bootstrap" && count == 0)
-                boot = row;
-            else if (name == "BootstrapEntrypoints" && count == 0)
-                bootEntrypoints = row;
-            else if (name == "Register" && count == 8)
-                register = row;
-            else if (name == "AddEntrypoint" && count == 3)
-                addEntrypoint = row;
-            else if (name == "SetPaths" && count == 2)
-                setPaths = row;
-        }
-        if (boot == 0 || bootEntrypoints == 0 || register == 0 || addEntrypoint == 0 || setPaths == 0)
-            throw new WeaveException("Arc.ModLoader is missing Bootstrap(), BootstrapEntrypoints(), Register(), AddEntrypoint() or SetPaths()");
-        MethodBody body = new MethodBody { MaxStack = 8, InitLocals = false };
-        MethodBody entries = new MethodBody { MaxStack = 3, InitLocals = false };
-        if (mBootGameDir != null || mBootConfigDir != null)
-        {
-            body.Code.Add(Text(mBootGameDir ?? ""));
-            body.Code.Add(Text(mBootConfigDir ?? ""));
-            body.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, setPaths)));
-        }
-        for (int i = 0; i < mBoot.Count; ++i)
-        {
-            BootEntry e = mBoot[i];
-            body.Code.Add(Text(e.Id));
-            body.Code.Add(Text(e.Name));
-            body.Code.Add(Text(e.Version));
-            body.Code.Add(Text(e.Description));
-            body.Code.Add(Text(e.Folder));
-            body.Code.Add(Text(e.Authors ?? ""));
-            body.Code.Add(Text(e.Icon ?? ""));
-            body.Code.Add(Text(e.Depends ?? ""));
-            body.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, register)));
-            for (int p = 0; p < e.Entrypoints.Count; ++p)
-            {
-                entries.Code.Add(Text(e.Id));
-                entries.Code.Add(Text(e.Entrypoints[p].Key));
-                entries.Code.Add(Instr.Tok(OpCodes.Newobj, EntryCtor(e, e.Entrypoints[p].Key, e.Entrypoints[p].Value)));
-                entries.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, addEntrypoint)));
-            }
-        }
-        body.Code.Add(Instr.Op(OpCodes.Ret));
-        entries.Code.Add(Instr.Op(OpCodes.Ret));
-        mGame.Image.SetBody(boot, body.Encode());
-        mGame.Image.SetBody(bootEntrypoints, entries.Encode());
-        changed.Add(boot);
-        changed.Add(bootEntrypoints);
-    }
-
-    private Instr Text(string s)
-    {
-        if (s == null)
-            return Instr.Op(OpCodes.Ldnull);
-        return Instr.Tok(OpCodes.Ldstr, mGame.Image.AddUserString(s));
-    }
-
-    private static string EntrypointInterface(string key)
-    {
-        if (key == "main")
-            return "Arc.ModInitializer";
-        if (key == "client")
-            return "Arc.ClientModInitializer";
-        if (key == "server")
-            return "Arc.DedicatedServerModInitializer";
-        return null;
-    }
-
-    private static bool Implements(Module m, TypeInfo type, string iface)
-    {
-        for (int depth = 0; type != null && depth < 64; ++depth)
-        {
-            int n = m.Image.RowCount(TableId.InterfaceImpl);
-            for (uint i = 1; i <= n; ++i)
-            {
-                uint[] r = m.Image.Row(TableId.InterfaceImpl, i);
-                if (Token.Row(r[0]) == type.Row && m.TypeName(r[1]) == iface)
-                    return true;
-            }
-            if (Token.IsNil(type.Extends) || Token.Table(type.Extends) != TableId.TypeDef)
-                return false;
-            type = m.TypeOf(type.Extends);
-        }
-        return false;
-    }
-
-    private uint EntryCtor(BootEntry e, string key, string typeName)
-    {
-        Module m = null;
-        for (int i = 0; i < mMods.Count; ++i)
-            if (mMods[i].Module.Image == e.Assembly)
-                m = mMods[i].Module;
-        if (m == null)
-            m = new Module(e.Assembly);
-        TypeInfo type = m.FindType(typeName);
-        if (type == null || type.IsAbstract)
-            throw new WeaveException(e.Id + ": " + key + " entrypoint " + typeName + " is not a concrete class in its assembly");
-        string iface = EntrypointInterface(key);
-        if (iface != null && !Implements(m, type, iface))
-            throw new WeaveException(e.Id + ": " + key + " entrypoint " + typeName + " does not implement " + iface);
-        for (uint row = type.MethodStart; row < type.MethodEnd; ++row)
-            if (m.MethodName(row) == ".ctor" && m.MethodSignature(row).Params.Length == 0 && (m.MethodFlags(row) & 7) == 6)
-                return mImport.ImportMethod(m, row);
-        throw new WeaveException(e.Id + ": " + key + " entrypoint " + typeName + " has no public parameterless constructor");
     }
 
     private static void SortInjections(List<Injection> list)

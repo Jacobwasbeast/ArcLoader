@@ -7,6 +7,7 @@ public static class ModLoader
 {
     private static readonly List<ModContainer> sMods = new List<ModContainer>();
     private static bool sInitialised;
+    private static string sConstructing;
     private static bool sBootstrapped;
     private static ILogSink sLog;
 
@@ -56,6 +57,19 @@ public static class ModLoader
         sMods.Add(new ModContainer(new ModMetadata(id, name, version, description, people, icon, ModDependency.Decode(depends)), folder));
     }
 
+    public static void ConstructingEntrypoint(string id, string key, string typeName)
+    {
+        ModContainer mod = Find(id);
+        sConstructing = Describe(mod, key, typeName);
+    }
+
+    private static string Describe(ModContainer mod, string key, string typeName)
+    {
+        ModMetadata metadata = mod.getMetadata();
+        string side = Environment == EnvType.SERVER ? "server" : "client";
+        return metadata.getId() + " " + metadata.getVersion() + " (" + side + ", " + key + " entrypoint " + typeName + ")";
+    }
+
     public static void AddEntrypoint(string id, string key, object instance)
     {
         ModContainer mod = Find(id);
@@ -64,6 +78,7 @@ public static class ModLoader
         if (instance == null)
             throw new ArgumentNullException(nameof(instance));
         mod.Entrypoints.Add(new KeyValuePair<string, object>(key, instance));
+        sConstructing = null;
     }
 
     public static void Bootstrap()
@@ -97,7 +112,15 @@ public static class ModLoader
             return;
         sInitialised = true;
         EnsureRegistered();
-        BootstrapEntrypoints();
+        try
+        {
+            BootstrapEntrypoints();
+        }
+        catch (Exception error)
+        {
+            Log.Error("arcloader", "Could not construct " + sConstructing + ": " + error.Message);
+            throw;
+        }
         Log.Info("arcloader", "loading " + sMods.Count + " mods");
         Run("main");
         Run(Environment == EnvType.SERVER ? "server" : "client");
@@ -114,23 +137,20 @@ public static class ModLoader
                 if (entries[e].Key != key)
                     continue;
                 object instance = entries[e].Value;
-                if (key == "main")
+                try
                 {
-                    if (!(instance is ModInitializer main))
-                        throw new InvalidOperationException(mod.getMetadata().getId() + ": main entrypoint " + instance.GetType().FullName + " does not implement ModInitializer");
-                    main.onInitialize();
+                    if (key == "main")
+                        ((ModInitializer)instance).onInitialize();
+                    else if (key == "client")
+                        ((ClientModInitializer)instance).onInitializeClient();
+                    else
+                        ((DedicatedServerModInitializer)instance).onInitializeServer();
                 }
-                else if (key == "client")
+                catch (Exception error)
                 {
-                    if (!(instance is ClientModInitializer client))
-                        throw new InvalidOperationException(mod.getMetadata().getId() + ": client entrypoint " + instance.GetType().FullName + " does not implement ClientModInitializer");
-                    client.onInitializeClient();
-                }
-                else
-                {
-                    if (!(instance is DedicatedServerModInitializer server))
-                        throw new InvalidOperationException(mod.getMetadata().getId() + ": server entrypoint " + instance.GetType().FullName + " does not implement DedicatedServerModInitializer");
-                    server.onInitializeServer();
+                    string entry = Describe(mod, key, instance.GetType().FullName);
+                    Log.Error("arcloader", "Could not initialize " + entry + ": " + error.Message);
+                    throw;
                 }
                 Log.Info("arcloader", "ran " + key + " entrypoint of " + mod.getMetadata().getId());
             }

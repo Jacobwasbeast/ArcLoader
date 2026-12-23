@@ -1,0 +1,22 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework Condition="'$(TargetFramework)' == ''">net10.0</TargetFramework>
+    <ArcHostDir Condition="'$(ArcHostDir)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</ArcHostDir>
+    <ArcGameDir Condition="'$(ArcGameDir)' == ''">$([System.IO.Path]::GetFullPath('$(ArcHostDir)/../../..'))</ArcGameDir>
+    <ArcApiPath Condition="'$(ArcApiPath)' == ''">$(ArcGameDir)/bundled/mods/arc-api</ArcApiPath>
+    <ArcUseApi Condition="'$(ArcUseApi)' == ''">true</ArcUseApi>
+    <ArcSide Condition="'$(ArcSide)' == ''">client</ArcSide>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Arc.Runtime" HintPath="$(ArcHostDir)/Arc.Runtime.dll" Private="false" />
+    <Reference Include="Arc.Api" Condition="'$(ArcUseApi)' == 'true'" HintPath="$(ArcApiPath)/Arc.Api.dll" Private="false" />
+    <Reference Include="ConsolesForever.Common" HintPath="$(ArcGameDir)/ConsolesForever.Common.dll" Private="false" />
+    <Reference Include="ConsolesForever.Server" HintPath="$(ArcGameDir)/ConsolesForever.Server.dll" Private="false" />
+    <Reference Include="ConsolesForever.Platform.Pc" HintPath="$(ArcGameDir)/ConsolesForever.Platform.Pc.dll" Private="false" />
+    <Reference Include="ConsolesForever" Condition="'$(ArcSide)' == 'client'" HintPath="$(ArcGameDir)/ConsolesForever.dll" Private="false" />
+    <Reference Include="ConsolesForeverServer" Condition="'$(ArcSide)' == 'server'" HintPath="$(ArcGameDir)/ConsolesForeverServer.dll" Private="false" />
+    <None Update="arc.mod.json;assets/**/*;data/**/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Import Project="$(MSBuildThisFileDirectory)Arc.Mod.targets" />
+</Project>

@@ -101,9 +101,9 @@ public static unsafe class Prepare
         }
 
         long started = DateTime.UtcNow.Ticks;
-        List<byte[]> modImages = new List<byte[]>();
+        List<ModEntry> wovenMods = new List<ModEntry>();
         string gameDir = Path.GetDirectoryName(modsDir.TrimEnd('/')).Replace('\\', '/');
-        WeaveResult woven = Pipeline.WeaveBundled(GameAssembly, game, aliases.ToArray(), plan, modImages, gameDir, gameDir + "/config");
+        WeaveResult woven = Pipeline.WeaveBundled(GameAssembly, game, aliases.ToArray(), plan, wovenMods, gameDir, gameDir + "/config");
         if (!woven.Ok)
         {
             for (int i = 0; i < woven.Errors.Count; ++i)
@@ -116,18 +116,18 @@ public static unsafe class Prepare
 
         uint[] changed = woven.ChangedMethods.ToArray();
         int total = 0;
-        for (int i = 0; i < modImages.Count; ++i)
-            total += modImages[i].Length;
+        for (int i = 0; i < wovenMods.Count; ++i)
+            total += wovenMods[i].Assembly.Length;
         byte[] mods = new byte[total == 0 ? 1 : total];
-        int[] offsets = new int[modImages.Count + 1];
+        int[] offsets = new int[wovenMods.Count + 1];
         int at = 0;
-        for (int i = 0; i < modImages.Count; ++i)
+        for (int i = 0; i < wovenMods.Count; ++i)
         {
             offsets[i] = at;
-            Array.Copy(modImages[i], 0, mods, at, modImages[i].Length);
-            at += modImages[i].Length;
+            Array.Copy(wovenMods[i].Assembly, 0, mods, at, wovenMods[i].Assembly.Length);
+            at += wovenMods[i].Assembly.Length;
         }
-        offsets[modImages.Count] = at;
+        offsets[wovenMods.Count] = at;
         byte[] error = new byte[1024];
         int code;
         fixed (byte* image = woven.Image)
@@ -135,7 +135,7 @@ public static unsafe class Prepare
         fixed (byte* m = mods)
         fixed (int* o = offsets)
         fixed (byte* err = error)
-            code = Compile(image, woven.Image.Length, c, changed.Length, m, o, modImages.Count, err, error.Length);
+            code = Compile(image, woven.Image.Length, c, changed.Length, m, o, wovenMods.Count, err, error.Length);
         if (code != 0)
         {
             int length = 0;

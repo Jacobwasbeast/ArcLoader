@@ -114,7 +114,7 @@ public static class Pipeline
         }
     }
 
-    public static WeaveResult WeaveBundled(string gameName, byte[] game, string[] aliases, LoadPlan plan, List<byte[]> modImages, string gameDir = null, string configDir = null)
+    public static WeaveResult WeaveBundled(string gameName, byte[] game, string[] aliases, LoadPlan plan, List<ModEntry> wovenMods, string gameDir = null, string configDir = null)
     {
         Weaver weaver = new Weaver(Image.Read(gameName, game));
         for (int i = 0; i < aliases.Length; ++i)
@@ -137,7 +137,7 @@ public static class Pipeline
             else if (e.Assembly != null)
             {
                 image = Image.Read(e.Manifest.Id, e.Assembly);
-                modImages.Add(e.Assembly);
+                wovenMods.Add(e);
                 weaver.AddMod(e.Manifest.Id, image);
             }
             else if (e.Manifest.Entrypoints.Count != 0)
