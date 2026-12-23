@@ -98,7 +98,8 @@ internal static class WiiUTarget
             ? Discovery.Scan(files, Path.GetFullPath(modsDir ?? "mods").Replace('\\', '/'), scanErrors)
             : Discovery.ReadMods(files, explicitMods, scanErrors);
         LoadPlan plan = Planner.Plan(builtIn, found, "wiiu", scanErrors, gameBuild: build.GameId);
-        Program.ReportPlan(plan);
+        var diagnostics = new LaunchDiagnostics();
+        diagnostics.ReportPlan(plan, found, build.GameId);
         if (!plan.Ok)
             return 3;
         if (explicitMods != null && !plan.Mods.Contains(found[0]))
@@ -125,7 +126,7 @@ internal static class WiiUTarget
         if (!woven.Ok)
             return 4;
         if (explicitMods != null)
-            Program.ReportMatches(woven.Injections);
+            diagnostics.ReportMatches(woven.Injections);
         Console.WriteLine("wove " + woven.Injections.Count + " injections into " + woven.ChangedMethods.Count +
                           " methods for " + plan.Mods.Count + " mods, "
                           + woven.Unused.Count + " unused hooks left out");

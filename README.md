@@ -66,6 +66,21 @@ Run `dotnet build -c Release`. The SDK checks dependencies, injection targets an
 
 Use `main` for shared behavior, `client` with `IClientModInitializer` for rendering and input, and `server` with `IDedicatedServerModInitializer` for dedicated startup. Client builds include an integrated server. Set `ArcSide` to `server` to check against the dedicated assemblies.
 
+## Checking an installation
+
+Run the desktop checker against a complete Mods folder before launching. Add `--server`
+and point `--game` at the dedicated server to check a server installation.
+
+```sh
+ArcLoader --check --game ./game --mods ./Mods --report ./check.json
+```
+
+The check resolves dependencies, weaves the selected mods and verifies the active entrypoint
+types. Constructors and initializers run at launch. The optional JSON report includes the game
+build, loader version, side, discovered mods, load order, exit code and diagnostics. Each
+diagnostic includes a code, severity, source, message and suggested action. Reports include
+local paths. Review them before sharing.
+
 ## Sharing a desktop library
 
 Ship managed helper DLLs beside the mod DLL that references them. Keep the original assembly
