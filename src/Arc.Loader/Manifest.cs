@@ -30,6 +30,9 @@ public sealed class Manifest
 
         if (!(root is Dictionary<string, object> obj))
             throw new LoadException(where + ": the manifest must be a JSON object");
+        Text(obj, "$schema", where, false);
+        if (Take(obj, "custom", where, out object custom) && !(custom is Dictionary<string, object>))
+            throw new LoadException(where + ": custom must be an object");
         string id = Text(obj, "id", where, true);
         Manifest m = new Manifest
         {
@@ -45,7 +48,7 @@ public sealed class Manifest
             throw new LoadException(where + ": assembly must be a .dll path inside the mod folder");
         if (m.Icon != null && !ValidPath(m.Icon, ".png"))
             throw new LoadException(where + ": icon \"" + m.Icon + "\" must be a .png path inside the mod folder");
-        if (obj.TryGetValue("schemaVersion", out object schema) && schema != null && !(schema is double d && d == 1.0))
+        if (Take(obj, "schemaVersion", where, out object schema) && !(schema is double d && d == 1.0))
             throw new LoadException(where + ": schemaVersion must be 1");
         if (m.Environment != "*" && m.Environment != "client" && m.Environment != "server")
             throw new LoadException(where + ": environment must be \"*\", \"client\" or \"server\"");
@@ -60,14 +63,21 @@ public sealed class Manifest
         AddDeps(m, obj, "recommends", DependencyKind.Recommended, where);
         AddDeps(m, obj, "conflicts", DependencyKind.Conflict, where);
         AddDeps(m, obj, "breaks", DependencyKind.Breaks, where);
-        if (obj.TryGetValue("platforms", out object p) && p != null)
+        if (Take(obj, "platforms", where, out object p))
         {
-            if (!(p is List<object> list))
-                throw new LoadException(where + ": platforms must be a list");
+            if (!(p is List<object> list) || list.Count == 0)
+                throw new LoadException(where + ": platforms must be a nonempty list");
             for (int i = 0; i < list.Count; ++i)
-                m.Platforms.Add(list[i] as string ?? throw new LoadException(where + ": platforms must hold names"));
+            {
+                string platform = list[i] as string;
+                if (!ValidId(platform) || m.Platforms.Contains(platform))
+                    throw new LoadException(where + ": platforms[" + i + "] must be a unique platform ID");
+                m.Platforms.Add(platform);
+            }
         }
 
+        foreach (string key in obj.Keys)
+            throw new LoadException(where + ": unknown field '" + key + "'. Put extension metadata in custom.");
         if (m.Entrypoints.Count != 0 && m.Assembly == null)
             throw new LoadException(where + ": entrypoints need an assembly");
         return m;
@@ -78,42 +88,58 @@ public sealed class Manifest
         return Environment == "*" || Environment == (dedicatedServer ? "server" : "client");
     }
 
+    private static bool Take(Dictionary<string, object> fields, string key, string where, out object value)
+    {
+        if (!fields.TryGetValue(key, out value))
+            return false;
+        if (value == null)
+            throw new LoadException(where + ": " + key + " cannot be null");
+        fields.Remove(key);
+        return true;
+    }
+
     private static void AddAuthors(Manifest m, Dictionary<string, object> obj, string where)
     {
-        if (!obj.TryGetValue("authors", out object a) || a == null)
+        if (!Take(obj, "authors", where, out object a))
             return;
         if (!(a is List<object> list))
             throw new LoadException(where + ": authors must be a list");
         for (int i = 0; i < list.Count; ++i)
         {
-            if (list[i] is string name)
+            if (list[i] is string name && name.Trim().Length != 0)
                 m.Authors.Add(name);
             else if (list[i] is Dictionary<string, object> person && person.TryGetValue("name", out object n) &&
-                     n is string personName)
+                     n is string personName && personName.Trim().Length != 0)
                 m.Authors.Add(personName);
             else
-                throw new LoadException(where + ": each author must be a name or an object with a name");
+                throw new LoadException(where + ": authors[" + i + "] must be a name or an object with a name");
         }
     }
 
     private static void AddEntrypoints(Manifest m, Dictionary<string, object> obj, string where)
     {
-        if (!obj.TryGetValue("entrypoints", out object e) || e == null)
+        if (!Take(obj, "entrypoints", where, out object e))
             return;
         if (!(e is Dictionary<string, object> keys))
             throw new LoadException(where + ": entrypoints must map keys such as \"main\" to lists of classes");
         foreach (KeyValuePair<string, object> key in keys)
         {
+            if (key.Key.Trim().Length == 0)
+                throw new LoadException(where + ": entrypoints must have nonempty keys");
             if (!(key.Value is List<object> list))
                 throw new LoadException(where + ": entrypoints." + key.Key + " must be a list");
             for (int i = 0; i < list.Count; ++i)
             {
                 string type = list[i] as string;
-                if (type == null && list[i] is Dictionary<string, object> entry &&
-                    entry.TryGetValue("value", out object v))
-                    type = v as string;
-                if (string.IsNullOrEmpty(type))
-                    throw new LoadException(where + ": entrypoints." + key.Key + " must hold class names");
+                string field = where + ": entrypoints." + key.Key + "[" + i + "]";
+                if (type == null && list[i] is Dictionary<string, object> entry)
+                {
+                    type = Text(entry, "value", field, true);
+                    foreach (string extra in entry.Keys)
+                        throw new LoadException(field + ": unsupported field '" + extra + "'");
+                }
+                if (type == null || type.Trim().Length == 0)
+                    throw new LoadException(field + " must be a class name");
                 m.Entrypoints.Add(new KeyValuePair<string, string>(key.Key, type));
             }
         }
@@ -122,7 +148,7 @@ public sealed class Manifest
     private static void AddDeps(Manifest m, Dictionary<string, object> obj, string key, DependencyKind kind,
         string where)
     {
-        if (!obj.TryGetValue(key, out object d) || d == null)
+        if (!Take(obj, key, where, out object d))
             return;
         if (!(d is Dictionary<string, object> deps))
             throw new LoadException(where + ": " + key + " must map mod ids to versions");
@@ -130,22 +156,23 @@ public sealed class Manifest
         {
             if (!ValidId(e.Key))
                 throw new LoadException(where + ": invalid mod id in " + key + ": " + e.Key);
+            string field = where + ": " + key + "." + e.Key;
             string range;
             if (e.Value is List<object> alternatives)
             {
                 List<string> ranges = new List<string>();
                 for (int i = 0; i < alternatives.Count; ++i)
                     ranges.Add(alternatives[i] as string ??
-                               throw new LoadException(where + ": expected a version range for " + e.Key));
+                               throw new LoadException(field + " must contain a version range"));
                 range = string.Join(" || ", ranges);
             }
             else
             {
-                range = e.Value as string ?? throw new LoadException(where + ": expected a version range for " + e.Key);
+                range = e.Value as string ?? throw new LoadException(field + " must contain a version range");
             }
 
             if (!VersionRange.Valid(range))
-                throw new LoadException(where + ": bad version range \"" + range + "\" for " + e.Key);
+                throw new LoadException(field + " has bad version range \"" + range + "\"");
             m.Depends.Add(new ModDependency(e.Key, range, kind));
         }
     }
@@ -155,6 +182,9 @@ public sealed class Manifest
         if (path.Length == 0 || path[0] == '/' || path.Contains('\\') || path.Contains(':') ||
             !path.EndsWith(extension, System.StringComparison.Ordinal))
             return false;
+        for (int i = 0; i < path.Length; ++i)
+            if (path[i] < ' ')
+                return false;
         string[] parts = path.Split('/');
         for (int i = 0; i < parts.Length; ++i)
             if (parts[i].Length == 0 || parts[i] == "." || parts[i] == "..")
@@ -164,7 +194,7 @@ public sealed class Manifest
 
     private static string Text(Dictionary<string, object> obj, string key, string where, bool required)
     {
-        if (!obj.TryGetValue(key, out object v) || v == null)
+        if (!Take(obj, key, where, out object v))
         {
             if (required)
                 throw new LoadException(where + ": missing \"" + key + "\"");

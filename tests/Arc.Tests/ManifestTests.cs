@@ -6,7 +6,7 @@ namespace Arc.Tests;
 public sealed class ManifestTests
 {
     [Fact]
-    public void ParsesFabricStyleFields()
+    public void ParsesModMetadata()
     {
         Manifest m = Manifest.Parse(
             "{\"schemaVersion\":1,\"id\":\"demo\",\"version\":\"1.0.0\",\"assembly\":\"Demo.dll\",\"authors\":[\"Ann\",{\"name\":\"Bob\"}],"
@@ -24,7 +24,7 @@ public sealed class ManifestTests
     }
 
     [Fact]
-    public void RejectsBadFabricStyleFields()
+    public void RejectsInvalidMetadata()
     {
         Assert.Throws<LoadException>(() =>
             Manifest.Parse("{\"schemaVersion\":2,\"id\":\"a\",\"version\":\"1.0.0\"}", "x"));
@@ -35,6 +35,38 @@ public sealed class ManifestTests
         Assert.Throws<LoadException>(() =>
             Manifest.Parse(
                 "{\"id\":\"a\",\"version\":\"1.0.0\",\"assembly\":\"A.dll\",\"entrypoints\":{\"main\":\"A.B\"}}", "x"));
+    }
+
+    [Theory]
+    [InlineData("\"dependz\":{\"missing\":\"*\"}", "dependz")]
+    [InlineData("\"id\":\"other\"", "id")]
+    [InlineData("\"depends\":{\"api\":\"*\",\"api\":\"1\"}", "api")]
+    [InlineData("\"depends\":null", "depends")]
+    [InlineData("\"depends\":{\"api\":[]}", "depends.api")]
+    [InlineData("\"platforms\":[]", "platforms")]
+    [InlineData("\"platforms\":[\"pc\",\"pc\"]", "platforms[1]")]
+    [InlineData("\"entrypoints\":{\"\":[\"A\"]}", "entrypoints")]
+    [InlineData("\"entrypoints\":{\"main\":[{\"value\":\"A\",\"adapter\":\"bad\"}]}", "adapter")]
+    [InlineData("\"schemaVersion\":1e", "line")]
+    [InlineData("\"schemaVersion\":01", "line")]
+    [InlineData("\"schemaVersion\":null", "schemaVersion")]
+    [InlineData("\"assembly\":\"null\\u0000.dll\"", "assembly")]
+    public void ReportsTheManifestAndInvalidField(string field, string error)
+    {
+        LoadException failure = Assert.Throws<LoadException>(() =>
+            Manifest.Parse("{\"id\":\"demo\",\"version\":\"1.0.0\"," + field + "}", "demo/arc.mod.json"));
+        Assert.Contains("demo/arc.mod.json", failure.Message);
+        Assert.Contains(error, failure.Message);
+    }
+
+    [Fact]
+    public void AcceptsDataOnlyModsAndExtensionMetadata()
+    {
+        Manifest mod = Manifest.Parse("""
+            {"id":"my-data","version":"1.0.0","custom":{"example":{"setting":true}}}
+            """, "my-data/arc.mod.json");
+        Assert.Null(mod.Assembly);
+        Assert.Empty(mod.Entrypoints);
     }
 
     [Fact]
@@ -62,7 +94,8 @@ public sealed class ManifestTests
         };
         ModEntry any = new ModEntry
         {
-            Manifest = Manifest.Parse("{\"id\":\"any\",\"version\":\"1.0.0\"}", "any"), Folder = "any"
+            Manifest = Manifest.Parse("{\"id\":\"any\",\"version\":\"1.0.0\"}", "any"),
+            Folder = "any"
         };
         LoadPlan server = Planner.Plan(new List<ModEntry>(), new List<ModEntry> { client, any }, "pc",
             new List<string>(), true);
@@ -81,7 +114,8 @@ public sealed class ManifestTests
         };
         ModEntry installed = new ModEntry
         {
-            Manifest = Manifest.Parse("{\"id\":\"api\",\"version\":\"1.0.0\"}", "i"), Folder = "mods/api"
+            Manifest = Manifest.Parse("{\"id\":\"api\",\"version\":\"1.0.0\"}", "i"),
+            Folder = "mods/api"
         };
         LoadPlan both = Planner.Plan(new List<ModEntry> { bundled }, new List<ModEntry> { installed }, "wiiu",
             new List<string>());

@@ -6,10 +6,12 @@ namespace Arc.Loader;
 
 public static class Json
 {
+    private const int MaxDepth = 64;
+
     public static object Parse(string text)
     {
         int at = 0;
-        object value = ParseValue(text, ref at);
+        object value = ParseValue(text, ref at, 0);
         SkipSpace(text, ref at);
         if (at != text.Length)
             throw new JsonException("unexpected text after the value at " + Where(text, at));
@@ -50,16 +52,18 @@ public static class Json
         }
     }
 
-    private static object ParseValue(string text, ref int at)
+    private static object ParseValue(string text, ref int at, int depth)
     {
         SkipSpace(text, ref at);
         if (at >= text.Length)
             throw new JsonException("unexpected end of text");
         char c = text[at];
+        if (depth >= MaxDepth && (c == '{' || c == '['))
+            throw new JsonException("nesting exceeds " + MaxDepth + " at " + Where(text, at));
         if (c == '{')
-            return ParseObject(text, ref at);
+            return ParseObject(text, ref at, depth + 1);
         if (c == '[')
-            return ParseArray(text, ref at);
+            return ParseArray(text, ref at, depth + 1);
         if (c == '"')
             return ParseString(text, ref at);
         if (c == 't' && Match(text, at, "true"))
@@ -87,7 +91,7 @@ public static class Json
         return at + word.Length <= text.Length && string.CompareOrdinal(text, at, word, 0, word.Length) == 0;
     }
 
-    private static Dictionary<string, object> ParseObject(string text, ref int at)
+    private static Dictionary<string, object> ParseObject(string text, ref int at, int depth)
     {
         Dictionary<string, object> result = new Dictionary<string, object>();
         ++at;
@@ -102,12 +106,15 @@ public static class Json
             SkipSpace(text, ref at);
             if (at >= text.Length || text[at] != '"')
                 throw new JsonException("expected a key at " + Where(text, at));
+            int keyStart = at;
             string key = ParseString(text, ref at);
+            if (result.ContainsKey(key))
+                throw new JsonException("duplicate key '" + key + "' at " + Where(text, keyStart));
             SkipSpace(text, ref at);
             if (at >= text.Length || text[at] != ':')
                 throw new JsonException("expected ':' at " + Where(text, at));
             ++at;
-            result[key] = ParseValue(text, ref at);
+            result[key] = ParseValue(text, ref at, depth);
             SkipSpace(text, ref at);
             if (at < text.Length && text[at] == ',')
             {
@@ -123,7 +130,7 @@ public static class Json
         }
     }
 
-    private static List<object> ParseArray(string text, ref int at)
+    private static List<object> ParseArray(string text, ref int at, int depth)
     {
         List<object> result = new List<object>();
         ++at;
@@ -135,7 +142,7 @@ public static class Json
         }
         while (true)
         {
-            result.Add(ParseValue(text, ref at));
+            result.Add(ParseValue(text, ref at, depth));
             SkipSpace(text, ref at);
             if (at < text.Length && text[at] == ',')
             {
@@ -160,6 +167,8 @@ public static class Json
             if (at >= text.Length)
                 throw new JsonException("unterminated string");
             char c = text[at++];
+            if (c < ' ')
+                throw new JsonException("unescaped control character at " + Where(text, at - 1));
             if (c == '"')
                 return sb.ToString();
             if (c != '\\')
@@ -172,14 +181,30 @@ public static class Json
             char e = text[at++];
             switch (e)
             {
-                case '"': sb.Append('"'); break;
-                case '\\': sb.Append('\\'); break;
-                case '/': sb.Append('/'); break;
-                case 'b': sb.Append('\b'); break;
-                case 'f': sb.Append('\f'); break;
-                case 'n': sb.Append('\n'); break;
-                case 'r': sb.Append('\r'); break;
-                case 't': sb.Append('\t'); break;
+                case '"':
+                    sb.Append('"');
+                    break;
+                case '\\':
+                    sb.Append('\\');
+                    break;
+                case '/':
+                    sb.Append('/');
+                    break;
+                case 'b':
+                    sb.Append('\b');
+                    break;
+                case 'f':
+                    sb.Append('\f');
+                    break;
+                case 'n':
+                    sb.Append('\n');
+                    break;
+                case 'r':
+                    sb.Append('\r');
+                    break;
+                case 't':
+                    sb.Append('\t');
+                    break;
                 case 'u':
                 {
                     if (at + 4 > text.Length)
@@ -203,13 +228,36 @@ public static class Json
         }
     }
 
+    private static void Digits(string text, ref int at)
+    {
+        int start = at;
+        while (at < text.Length && text[at] >= '0' && text[at] <= '9')
+            ++at;
+        if (at == start)
+            throw new JsonException("expected a digit at " + Where(text, at));
+    }
+
     private static double ParseNumber(string text, ref int at)
     {
         int start = at;
         if (text[at] == '-')
             ++at;
-        while (at < text.Length && ((text[at] >= '0' && text[at] <= '9') || text[at] == '.' || text[at] == 'e' || text[at] == 'E' || text[at] == '+' || text[at] == '-'))
+        if (at < text.Length && text[at] == '0')
             ++at;
+        else
+            Digits(text, ref at);
+        if (at < text.Length && text[at] == '.')
+        {
+            ++at;
+            Digits(text, ref at);
+        }
+        if (at < text.Length && (text[at] == 'e' || text[at] == 'E'))
+        {
+            ++at;
+            if (at < text.Length && (text[at] == '+' || text[at] == '-'))
+                ++at;
+            Digits(text, ref at);
+        }
         return double.Parse(text.Substring(start, at - start), NumberStyles.Float, CultureInfo.InvariantCulture);
     }
 }

@@ -13,7 +13,11 @@ dotnet new arcmod -n CopperTools --mod-id copper-tools
 dotnet build CopperTools -c Release
 ```
 
-The project includes a manifest and a server-start event listener. Use a stable lowercase mod ID.
+The project includes a manifest, its [editor schema](sdk/templates/mod/arc.mod.schema.json)
+and a server-start event listener. Use a stable lowercase mod ID. Keep the schema beside
+the source manifest for offline completion. The build checks the manifest against the loader.
+Place extension metadata in the `custom` object under your mod ID. For a data-only mod,
+omit `assembly` and `entrypoints` and place the manifest alongside `data` or `assets`.
 The generated DLL, manifest and resources are in `CopperTools/bin/Release/net10.0`.
 
 ### Starting from an existing project

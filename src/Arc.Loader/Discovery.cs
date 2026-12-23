@@ -56,7 +56,7 @@ public static class Discovery
             {
                 string asm = dir + "/" + m.Assembly;
                 if (!files.Exists(asm))
-                    throw new LoadException(manifestPath + ": " + m.Assembly + " is missing");
+                    throw new LoadException(manifestPath + ": assembly " + m.Assembly + " is missing");
                 image = files.Read(asm);
             }
 
