@@ -220,7 +220,9 @@ int main(int argc, char** argv)
     {
         if (!check)
             remove(argv[4]);
-        fprintf(stderr, "Wii U : error ARC002: %s\n", out.error);
+        const char* source =
+            out.errorMod >= 0 && static_cast<size_t>(out.errorMod) < ids.size() ? ids[out.errorMod].c_str() : "Wii U";
+        fprintf(stderr, "%s : error ARC002: %s\n", source, out.error);
         fprintf(stderr, "peak memory %u\n", out.peakMemory);
         return 1;
     }

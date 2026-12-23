@@ -1171,7 +1171,9 @@ static int run(const C1Input& in, C1Output& out)
         Text name;
         name.add("mod");
         name.addU32(i);
+        out.errorMod = static_cast<int32_t>(i);
         loadAssembly(*a, name.intern(), in.mods[i], in.modSizes[i]);
+        out.errorMod = -1;
         Text id;
         id.add("M");
         id.addU32(i);
@@ -1353,6 +1355,7 @@ int c1Compile(const C1Input& in, C1Output& out)
 {
     using namespace c1;
     out = C1Output();
+    out.errorMod = -1;
     sOut = &out;
     static Arena arena;
     arena.base = (uint8_t*)in.memory;
@@ -1372,6 +1375,15 @@ int c1Compile(const C1Input& in, C1Output& out)
         int depth = 0;
         for (Method* m = sCompiling; m && depth < 8; m = m->requestedBy, ++depth)
         {
+            if (out.errorMod < 0 && m->asmb && m->asmb->isMod)
+            {
+                for (uint32_t i = 0; i < gWorld->mods.count; ++i)
+                    if (gWorld->mods[i] == m->asmb)
+                    {
+                        out.errorMod = static_cast<int32_t>(i);
+                        break;
+                    }
+            }
             Text label;
             label.add(m->owner ? fullName(m->owner) : "?");
             label.add("::");

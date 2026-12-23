@@ -136,7 +136,11 @@ public static unsafe class Prepare
             int length = 0;
             while (length < error.Length && error[length] != 0)
                 ++length;
-            Say(2, "compile failed: " + Encoding.UTF8.GetString(error, 0, length));
+            int errorMod = -code - 1;
+            string source = errorMod >= 0 && errorMod < wovenMods.Count
+                ? wovenMods[errorMod].Manifest.Id
+                : "Wii U";
+            Say(2, source + " compilation failed. " + Encoding.UTF8.GetString(error, 0, length));
             return 6;
         }
         Say(0, "compiled in " + ((DateTime.UtcNow.Ticks - wove) / 10000) + " ms");

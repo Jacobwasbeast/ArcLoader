@@ -43,6 +43,7 @@ struct C1Output
 {
     int ok;
     char error[2048];
+    int32_t errorMod;
     uint32_t rplSize;
     uint32_t methods;
     uint32_t ilBytes;
