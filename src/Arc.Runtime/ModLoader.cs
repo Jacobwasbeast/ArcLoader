@@ -53,22 +53,7 @@ public static class ModLoader
                 if (parts[i].Length != 0)
                     people.Add(new Person(parts[i]));
         }
-        sMods.Add(new ModContainer(new ModMetadata(id, name, version, description, people, icon, ParseDepends(depends)), folder));
-    }
-
-    private static List<ModDependency> ParseDepends(string depends)
-    {
-        List<ModDependency> list = new List<ModDependency>();
-        if (string.IsNullOrEmpty(depends))
-            return list;
-        string[] lines = depends.Split('\n');
-        for (int i = 0; i < lines.Length; ++i)
-        {
-            string[] parts = lines[i].Split('\t');
-            if (parts.Length == 3 && parts[0].Length != 0)
-                list.Add(new ModDependency(parts[0], parts[1], parts[2] == "?"));
-        }
-        return list;
+        sMods.Add(new ModContainer(new ModMetadata(id, name, version, description, people, icon, ModDependency.Decode(depends)), folder));
     }
 
     public static void AddEntrypoint(string id, string key, object instance)

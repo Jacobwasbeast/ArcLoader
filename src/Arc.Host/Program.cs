@@ -215,7 +215,7 @@ public static class Program
         {
             ModEntry e = plan.Mods[i];
             Manifest m = e.Manifest;
-            ModLoader.Register(m.Id, m.Name, m.Version, m.Description, e.Folder, string.Join("\n", m.Authors), m.Icon, Dependency.Encode(m.Depends));
+            ModLoader.Register(m.Id, m.Name, m.Version, m.Description, e.Folder, string.Join("\n", m.Authors), m.Icon, ModDependency.Encode(m.Depends));
             if (m.Entrypoints.Count == 0)
                 continue;
             Assembly asm = context.LoadFromAssemblyName(new AssemblyName(Path.GetFileNameWithoutExtension(m.Assembly)));

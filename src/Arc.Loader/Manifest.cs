@@ -13,7 +13,7 @@ public sealed class Manifest
     public string Environment = "*";
     public List<string> Authors = new List<string>();
     public List<KeyValuePair<string, string>> Entrypoints = new List<KeyValuePair<string, string>>();
-    public List<Dependency> Depends = new List<Dependency>();
+    public List<ModDependency> Depends { get; } = new List<ModDependency>();
     public List<string> Platforms = new List<string>();
 
     public static Manifest Parse(string text, string where)
@@ -36,7 +36,9 @@ public sealed class Manifest
         m.Description = Text(obj, "description", where, false) ?? "";
         m.Assembly = Text(obj, "assembly", where, false);
         m.Icon = Text(obj, "icon", where, false);
-        if (m.Icon != null && !ValidIcon(m.Icon))
+        if (m.Assembly != null && !ValidPath(m.Assembly, ".dll"))
+            throw new LoadException(where + ": assembly must be a .dll path inside the mod folder");
+        if (m.Icon != null && !ValidPath(m.Icon, ".png"))
             throw new LoadException(where + ": icon \"" + m.Icon + "\" must be a .png path inside the mod folder");
         if (obj.TryGetValue("schemaVersion", out object schema) && schema != null && !(schema is double d && d == 1.0))
             throw new LoadException(where + ": schemaVersion must be 1");
@@ -49,8 +51,11 @@ public sealed class Manifest
             throw new LoadException(where + ": id \"" + m.Id + "\" must be lower case letters, digits, '-' or '_'");
         if (!SemVer.TryParse(m.Version, out _))
             throw new LoadException(where + ": version \"" + m.Version + "\" is not a version like 1.2.0");
-        AddDeps(m, obj, "depends", false, where);
-        AddDeps(m, obj, "suggests", true, where);
+        AddDeps(m, obj, "depends", DependencyKind.Required, where);
+        AddDeps(m, obj, "suggests", DependencyKind.Suggested, where);
+        AddDeps(m, obj, "recommends", DependencyKind.Recommended, where);
+        AddDeps(m, obj, "conflicts", DependencyKind.Conflict, where);
+        AddDeps(m, obj, "breaks", DependencyKind.Breaks, where);
         if (obj.TryGetValue("platforms", out object p) && p != null)
         {
             if (!(p is List<object> list))
@@ -107,7 +112,7 @@ public sealed class Manifest
         }
     }
 
-    private static void AddDeps(Manifest m, Dictionary<string, object> obj, string key, bool optional, string where)
+    private static void AddDeps(Manifest m, Dictionary<string, object> obj, string key, DependencyKind kind, string where)
     {
         if (!obj.TryGetValue(key, out object d) || d == null)
             return;
@@ -115,16 +120,29 @@ public sealed class Manifest
             throw new LoadException(where + ": " + key + " must map mod ids to versions");
         foreach (KeyValuePair<string, object> e in deps)
         {
-            string range = e.Value as string ?? throw new LoadException(where + ": the version range for " + e.Key + " must be text");
+            if (!ValidId(e.Key))
+                throw new LoadException(where + ": invalid mod id in " + key + ": " + e.Key);
+            string range;
+            if (e.Value is List<object> alternatives)
+            {
+                List<string> ranges = new List<string>();
+                for (int i = 0; i < alternatives.Count; ++i)
+                    ranges.Add(alternatives[i] as string ?? throw new LoadException(where + ": expected a version range for " + e.Key));
+                range = string.Join(" || ", ranges);
+            }
+            else
+            {
+                range = e.Value as string ?? throw new LoadException(where + ": expected a version range for " + e.Key);
+            }
             if (!VersionRange.Valid(range))
                 throw new LoadException(where + ": bad version range \"" + range + "\" for " + e.Key);
-            m.Depends.Add(new Dependency { Id = e.Key, Range = range, Optional = optional });
+            m.Depends.Add(new ModDependency(e.Key, range, kind));
         }
     }
 
-    private static bool ValidIcon(string path)
+    private static bool ValidPath(string path, string extension)
     {
-        if (path.Length == 0 || path[0] == '/' || path.Contains('\\') || path.Contains(':') || !path.EndsWith(".png", System.StringComparison.Ordinal))
+        if (path.Length == 0 || path[0] == '/' || path.Contains('\\') || path.Contains(':') || !path.EndsWith(extension, System.StringComparison.Ordinal))
             return false;
         string[] parts = path.Split('/');
         for (int i = 0; i < parts.Length; ++i)

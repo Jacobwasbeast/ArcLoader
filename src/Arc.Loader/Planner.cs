@@ -4,7 +4,8 @@ namespace Arc.Loader;
 
 public static class Planner
 {
-    public static LoadPlan Plan(List<ModEntry> builtIn, List<ModEntry> found, string platform, List<string> scanErrors, bool dedicatedServer = false)
+    public static LoadPlan Plan(List<ModEntry> builtIn, List<ModEntry> found, string platform, List<string> scanErrors,
+        bool dedicatedServer = false)
     {
         LoadPlan plan = new LoadPlan();
         plan.Errors.AddRange(scanErrors);
@@ -24,29 +25,23 @@ public static class Planner
                     plan.Warnings.Add(e.Folder + " is skipped: " + e.Manifest.Id + " is already built in");
                     continue;
                 }
+
                 plan.Errors.Add("mod id " + e.Manifest.Id + " is used by both " + other.Folder + " and " + e.Folder);
                 continue;
             }
+
             if (e.Manifest.Platforms.Count > 0 && !e.Manifest.Platforms.Contains(platform))
             {
                 plan.Errors.Add(e.Manifest.Id + " does not support the " + platform + " platform");
                 continue;
             }
+
             byId[e.Manifest.Id] = e;
         }
-        foreach (ModEntry e in byId.Values)
-            for (int d = 0; d < e.Manifest.Depends.Count; ++d)
-            {
-                Dependency dep = e.Manifest.Depends[d];
-                if (!byId.TryGetValue(dep.Id, out ModEntry target))
-                {
-                    if (!dep.Optional)
-                        plan.Errors.Add(e.Manifest.Id + " needs " + dep.Id + " " + dep.Range + ", which is not installed");
-                    continue;
-                }
-                if (!VersionRange.Satisfies(target.Manifest.Version, dep.Range))
-                    plan.Errors.Add(e.Manifest.Id + " needs " + dep.Id + " " + dep.Range + ", but " + target.Manifest.Version + " is installed");
-            }
+
+        foreach (ModEntry entry in byId.Values)
+            for (int d = 0; d < entry.Manifest.Depends.Count; ++d)
+                CheckDependency(entry.Manifest.Id, entry.Manifest.Depends[d], byId, plan);
         if (!plan.Ok)
             return plan;
         Dictionary<string, int> state = new Dictionary<string, int>();
@@ -65,7 +60,36 @@ public static class Planner
         return plan;
     }
 
-    private static void Visit(string id, Dictionary<string, ModEntry> byId, Dictionary<string, int> state, LoadPlan plan, List<string> path)
+    private static void CheckDependency(string owner, ModDependency dependency, Dictionary<string, ModEntry> mods,
+        LoadPlan plan)
+    {
+        string requirement = dependency.ModId + " " + dependency.Range;
+        bool installed = mods.TryGetValue(dependency.ModId, out ModEntry target);
+        bool matches = installed && VersionRange.Satisfies(target.Manifest.Version, dependency.Range);
+        if (dependency.Kind == DependencyKind.Conflict || dependency.Kind == DependencyKind.Breaks)
+        {
+            if (matches)
+            {
+                List<string> messages = dependency.Kind == DependencyKind.Breaks ? plan.Errors : plan.Warnings;
+                messages.Add(owner + " is incompatible with " + requirement + " (installed " + target.Manifest.Version +
+                             ")");
+            }
+
+            return;
+        }
+
+        if (matches || (!installed && dependency.Kind == DependencyKind.Suggested))
+            return;
+        string reason = installed ? ", but " + target.Manifest.Version + " is installed" : ", which is not installed";
+        if (dependency.Kind == DependencyKind.Required)
+            plan.Errors.Add(owner + " needs " + requirement + reason);
+        else
+            plan.Warnings.Add(owner + (dependency.Kind == DependencyKind.Recommended ? " recommends " : " suggests ") +
+                              requirement + reason);
+    }
+
+    private static void Visit(string id, Dictionary<string, ModEntry> byId, Dictionary<string, int> state,
+        LoadPlan plan, List<string> path)
     {
         if (state.TryGetValue(id, out int s))
         {
@@ -73,13 +97,14 @@ public static class Planner
                 plan.Errors.Add("dependency cycle: " + string.Join(" -> ", path) + " -> " + id);
             return;
         }
+
         state[id] = 1;
         path.Add(id);
         ModEntry e = byId[id];
         List<string> deps = new List<string>();
         for (int d = 0; d < e.Manifest.Depends.Count; ++d)
-            if (byId.ContainsKey(e.Manifest.Depends[d].Id))
-                deps.Add(e.Manifest.Depends[d].Id);
+            if (e.Manifest.Depends[d].Kind == DependencyKind.Required)
+                deps.Add(e.Manifest.Depends[d].ModId);
         deps.Sort(string.CompareOrdinal);
         for (int d = 0; d < deps.Count; ++d)
             Visit(deps[d], byId, state, plan, path);

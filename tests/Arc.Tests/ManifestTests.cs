@@ -8,8 +8,10 @@ public sealed class ManifestTests
     [Fact]
     public void ParsesFabricStyleFields()
     {
-        Manifest m = Manifest.Parse("{\"schemaVersion\":1,\"id\":\"demo\",\"version\":\"1.0.0\",\"assembly\":\"Demo.dll\",\"authors\":[\"Ann\",{\"name\":\"Bob\"}],"
-                                    + "\"environment\":\"client\",\"entrypoints\":{\"main\":[\"Demo.Main\"],\"client\":[{\"value\":\"Demo.Client\"}]}}", "demo");
+        Manifest m = Manifest.Parse(
+            "{\"schemaVersion\":1,\"id\":\"demo\",\"version\":\"1.0.0\",\"assembly\":\"Demo.dll\",\"authors\":[\"Ann\",{\"name\":\"Bob\"}],"
+            + "\"environment\":\"client\",\"entrypoints\":{\"main\":[\"Demo.Main\"],\"client\":[{\"value\":\"Demo.Client\"}]}}",
+            "demo");
         Assert.Equal(new[] { "Ann", "Bob" }, m.Authors);
         Assert.Equal("client", m.Environment);
         Assert.Equal(2, m.Entrypoints.Count);
@@ -24,41 +26,141 @@ public sealed class ManifestTests
     [Fact]
     public void RejectsBadFabricStyleFields()
     {
-        Assert.Throws<LoadException>(() => Manifest.Parse("{\"schemaVersion\":2,\"id\":\"a\",\"version\":\"1.0.0\"}", "x"));
-        Assert.Throws<LoadException>(() => Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"environment\":\"both\"}", "x"));
-        Assert.Throws<LoadException>(() => Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"entrypoints\":{\"main\":[\"A.B\"]}}", "x"));
-        Assert.Throws<LoadException>(() => Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"assembly\":\"A.dll\",\"entrypoints\":{\"main\":\"A.B\"}}", "x"));
+        Assert.Throws<LoadException>(() =>
+            Manifest.Parse("{\"schemaVersion\":2,\"id\":\"a\",\"version\":\"1.0.0\"}", "x"));
+        Assert.Throws<LoadException>(() =>
+            Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"environment\":\"both\"}", "x"));
+        Assert.Throws<LoadException>(() =>
+            Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"entrypoints\":{\"main\":[\"A.B\"]}}", "x"));
+        Assert.Throws<LoadException>(() =>
+            Manifest.Parse(
+                "{\"id\":\"a\",\"version\":\"1.0.0\",\"assembly\":\"A.dll\",\"entrypoints\":{\"main\":\"A.B\"}}", "x"));
     }
 
     [Fact]
     public void ReadsIconPathsInsideTheModFolder()
     {
-        Assert.Equal("assets/demo/icon.png", Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"icon\":\"assets/demo/icon.png\"}", "x").Icon);
+        Assert.Equal("assets/demo/icon.png",
+            Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"icon\":\"assets/demo/icon.png\"}", "x").Icon);
         Assert.Null(Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\"}", "x").Icon);
-        Assert.Throws<LoadException>(() => Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"icon\":\"../icon.png\"}", "x"));
-        Assert.Throws<LoadException>(() => Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"icon\":\"/icon.png\"}", "x"));
-        Assert.Throws<LoadException>(() => Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"icon\":\"icon.jpg\"}", "x"));
+        Assert.Throws<LoadException>(() =>
+            Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"icon\":\"../icon.png\"}", "x"));
+        Assert.Throws<LoadException>(() =>
+            Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"icon\":\"/icon.png\"}", "x"));
+        Assert.Throws<LoadException>(() =>
+            Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"icon\":\"icon.jpg\"}", "x"));
         Assert.Throws<LoadException>(() => Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"icon\":7}", "x"));
     }
 
     [Fact]
     public void PlannerSkipsOtherSideModsAndPrefersBuiltIns()
     {
-        ModEntry client = new ModEntry { Manifest = Manifest.Parse("{\"id\":\"c\",\"version\":\"1.0.0\",\"environment\":\"client\"}", "c"), Folder = "c" };
-        ModEntry any = new ModEntry { Manifest = Manifest.Parse("{\"id\":\"any\",\"version\":\"1.0.0\"}", "any"), Folder = "any" };
-        LoadPlan server = Planner.Plan(new List<ModEntry>(), new List<ModEntry> { client, any }, "pc", new List<string>(), true);
+        ModEntry client = new ModEntry
+        {
+            Manifest = Manifest.Parse("{\"id\":\"c\",\"version\":\"1.0.0\",\"environment\":\"client\"}", "c"),
+            Folder = "c"
+        };
+        ModEntry any = new ModEntry
+        {
+            Manifest = Manifest.Parse("{\"id\":\"any\",\"version\":\"1.0.0\"}", "any"), Folder = "any"
+        };
+        LoadPlan server = Planner.Plan(new List<ModEntry>(), new List<ModEntry> { client, any }, "pc",
+            new List<string>(), true);
         Assert.True(server.Ok);
         Assert.DoesNotContain(server.Mods, e => e.Manifest.Id == "c");
         Assert.Contains(server.Mods, e => e.Manifest.Id == "any");
-        LoadPlan onClient = Planner.Plan(new List<ModEntry>(), new List<ModEntry> { client, any }, "pc", new List<string>(), false);
+        LoadPlan onClient = Planner.Plan(new List<ModEntry>(), new List<ModEntry> { client, any }, "pc",
+            new List<string>(), false);
         Assert.Contains(onClient.Mods, e => e.Manifest.Id == "c");
 
-        ModEntry bundled = new ModEntry { Manifest = Manifest.Parse("{\"id\":\"api\",\"version\":\"1.0.0\"}", "b"), Folder = "bundled", BuiltIn = true };
-        ModEntry installed = new ModEntry { Manifest = Manifest.Parse("{\"id\":\"api\",\"version\":\"1.0.0\"}", "i"), Folder = "mods/api" };
-        LoadPlan both = Planner.Plan(new List<ModEntry> { bundled }, new List<ModEntry> { installed }, "wiiu", new List<string>());
+        ModEntry bundled = new ModEntry
+        {
+            Manifest = Manifest.Parse("{\"id\":\"api\",\"version\":\"1.0.0\"}", "b"),
+            Folder = "bundled",
+            BuiltIn = true
+        };
+        ModEntry installed = new ModEntry
+        {
+            Manifest = Manifest.Parse("{\"id\":\"api\",\"version\":\"1.0.0\"}", "i"), Folder = "mods/api"
+        };
+        LoadPlan both = Planner.Plan(new List<ModEntry> { bundled }, new List<ModEntry> { installed }, "wiiu",
+            new List<string>());
         Assert.True(both.Ok);
         Assert.Single(both.Mods);
         Assert.Equal("bundled", both.Mods[0].Folder);
         Assert.Single(both.Warnings);
+    }
+
+    private static LoadPlan Install(string rules, string version, string secondRules = "")
+    {
+        ModEntry first = new ModEntry
+        {
+            Manifest = Manifest.Parse("{\"id\":\"alpha\",\"version\":\"1.0.0\"," + rules + "}", "alpha"),
+            Folder = "alpha"
+        };
+        List<ModEntry> installed = new List<ModEntry> { first };
+        if (version != null)
+            installed.Add(new ModEntry
+            {
+                Manifest = Manifest.Parse("{\"id\":\"bravo\",\"version\":\"" + version + "\"" + secondRules + "}",
+                    "bravo"),
+                Folder = "bravo"
+            });
+        return Planner.Plan(new List<ModEntry>(), installed, "pc", new List<string>());
+    }
+
+    [Fact]
+    public void SuggestionsCannotPreventLaunchOrCreateAnOrderingCycle()
+    {
+        LoadPlan plan = Install("\"suggests\":{\"bravo\":\">=2.0.0\"}", "1.0.0", ",\"suggests\":{\"alpha\":\"*\"}");
+        Assert.True(plan.Ok);
+        Assert.Single(plan.Warnings);
+        Assert.Equal(new[] { "alpha", "bravo" }, plan.Mods.ConvertAll(entry => entry.Manifest.Id));
+        Assert.Empty(Install("\"suggests\":{\"bravo\":\"*\"}", null).Warnings);
+        Assert.Single(Install("\"recommends\":{\"bravo\":\"*\"}", null).Warnings);
+    }
+
+    [Fact]
+    public void KnownIncompatibilitiesStopLaunchWhileConflictsWarn()
+    {
+        LoadPlan blocked = Install("\"breaks\":{\"bravo\":[\"1.x\",\"3.1.*\"]}", "3.1.2");
+        Assert.False(blocked.Ok);
+        Assert.Contains("alpha is incompatible with bravo", Assert.Single(blocked.Errors));
+        Assert.Empty(blocked.Mods);
+        Assert.True(Install("\"breaks\":{\"bravo\":\"1.x\"}", "2.0.0").Ok);
+        LoadPlan conflict = Install("\"conflicts\":{\"bravo\":\"1.x\"}", "1.7.0");
+        Assert.True(conflict.Ok);
+        Assert.Single(conflict.Warnings);
+    }
+
+    [Theory]
+    [InlineData(">=1.0.0-rc.10", "1.0.0-rc.2", false)]
+    [InlineData(">=1.0.0-rc.2 <1.0.0", "1.0.0-rc.10+linux-2", true)]
+    [InlineData("=1.2.3", "1.2.3+test-build", true)]
+    [InlineData("^0.0.3", "0.0.4", false)]
+    [InlineData("1.2.* || >=2.1 <3", "2.2.7", true)]
+    [InlineData("1.2.* || >=2.1 <3", "1.3.0", false)]
+    public void SelectsSupportedDependencyReleases(string range, string version, bool expected)
+    {
+        LoadPlan plan = Install("\"depends\":{\"bravo\":\"" + range + "\"}", version);
+        Assert.Equal(expected, plan.Ok);
+        if (expected)
+            Assert.Equal("bravo", plan.Mods[0].Manifest.Id);
+        else
+            Assert.Contains("alpha needs bravo", Assert.Single(plan.Errors));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("1.2.3 || ")]
+    [InlineData("1.0.0-rc.01")]
+    [InlineData("1.0.0+")]
+    [InlineData(">=1.x")]
+    public void InvalidRequirementsPointToTheOffendingMod(string range)
+    {
+        LoadException error =
+            Assert.Throws<LoadException>(() => Install("\"depends\":{\"bravo\":\"" + range + "\"}", "1.0.0"));
+        Assert.Contains("alpha", error.Message);
+        Assert.Contains("bravo", error.Message);
     }
 }
