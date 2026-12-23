@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using Arc.Loader;
 using Arc.Metadata;
 
@@ -137,6 +138,49 @@ public sealed class LibraryLoadingTests : IDisposable
             Assert.Contains("second", error.Message);
             Assert.Contains("Arc.Tests.Target", error.Message);
         }
+    }
+
+    [Fact]
+    public void ChecksNativeCopiesBesideSharedManagedHelpersBeforeLoadingThem()
+    {
+        ModEntry first = Mod("red", "Arc.Tests.Mod.dll", "Arc.Tests.Target.dll");
+        ModEntry second = Mod("blue", "Arc.Tests.BadRedirect.dll", "Arc.Tests.Target.dll");
+        string filename = OperatingSystem.IsWindows() ? "arc_test_counter.dll" :
+            OperatingSystem.IsMacOS() ? "libarc_test_counter.dylib" : "libarc_test_counter.so";
+        string folder = Path.Combine(second.Folder, "runtimes", RuntimeInformation.RuntimeIdentifier, "native");
+        Directory.CreateDirectory(folder);
+        string other = Path.Combine(folder, filename);
+        File.WriteAllText(Path.Combine(first.Folder, filename), "first native file");
+        File.WriteAllText(other, "first native file");
+        Resolve(first, second);
+
+        File.WriteAllText(other, "other native file");
+        foreach (var order in new[] { new[] { first, second }, new[] { second, first } })
+        {
+            var error = Assert.Throws<LoadException>(() => Resolve(order));
+            Assert.Contains("red", error.Message);
+            Assert.Contains("blue", error.Message);
+            Assert.Contains("arc_test_counter", error.Message);
+            Assert.Contains(RuntimeInformation.RuntimeIdentifier, error.Message);
+        }
+    }
+
+    [Fact]
+    public void AdjacentNativeCopiesTakePriorityOverRuntimeFallbacks()
+    {
+        ModEntry first = Mod("red", "Arc.Tests.Mod.dll", "Arc.Tests.Target.dll");
+        ModEntry second = Mod("blue", "Arc.Tests.BadRedirect.dll", "Arc.Tests.Target.dll");
+        string extension = OperatingSystem.IsWindows() ? ".dll" : OperatingSystem.IsMacOS() ? ".dylib" : ".so";
+        string filename = (OperatingSystem.IsWindows() ? "" : "lib") + "arc_test_counter" + extension;
+        string fallback = OperatingSystem.IsWindows() ? "arc_test_counter" : "arc_test_counter" + extension;
+        foreach (ModEntry entry in new[] { first, second })
+        {
+            string folder = Path.Combine(entry.Folder, "runtimes", RuntimeInformation.RuntimeIdentifier, "native");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(entry.Folder, filename), "same adjacent library");
+            File.WriteAllText(Path.Combine(folder, fallback), entry.Manifest.Id);
+        }
+        Resolve(first, second);
     }
 
     public void Dispose()

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
 using Arc.Loader;
 
@@ -20,6 +21,7 @@ internal sealed class ModAssembly
     public string FilePath { get; }
     public AssemblyName Identity { get; }
     public List<AssemblyName> References { get; } = new();
+    public IReadOnlyCollection<string> NativeImports { get; } = Array.Empty<string>();
 
     private ModAssembly(string owner, string path, Stream stream, byte[] bytes)
     {
@@ -35,6 +37,19 @@ internal sealed class ModAssembly
         Identity = metadata.GetAssemblyDefinition().GetAssemblyName();
         foreach (AssemblyReferenceHandle handle in metadata.AssemblyReferences)
             References.Add(metadata.GetAssemblyReference(handle).GetAssemblyName());
+        if (metadata.GetTableRowCount(TableIndex.ImplMap) == 0)
+            return;
+
+        var imports = new HashSet<string>(StringComparer.Ordinal);
+        foreach (MethodDefinitionHandle handle in metadata.MethodDefinitions)
+        {
+            MethodDefinition method = metadata.GetMethodDefinition(handle);
+            if ((method.Attributes & MethodAttributes.PinvokeImpl) == 0)
+                continue;
+            MethodImport import = method.GetImport();
+            imports.Add(metadata.GetString(metadata.GetModuleReference(import.Module).Name));
+        }
+        NativeImports = imports;
     }
 
     public static ModAssembly Read(string owner, string path, byte[] bytes = null)

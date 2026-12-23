@@ -245,7 +245,7 @@ internal sealed class DesktopLaunch
                     string side = Server ? "server" : "client";
                     diagnostics.Error("ARC012", manifest.Version + " (" + side + ", " + key + " entrypoint " +
                                       className + "): " + error.GetBaseException().Message,
-                                      "Check the entrypoint class, interface and constructor.", manifest.Id);
+                                      NativeLibraries.Remedy(error) ?? "Check the entrypoint class, interface and constructor.", manifest.Id);
                     if (!Check)
                         Console.Error.WriteLine(error);
                     return 5;
@@ -267,6 +267,9 @@ internal sealed class DesktopLaunch
         }
         catch (TargetInvocationException e) when (e.InnerException is ModInitializationException failure)
         {
+            string remedy = NativeLibraries.Remedy(failure);
+            if (remedy != null)
+                Console.Error.WriteLine("ArcLoader : error ARC024: " + remedy);
             Console.Error.WriteLine(failure.InnerException);
             return 5;
         }

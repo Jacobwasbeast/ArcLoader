@@ -150,6 +150,26 @@ The desktop check follows managed references before weaving. ARC017 identifies m
 incompatible versions and conflicting assembly names. The launch log lists the selected library
 and its source folder. Use the Wii U target check separately for console builds.
 
+### Packaging a desktop native library
+
+For a C# import such as `[DllImport("example_audio")]`, place each build under
+the matching runtime identifier in your project. ArcLoader 0.9.1's SDK copies
+these folders to the output.
+
+```text
+runtimes/linux-x64/native/libexample_audio.so
+runtimes/win-x64/native/example_audio.dll
+```
+
+Use the same build for a shared import name across mods. Give incompatible
+builds distinct import names. The desktop check compares packaged copies for
+the current platform before startup. It also checks libraries beside assemblies.
+The game and normal .NET search paths take priority over the runtime folder.
+
+Run the feature that uses the library on each target. ARC017 reports conflicting
+copies. For ARC024 check the operating system, CPU architecture, exported
+function name and dependencies of the library named in the startup log.
+
 ## Checking a library release
 
 Keep the previously released mod folder separate from your build output. Set `ArcPreviousMod` to its

@@ -1,8 +1,8 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using Arc;
 using Arc.Loader;
@@ -13,6 +13,7 @@ namespace Arc.Host;
 public sealed class GameContext : AssemblyLoadContext
 {
     private readonly string _gameDir;
+    private readonly ConcurrentDictionary<string, Lazy<IntPtr>> _handles = new(LibraryFiles.Names);
 
     private readonly Dictionary<string, byte[]> _inMemory =
         new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
@@ -51,18 +52,12 @@ public sealed class GameContext : AssemblyLoadContext
 
     protected override IntPtr LoadUnmanagedDll(string name)
     {
-        string[] candidates = { name, name + ".dll", "lib" + name + ".so", "lib" + name + ".dylib", name + ".so", };
-        for (int i = 0; i < candidates.Length; ++i)
-        {
-            string path = Path.Combine(_gameDir, candidates[i]);
-            if (File.Exists(path) && NativeLibrary.TryLoad(path, out IntPtr library))
-                return library;
-            string rid = Path.Combine(_gameDir, "runtimes", RuntimeInformation.RuntimeIdentifier, "native",
-                candidates[i]);
-            if (File.Exists(rid) && NativeLibrary.TryLoad(rid, out library))
-                return library;
-        }
+        string path = NativeLibraries.Find(_gameDir, name);
+        return path == null ? IntPtr.Zero : LoadNative(path);
+    }
 
-        return IntPtr.Zero;
+    internal IntPtr LoadNative(string path)
+    {
+        return _handles.GetOrAdd(path, static file => new Lazy<IntPtr>(() => NativeLibraries.Load(file))).Value;
     }
 }

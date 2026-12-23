@@ -9,6 +9,7 @@ namespace Arc.Host;
 
 internal sealed class ModAssemblies
 {
+    private readonly NativeLibraries _native;
     private readonly Dictionary<string, ModAssembly> _mods = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, ModAssembly> _libraries = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _provided = new(StringComparer.OrdinalIgnoreCase);
@@ -16,6 +17,7 @@ internal sealed class ModAssemblies
 
     public ModAssemblies(string gameDir, List<ModEntry> mods, string absentSide)
     {
+        _native = new NativeLibraries(gameDir);
         _provided.Add(absentSide);
         foreach (string file in Directory.EnumerateFiles(gameDir, "*.dll"))
             _provided.Add(Path.GetFileNameWithoutExtension(file));
@@ -46,6 +48,7 @@ internal sealed class ModAssemblies
 
     private void Resolve(ModAssembly assembly, Queue<ModAssembly> pending)
     {
+        _native.Register(assembly);
         string folder = Path.GetDirectoryName(assembly.FilePath);
         foreach (AssemblyName reference in assembly.References)
         {
@@ -83,9 +86,7 @@ internal sealed class ModAssemblies
 
     private static void CheckCopies(ModAssembly first, ModAssembly second)
     {
-        if (first.FilePath == second.FilePath)
-            return;
-        if (!File.ReadAllBytes(first.FilePath).AsSpan().SequenceEqual(File.ReadAllBytes(second.FilePath)))
+        if (!LibraryFiles.Same(first.FilePath, second.FilePath))
             throw new LoadException(first + " and " + second + " supply different copies of " + first.Identity.Name +
                                     ". Use the same DLL in both mods.");
     }
@@ -100,6 +101,7 @@ internal sealed class ModAssemblies
 
     public void Register(GameContext context)
     {
+        _native.Install(context);
         foreach (ModAssembly mod in _mods.Values)
             context.AddFile(mod.Identity.Name, mod.FilePath);
         foreach (ModAssembly library in _libraries.Values)
