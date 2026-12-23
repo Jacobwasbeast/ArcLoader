@@ -77,6 +77,11 @@ public sealed class Manifest
         return m;
     }
 
+    public bool SupportsPlatform(string platform)
+    {
+        return Platforms.Count == 0 || Platforms.Contains(platform);
+    }
+
     public bool RunsIn(bool dedicatedServer)
     {
         return Environment == "*" || Environment == (dedicatedServer ? "server" : "client");

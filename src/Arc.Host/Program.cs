@@ -16,6 +16,8 @@ public static class Program
         Console.Error.WriteLine(
             "       ArcLoader --check --game <folder> [--server] (--mods <folder> | --mod <built mod folder> [--mod <dependency folder>]) [--report <file>]");
         Console.Error.WriteLine(
+            "       ArcLoader --check-project --game <folder> --mod <output> [--mod <dependency>] [--api <folder>] [--server] [--check-wiiu <arc folder>] [--c1host <executable>]");
+        Console.Error.WriteLine(
             "       ArcLoader --check-wiiu <arc folder> --mod <built mod folder> [--mod <dependency folder>] [--c1host <executable>]");
         Console.Error.WriteLine(
             "       ArcLoader --bundled <game assembly with Arc inside> [--bundled-mods <folder>] [--mods <folder>] [--dump <file>]");
@@ -58,6 +60,8 @@ public static class Program
         string report = null;
         string target = null;
         string compiler = null;
+        string api = null;
+        bool project = false;
         List<string> mods = new List<string>();
         bool server = false;
         bool check = false;
@@ -90,6 +94,10 @@ public static class Program
                 mods.Add(args[++i]);
             else if (a == "--report" && i + 1 < args.Length)
                 report = args[++i];
+            else if (a == "--check-project")
+                project = true;
+            else if (a == "--api" && i + 1 < args.Length)
+                api = args[++i];
             else if (a == "--check")
                 check = true;
             else if (a == "--server")
@@ -101,6 +109,24 @@ public static class Program
             }
         }
 
+        if (project)
+        {
+            if (gameDir == null || mods.Count == 0 || check || modsDir != null || dump != null ||
+                bundled != null || bundledMods != null || report != null || gameArgs.Count != 0)
+            {
+                Usage();
+                return 2;
+            }
+
+            return ProjectCheck.Run(gameDir, mods, api, server, target, compiler);
+        }
+
+        if (api != null)
+        {
+            Usage();
+            return 2;
+        }
+
         if (target != null)
         {
             if (gameDir != null || modsDir != null || dump != null || bundled != null || bundledMods != null ||
@@ -110,16 +136,7 @@ public static class Program
                 return 2;
             }
 
-            try
-            {
-                return WiiUTarget.Check(target, mods, compiler);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or LoadException
-                                           or BadImageFormatException or System.ComponentModel.Win32Exception)
-            {
-                Console.Error.WriteLine("Wii U : error ARC003: " + ex.Message);
-                return 2;
-            }
+            return WiiUTarget.Check(target, mods, compiler);
         }
 
         bool explicitMods = mods.Count > 0;

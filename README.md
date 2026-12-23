@@ -170,6 +170,11 @@ cmake --install out/host --config Release --prefix src/Arc.Host/bin/Release/net1
 
 ## Wii U compatibility
 
+The SDK checks the platforms declared by your project. A PC-only mod skips Wii U
+even with a console target installed. A Wii U-only mod needs `ArcWiiUTarget` and
+uses that game's bundled API. A client project supporting both runs both checks
+when the target is configured. Use `ArcSide=server` for a dedicated server build.
+
 Set `ArcWiiUTarget` to the staged `arc` folder from the Wii U build you support. Keep the DLLs, `game.arcmap`, `game.rpl` and `bundled` folder from that build together. Set `ArcC1Host` if the checker lives outside the loader directory.
 
 ```sh

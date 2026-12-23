@@ -30,7 +30,7 @@ public static class Planner
                 continue;
             }
 
-            if (e.Manifest.Platforms.Count > 0 && !e.Manifest.Platforms.Contains(platform))
+            if (!e.Manifest.SupportsPlatform(platform))
             {
                 plan.Errors.Add(e.Manifest.Id + " does not support the " + platform + " platform");
                 continue;

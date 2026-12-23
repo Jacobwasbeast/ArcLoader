@@ -9,8 +9,21 @@ namespace Arc.Host;
 
 internal static class WiiUTarget
 {
-
     public static int Check(string target, List<string> mods, string compiler)
+    {
+        try
+        {
+            return Compile(target, mods, compiler);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or LoadException
+                                       or BadImageFormatException or System.ComponentModel.Win32Exception)
+        {
+            Console.Error.WriteLine("Wii U : error ARC003: " + ex.Message);
+            return 2;
+        }
+    }
+
+    private static int Compile(string target, List<string> mods, string compiler)
     {
         target = Path.GetFullPath(target);
         compiler ??= Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "c1host.exe" : "c1host");
