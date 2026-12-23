@@ -7,6 +7,7 @@ public sealed class Weaver
 {
     private readonly Module _game;
     private readonly Importer _import;
+    private List<Module> _libraries;
     private readonly List<ModSource> _mods = new List<ModSource>();
     private readonly List<Injection> _injections = new List<Injection>();
     private readonly List<string> _errors = new List<string>();
@@ -29,6 +30,12 @@ public sealed class Weaver
     public void AliasGame(string assembly)
     {
         _import.Alias(assembly);
+    }
+
+    public void AddLibrary(Module library)
+    {
+        _libraries ??= new List<Module>();
+        _libraries.Add(library);
     }
 
     public void AddMod(string id, Image image)
@@ -58,7 +65,7 @@ public sealed class Weaver
                 continue;
             try
             {
-                if (inj.WhenUsed != null && !UsedByAnotherMod(inj))
+                if (inj.WhenUsed != null && !HasConsumer(inj))
                 {
                     result.Unused.Add(inj);
                     continue;
@@ -123,7 +130,7 @@ public sealed class Weaver
         return result;
     }
 
-    private bool UsedByAnotherMod(Injection inj)
+    private bool HasConsumer(Injection inj)
     {
         for (int w = 0; w < inj.WhenUsed.Count; ++w)
         {
@@ -136,6 +143,10 @@ public sealed class Weaver
             for (int i = 0; i < _mods.Count; ++i)
                 if (_mods[i] != inj.Mod && _mods[i].Module.ReferencesMember(type, name))
                     return true;
+            if (_libraries != null)
+                foreach (Module library in _libraries)
+                    if (library.ReferencesMember(type, name))
+                        return true;
         }
 
         return false;

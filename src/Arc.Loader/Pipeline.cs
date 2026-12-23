@@ -22,6 +22,12 @@ public static class Pipeline
 
     public static WeaveSetResult WeaveSet(string[] names, byte[][] games, LoadPlan plan, string[] absent = null)
     {
+        return WeaveSet(names, games, plan, absent, null);
+    }
+
+    public static WeaveSetResult WeaveSet(string[] names, byte[][] games, LoadPlan plan, string[] absent,
+        IEnumerable<Module> libraries)
+    {
         Weaver[] weavers = new Weaver[games.Length];
         for (int g = 0; g < games.Length; ++g)
             weavers[g] = new Weaver(Image.Read(names[g], games[g]));
@@ -34,6 +40,11 @@ public static class Pipeline
             for (int g = 0; g < weavers.Length; ++g)
                 weavers[g].AddMod(e.Manifest.Id, mod);
         }
+
+        if (libraries != null)
+            foreach (Module library in libraries)
+                foreach (Weaver weaver in weavers)
+                    weaver.AddLibrary(library);
 
         TargetOwners owners = new TargetOwners(weavers, absent ?? new string[0]);
         for (int g = 0; g < weavers.Length; ++g)
@@ -54,7 +65,9 @@ public static class Pipeline
             result.Unused.AddRange(woven.Unused);
             result.Assemblies.Add(new WovenAssembly
             {
-                Name = names[g], Image = woven.Image, ChangedMethods = woven.ChangedMethods
+                Name = names[g],
+                Image = woven.Image,
+                ChangedMethods = woven.ChangedMethods
             });
         }
 

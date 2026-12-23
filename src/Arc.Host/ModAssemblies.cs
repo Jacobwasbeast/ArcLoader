@@ -89,6 +89,16 @@ internal sealed class ModAssemblies
                                     ". Use the same DLL in both mods.");
     }
 
+    public IEnumerable<Arc.Metadata.Module> Libraries()
+    {
+        foreach (ModAssembly library in _libraries.Values)
+        {
+            byte[] bytes = File.ReadAllBytes(library.FilePath);
+            var image = Arc.Metadata.Image.Read(library.FilePath, bytes);
+            yield return new Arc.Metadata.Module(image);
+        }
+    }
+
     public void Register(GameContext context)
     {
         foreach (ModAssembly mod in _mods.Values)

@@ -14,13 +14,19 @@ public sealed class WhenUsedTests
         return File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "fixtures", name + ".dll"));
     }
 
-    private static (WeaveResult result, int value, int other) WeaveGate(bool withConsumer)
+    private static (WeaveResult result, int value, int other) WeaveGate(bool withConsumer, bool library = false)
     {
         Weaver weaver = new Weaver(Image.Read("Arc.Tests.Target", Fixture("Arc.Tests.Target")));
         byte[] mod = Fixture("Arc.Tests.Mod");
         weaver.AddMod("tests", Image.Read("Arc.Tests.Mod", mod));
         if (withConsumer)
-            weaver.AddMod("consumer", Image.Read("Arc.Tests.Consumer", Fixture("Arc.Tests.Consumer")));
+        {
+            Image consumer = Image.Read("Arc.Tests.Consumer", Fixture("Arc.Tests.Consumer"));
+            if (library)
+                weaver.AddLibrary(new Arc.Metadata.Module(consumer));
+            else
+                weaver.AddMod("consumer", consumer);
+        }
         WeaveResult result = weaver.Weave();
         Assert.True(result.Ok, string.Join("\n", result.Errors));
         AssemblyLoadContext context = new AssemblyLoadContext("arc-when-used-" + withConsumer, true);
@@ -55,6 +61,14 @@ public sealed class WhenUsedTests
         Assert.Equal(2, usedOther);
         Assert.DoesNotContain(used.Unused, i => i.Method == "Value");
         Assert.Contains(used.Unused, i => i.Method == "Other");
+    }
+
+    [Fact]
+    public void LibraryReferencesActivateOnlyTheHooksTheyUse()
+    {
+        var woven = WeaveGate(true, library: true);
+        Assert.Equal(101, woven.value);
+        Assert.Equal(2, woven.other);
     }
 
     [Fact]

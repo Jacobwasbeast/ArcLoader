@@ -93,8 +93,9 @@ both sides to exercise callbacks and dynamically loaded code.
 
 ## Sharing a desktop library
 
-Ship managed helper DLLs beside the mod DLL that references them. Keep the original assembly
-names for helpers. When two mods use the same library, include the same build in both folders.
+Ship managed helper DLLs beside the mod DLL that references them. Keep their original
+assembly names. Require ArcLoader 0.4.2 or later when using event hooks from a helper.
+Calls from these libraries activate conditional hooks just like calls in the mod itself. When two mods use the same library, include the same build in both folders.
 For a library that registers hooks or has entrypoints, package it as its own mod and require it
 in `depends`.
 
