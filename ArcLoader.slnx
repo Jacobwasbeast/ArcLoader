@@ -8,6 +8,7 @@
     <Project Path="src/Arc.Host/Arc.Host.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Arc.Host.Tests/Arc.Host.Tests.csproj" />
     <Project Path="tests/Arc.Tests.Target/Arc.Tests.Target.csproj" />
     <Project Path="tests/Arc.Tests.Mod/Arc.Tests.Mod.csproj" />
     <Project Path="tests/Arc.Tests.Consumer/Arc.Tests.Consumer.csproj" />

@@ -11,6 +11,7 @@
     <RuntimeHostConfigurationOption Include="System.GC.LOHThreshold" Value="8388608" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Arc.Host.Tests" />
     <ProjectReference Include="..\Arc.Loader\Arc.Loader.csproj" />
     <ProjectReference Include="..\Arc.Runtime\Arc.Runtime.csproj" />
     <ProjectReference Include="..\Arc.Game\Arc.Game.csproj" ReferenceOutputAssembly="false" OutputItemType="ArcGameAssembly" />

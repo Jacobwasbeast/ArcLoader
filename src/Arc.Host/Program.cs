@@ -241,9 +241,30 @@ public static class Program
             return 3;
         }
 
+        string absentSide = server ? "ConsolesForever" : "ConsolesForeverServer";
+        ModAssemblies assemblies;
+        try
+        {
+            assemblies = new ModAssemblies(gameDir, plan.Mods, absentSide);
+        }
+        catch (Exception ex) when (ex is LoadException or IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine("ArcLoader : error ARC017: " + ex.Message);
+            return 3;
+        }
+
         DateTime started = DateTime.UtcNow;
-        WeaveSetResult woven = Pipeline.WeaveSet(names, games, plan,
-            new[] { server ? "ConsolesForever" : "ConsolesForeverServer" });
+        WeaveSetResult woven;
+        try
+        {
+            woven = Pipeline.WeaveSet(names, games, plan, new[] { absentSide });
+        }
+        catch (Arc.Metadata.MetadataException error)
+        {
+            Console.Error.WriteLine("ArcLoader : error ARC017: " + error.Message);
+            return 3;
+        }
+
         if (!woven.Ok)
         {
             for (int i = 0; i < woven.Errors.Count; ++i)
@@ -271,14 +292,7 @@ public static class Program
                 File.WriteAllBytes(Path.Combine(dump, a.Name + ".dll"), a.Image);
         }
 
-        for (int i = 0; i < plan.Mods.Count; ++i)
-        {
-            ModEntry e = plan.Mods[i];
-            if (e.Assembly != null)
-                context.AddFile(Path.GetFileNameWithoutExtension(e.Manifest.Assembly),
-                    Path.Combine(e.Folder, e.Manifest.Assembly));
-        }
-
+        assemblies.Register(context);
         for (int i = 0; i < plan.Mods.Count; ++i)
         {
             ModEntry e = plan.Mods[i];
@@ -299,9 +313,7 @@ public static class Program
                 string className = manifest.Entrypoints[p].Value;
                 try
                 {
-                    assembly ??=
-                        context.LoadFromAssemblyName(
-                            new AssemblyName(Path.GetFileNameWithoutExtension(manifest.Assembly)));
+                    assembly ??= context.LoadFromAssemblyName(assemblies.Identity(manifest.Id));
                     Type type = assembly.GetType(className, true);
                     Type expected = EntrypointType(key);
                     if (expected != null && !expected.IsAssignableFrom(type))

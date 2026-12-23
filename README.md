@@ -66,6 +66,17 @@ Run `dotnet build -c Release`. The SDK checks dependencies, injection targets an
 
 Use `main` for shared behavior, `client` with `IClientModInitializer` for rendering and input, and `server` with `IDedicatedServerModInitializer` for dedicated startup. Client builds include an integrated server. Set `ArcSide` to `server` to check against the dedicated assemblies.
 
+## Sharing a desktop library
+
+Ship managed helper DLLs beside the mod DLL that references them. Keep the original assembly
+names for helpers. When two mods use the same library, include the same build in both folders.
+For a library that registers hooks or has entrypoints, package it as its own mod and require it
+in `depends`.
+
+The desktop check follows managed references before weaving. ARC017 identifies missing files,
+incompatible versions and conflicting assembly names. The launch log lists the selected library
+and its source folder. Use the Wii U target check separately for console builds.
+
 ## Checking a library release
 
 Keep the previously released mod folder separate from your build output. Set `ArcPreviousMod` to its

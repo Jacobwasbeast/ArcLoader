@@ -108,9 +108,18 @@ internal static class WiiUTarget
         }
 
         List<ModEntry> wovenMods = new List<ModEntry>();
-        WeaveResult woven = Pipeline.WeaveBundled(Path.GetFileNameWithoutExtension(gamePath), game, aliases.ToArray(),
-            plan, wovenMods,
-            "/vol/external01/wiiu/ConsolesForever", "/vol/external01/wiiu/ConsolesForever/config");
+        WeaveResult woven;
+        try
+        {
+            woven = Pipeline.WeaveBundled(Path.GetFileNameWithoutExtension(gamePath), game, aliases.ToArray(),
+                plan, wovenMods, "/vol/external01/wiiu/ConsolesForever", "/vol/external01/wiiu/ConsolesForever/config");
+        }
+        catch (Arc.Metadata.MetadataException error)
+        {
+            Console.Error.WriteLine("Wii U : error ARC017: " + error.Message);
+            return 3;
+        }
+
         for (int i = 0; i < woven.Errors.Count; ++i)
             Console.Error.WriteLine("ArcLoader : error ARC014: " + woven.Errors[i]);
         if (!woven.Ok)

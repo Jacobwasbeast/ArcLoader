@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <Using Include="Xunit" />
+    <ProjectReference Include="../../src/Arc.Host/Arc.Host.csproj" />
+    <ProjectReference Include="../Arc.Tests.Consumer/Arc.Tests.Consumer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../Arc.Tests.BadRedirect/Arc.Tests.BadRedirect.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <Target Name="CopyFixtures" AfterTargets="Build">
+    <ItemGroup>
+      <Fixture Include="../Arc.Tests.Consumer/bin/$(Configuration)/$(TargetFramework)/Arc.Tests.*.dll" />
+      <Fixture Include="../Arc.Tests.BadRedirect/bin/$(Configuration)/$(TargetFramework)/Arc.Tests.BadRedirect.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(Fixture)" DestinationFolder="$(OutDir)fixtures" />
+  </Target>
+</Project>
