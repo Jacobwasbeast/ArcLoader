@@ -66,6 +66,14 @@ Run `dotnet build -c Release`. The SDK checks dependencies, injection targets an
 
 Use `main` for shared behavior, `client` with `IClientModInitializer` for rendering and input, and `server` with `IDedicatedServerModInitializer` for dedicated startup. Client builds include an integrated server. Set `ArcSide` to `server` to check against the dedicated assemblies.
 
+## Reading the loader state
+
+ArcLoader 0.5 keeps process setup and registration inside the host. Use
+`ArcLoader.Instance.EnvironmentType`, `GameDir` and `ConfigDir` to read the launch settings.
+Look up metadata with `GetModContainer(id)` or iterate `AllMods` in load order. The lists
+returned for mods, authors, dependencies and entrypoints are snapshots. Write messages
+through `Log.Info`, `Log.Warn` and `Log.Error` with your mod ID as the source.
+
 ## Checking an installation
 
 Run the desktop checker against a complete Mods folder before launching. Add `--server`

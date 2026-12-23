@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="ArcLoader" />
+    <InternalsVisibleTo Include="Arc.Loader" />
+    <InternalsVisibleTo Include="Arc.Game" />
     <None Update="Arc.Runtime.xml" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
   </ItemGroup>
 </Project>

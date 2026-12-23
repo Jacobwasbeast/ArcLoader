@@ -16,7 +16,7 @@ public sealed class ModDependency
     public string Range { get; }
     public DependencyKind Kind { get; }
 
-    public static string Encode(List<ModDependency> dependencies)
+    internal static string Encode(List<ModDependency> dependencies)
     {
         StringBuilder text = new StringBuilder();
         for (int i = 0; i < dependencies.Count; ++i)

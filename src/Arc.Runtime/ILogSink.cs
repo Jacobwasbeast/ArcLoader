@@ -1,6 +1,6 @@
 namespace Arc;
 
-public interface ILogSink
+internal interface ILogSink
 {
     void Write(string line);
 }

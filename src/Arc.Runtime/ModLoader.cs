@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Arc;
 
-public static class ModLoader
+internal static class ModLoader
 {
     private static readonly List<ModContainer> s_mods = new List<ModContainer>();
     private static bool s_initialised;
@@ -23,9 +23,6 @@ public static class ModLoader
     internal static EnvType Environment { get; private set; } = EnvType.Client;
     internal static string GameDir { get; private set; } = "";
     internal static string ConfigDir { get; private set; } = "config";
-
-    public static bool Initialised => s_initialised;
-    public static int Count => Mods.Count;
 
     public static bool HasLog => s_log != null;
 
