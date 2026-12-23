@@ -57,9 +57,12 @@ internal sealed class SideReferences
                 string missing = MissingType(module, token);
                 if (Token.Table(token) == TableId.MethodSpec)
                     token = module.Image.Row(token)[0];
-                if (Token.Table(token) == TableId.MethodDef &&
-                    instruction.Code is OpCodes.Call or OpCodes.Callvirt or OpCodes.Newobj)
-                    pending.Enqueue((Token.Row(token), conditional));
+                if (Token.Table(token) == TableId.MethodDef)
+                {
+                    bool deferred = instruction.Code is OpCodes.Ldftn or OpCodes.Ldvirtftn;
+                    if (deferred || instruction.Code is OpCodes.Call or OpCodes.Callvirt or OpCodes.Newobj)
+                        pending.Enqueue((Token.Row(token), conditional || deferred));
+                }
                 if (missing == null)
                     continue;
 
@@ -78,7 +81,7 @@ internal sealed class SideReferences
                     return false;
                 }
 
-                _diagnostics.Warning("ARC021", "Check the conditional path. " + message, remedy, id);
+                _diagnostics.Warning("ARC021", "Check whether this path can run on this side. " + message, remedy, id);
                 break;
             }
         }

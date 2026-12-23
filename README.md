@@ -96,7 +96,7 @@ or in a client helper. The dedicated server runs the shared and server entrypoin
 
 The desktop host checks active entrypoint constructors, initializer methods and matched mixin
 handlers for calls into the other side. ARC020 identifies a direct reference or an unconditional
-path through a local helper. ARC021 asks you to review a conditional path. Run the game on
+path through a local helper. ARC021 asks you to review a conditional path or callback. A stored delegate may run later. Run the game on
 both sides to exercise callbacks and dynamically loaded code.
 
 ## Sharing a desktop library
