@@ -26,6 +26,42 @@ public sealed class SplitWeaveTests
         return Pipeline.WeaveSet(sGames, games, plan);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BundledBuildNamesBothOwnersOfACollidingAssembly(bool reverse)
+    {
+        LoadPlan plan = new LoadPlan();
+        foreach (string id in new[] { "backpack", "storage" })
+            plan.Mods.Add(new ModEntry
+            {
+                Manifest = new Manifest { Id = id, Assembly = id + ".dll" },
+                Assembly = Fixture("Arc.Tests.Mod")
+            });
+        if (reverse)
+            plan.Mods.Reverse();
+
+        var result = Pipeline.WeaveBundled("game", Fixture("Arc.Tests.Target"), Array.Empty<string>(), plan,
+            new List<ModEntry>());
+        string error = Assert.Single(result.Errors);
+        Assert.Contains("backpack", error);
+        Assert.Contains("storage", error);
+        Assert.Contains("Arc.Tests.Mod", error);
+    }
+
+    [Fact]
+    public void BundledBuildReservesTheAssembliesIncludedWithTheTarget()
+    {
+        LoadPlan plan = new LoadPlan();
+        plan.Mods.Add(new ModEntry { Manifest = new Manifest { Id = "addon" }, Assembly = Fixture("Arc.Tests.Mod") });
+        var result = Pipeline.WeaveBundled("game", Fixture("Arc.Tests.Target"), new[] { "arc.tests.mod" }, plan,
+            new List<ModEntry>());
+        string error = Assert.Single(result.Errors);
+        Assert.Contains("addon", error);
+        Assert.Contains("game", error);
+        Assert.Contains("Arc.Tests.Mod", error);
+    }
+
     [Fact]
     public void EachMixinLandsInTheAssemblyThatDefinesItsTarget()
     {

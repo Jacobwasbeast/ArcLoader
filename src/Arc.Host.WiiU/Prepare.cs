@@ -17,7 +17,6 @@ public static unsafe class Prepare
     private const int ArgOutRpl = 5;
     private const int ArgKey = 6;
     private const string GameAssembly = "T4WiiU";
-    private static readonly string[] sGameAliases = { "ConsolesForever.Common", "ConsolesForever.Server", "ConsolesForever", "ConsolesForever.Platform.WiiU", "Arc.Runtime", "Arc.Game" };
 
     [DllImport("cafe", EntryPoint = "arc_request")]
     private static extern int Request(int which, byte* buffer, int size);
@@ -82,14 +81,8 @@ public static unsafe class Prepare
         builtIn.Add(new ModEntry { Manifest = loader, Folder = "builtin", BuiltIn = true });
 
         List<string> scanErrors = new List<string>();
-        List<string> aliases = new List<string>(sGameAliases);
         List<ModEntry> bundled = Discovery.ScanBundled(new DiskFiles(), Path.GetDirectoryName(gamePath).Replace('\\', '/') + "/bundled", scanErrors);
-        for (int i = 0; i < bundled.Count; ++i)
-        {
-            builtIn.Add(bundled[i]);
-            if (bundled[i].Manifest.Assembly != null)
-                aliases.Add(Path.GetFileNameWithoutExtension(bundled[i].Manifest.Assembly));
-        }
+        builtIn.AddRange(bundled);
         List<ModEntry> found = Discovery.Scan(new DiskFiles(), modsDir, scanErrors);
         LoadPlan plan = Planner.Plan(builtIn, found, "wiiu", scanErrors,
             gameBuild: GameBuild.Id(BuildInfo.LCE_BUILD_COMMIT, BuildInfo.LCE_BUILD_DIRTY));
@@ -105,7 +98,7 @@ public static unsafe class Prepare
         long started = DateTime.UtcNow.Ticks;
         List<ModEntry> wovenMods = new List<ModEntry>();
         string gameDir = Path.GetDirectoryName(modsDir.TrimEnd('/')).Replace('\\', '/');
-        WeaveResult woven = Pipeline.WeaveBundled(GameAssembly, game, aliases.ToArray(), plan, wovenMods, gameDir, gameDir + "/config");
+        WeaveResult woven = Pipeline.WeaveBundled(GameAssembly, game, WiiUAssemblies.Aliases(builtIn), plan, wovenMods, gameDir, gameDir + "/config");
         if (!woven.Ok)
         {
             for (int i = 0; i < woven.Errors.Count; ++i)

@@ -141,8 +141,18 @@ public static class Pipeline
         List<ModEntry> wovenMods, string gameDir = null, string configDir = null)
     {
         Weaver weaver = new Weaver(Image.Read(gameName, game));
+        var owners = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+        owners[weaver.Game.AssemblyName] = gameName;
         for (int i = 0; i < aliases.Length; ++i)
+        {
             weaver.AliasGame(aliases[i]);
+            owners[aliases[i]] = gameName;
+        }
+
+        Image target = weaver.Game.Image;
+        for (uint i = 1; i <= target.RowCount(TableId.AssemblyRef); ++i)
+            owners[target.String(target.Row(TableId.AssemblyRef, i)[6])] = gameName;
+
         List<BootEntry> boot = new List<BootEntry>();
         Image bundle = null;
         for (int i = 0; i < plan.Mods.Count; ++i)
@@ -162,6 +172,16 @@ public static class Pipeline
             else if (e.Assembly != null)
             {
                 image = Image.Read(e.Manifest.Id, e.Assembly);
+                string name = image.AssemblyName;
+                if (owners.TryGetValue(name, out string owner))
+                {
+                    WeaveResult conflict = new WeaveResult();
+                    conflict.Errors.Add(e.Manifest.Id + " and " + owner + " both use assembly " + name +
+                                        ". Change AssemblyName in " + e.Manifest.Id + " and rebuild.");
+                    return conflict;
+                }
+
+                owners.Add(name, e.Manifest.Id);
                 wovenMods.Add(e);
                 weaver.AddMod(e.Manifest.Id, image);
             }

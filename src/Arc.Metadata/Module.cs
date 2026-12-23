@@ -16,9 +16,7 @@ public sealed class Module
     public Module(Image image)
     {
         Image = image;
-        AssemblyName = image.RowCount(TableId.Assembly) > 0
-            ? image.String(image.Row(TableId.Assembly, 1)[7])
-            : image.Name;
+        AssemblyName = image.AssemblyName;
         int count = image.RowCount(TableId.TypeDef);
         for (uint row = 1; row <= count; ++row)
         {

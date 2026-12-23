@@ -9,11 +9,6 @@ namespace Arc.Host;
 
 internal static class WiiUTarget
 {
-    private static readonly string[] s_bundledAliases =
-    {
-        "ConsolesForever.Common", "ConsolesForever.Server", "ConsolesForever", "ConsolesForever.Platform.WiiU",
-        "Arc.Runtime", "Arc.Game"
-    };
 
     public static int Check(string target, List<string> mods, string compiler)
     {
@@ -80,17 +75,11 @@ internal static class WiiUTarget
                 Manifest = Program.LoaderManifest(null, build.LoaderVersion), Folder = "builtin", BuiltIn = true
             }
         };
-        List<string> aliases = new List<string>(s_bundledAliases);
         if (bundledDir != null)
         {
             List<ModEntry> bundled = Discovery.ScanBundled(new DiskFiles(),
                 Path.GetFullPath(bundledDir).Replace('\\', '/'), scanErrors);
-            for (int i = 0; i < bundled.Count; ++i)
-            {
-                builtIn.Add(bundled[i]);
-                if (bundled[i].Manifest.Assembly != null)
-                    aliases.Add(Path.GetFileNameWithoutExtension(bundled[i].Manifest.Assembly));
-            }
+            builtIn.AddRange(bundled);
         }
 
         DiskFiles files = new DiskFiles();
@@ -112,7 +101,7 @@ internal static class WiiUTarget
         WeaveResult woven;
         try
         {
-            woven = Pipeline.WeaveBundled(Path.GetFileNameWithoutExtension(gamePath), game, aliases.ToArray(),
+            woven = Pipeline.WeaveBundled(Path.GetFileNameWithoutExtension(gamePath), game, WiiUAssemblies.Aliases(builtIn),
                 plan, wovenMods, "/vol/external01/wiiu/ConsolesForever", "/vol/external01/wiiu/ConsolesForever/config");
         }
         catch (Arc.Metadata.MetadataException error)

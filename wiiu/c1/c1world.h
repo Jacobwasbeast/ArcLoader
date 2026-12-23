@@ -186,6 +186,5 @@ GenCtx ctxOf(Method* m);
 bool isDelegateType(Type* t);
 
 void initWorld(World& w);
-Assembly* assemblyByName(const char* name);
 
 }

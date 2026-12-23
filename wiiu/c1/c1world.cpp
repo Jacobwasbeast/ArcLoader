@@ -256,11 +256,8 @@ static Type* resolveNamed(const char* ns, const char* name)
     return defType(e->asmb, e->row, 0, 0);
 }
 
-Assembly* assemblyByName(const char* name)
+static Assembly* modAssembly(const char* name)
 {
-    if (sameText(name, gWorld->game->assemblyName()) || sameText(name, "ConsolesForever.Common") || sameText(name, "ConsolesForever.Server") || sameText(name, "ConsolesForever")
-        || sameText(name, "ConsolesForever.Platform.WiiU") || sameText(name, "Arc.Runtime") || sameText(name, "Arc.Api"))
-        return gWorld->game;
     for (uint32_t i = 0; i < gWorld->mods.count; ++i)
         if (sameText(name, gWorld->mods[i]->assemblyName()))
             return gWorld->mods[i];
@@ -285,8 +282,8 @@ Type* typeFromRef(Assembly* a, uint32_t row)
     }
     if (tag == 2 && index)
     {
-        Assembly* target = assemblyByName(a->str(a->col(tAssemblyRef, index, 6)));
-        if (target && target->isMod)
+        Assembly* target = modAssembly(a->str(a->col(tAssemblyRef, index, 6)));
+        if (target)
         {
             uint32_t def = target->findType(ns, name);
             if (!def)

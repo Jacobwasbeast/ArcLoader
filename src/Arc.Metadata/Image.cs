@@ -6,6 +6,7 @@ namespace Arc.Metadata;
 public sealed class Image
 {
     public string Name { get; private set; }
+    public string AssemblyName => RowCount(TableId.Assembly) > 0 ? String(Row(TableId.Assembly, 1)[7]) : Name;
     public byte[] File { get; private set; }
     public List<Section> Sections { get; private set; } = new List<Section>();
     public uint CliRva { get; private set; }
