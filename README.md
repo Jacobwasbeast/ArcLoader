@@ -81,6 +81,16 @@ build, loader version, side, discovered mods, load order, exit code and diagnost
 diagnostic includes a code, severity, source, message and suggested action. Reports include
 local paths. Review them before sharing.
 
+## Separating client and server code
+
+Use the client entrypoint for rendering and input. Keep references to client types in that class
+or in a client helper. The dedicated server runs the shared and server entrypoints.
+
+The desktop host checks active entrypoint constructors, initializer methods and matched mixin
+handlers for calls into the other side. ARC020 identifies a direct reference or an unconditional
+path through a local helper. ARC021 asks you to review a conditional path. Run the game on
+both sides to exercise callbacks and dynamically loaded code.
+
 ## Sharing a desktop library
 
 Ship managed helper DLLs beside the mod DLL that references them. Keep the original assembly

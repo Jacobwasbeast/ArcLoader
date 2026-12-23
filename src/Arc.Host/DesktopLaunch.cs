@@ -31,6 +31,7 @@ internal sealed class DesktopLaunch
         return null;
     }
 
+    private string AbsentAssembly => Server ? ClientAssembly : ServerAssembly;
     private string EntryAssembly => Server ? ServerAssembly : ClientAssembly;
 
     public int Run(LaunchDiagnostics diagnostics)
@@ -40,6 +41,11 @@ internal sealed class DesktopLaunch
         try
         {
             code = Prepare(diagnostics, out context);
+        }
+        catch (Arc.Metadata.MetadataException error)
+        {
+            diagnostics.Error("ARC017", error.Message, "Check the format of the supplied assemblies.");
+            return 3;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -125,17 +131,16 @@ internal sealed class DesktopLaunch
             return 3;
         }
 
-        string absentSide = Server ? ClientAssembly : ServerAssembly;
         ModAssemblies assemblies;
         WeaveSetResult woven;
         DateTime started;
         try
         {
-            assemblies = new ModAssemblies(gameDir, plan.Mods, absentSide);
+            assemblies = new ModAssemblies(gameDir, plan.Mods, AbsentAssembly);
             started = DateTime.UtcNow;
-            woven = Pipeline.WeaveSet(names, games, plan, new[] { absentSide });
+            woven = Pipeline.WeaveSet(names, games, plan, new[] { AbsentAssembly });
         }
-        catch (Exception error) when (error is LoadException or Arc.Metadata.MetadataException)
+        catch (LoadException error)
         {
             diagnostics.Error("ARC017", error.Message, "Check assembly names, versions and helper DLLs.");
             return 3;
@@ -148,6 +153,14 @@ internal sealed class DesktopLaunch
             return 4;
         }
 
+        var references = new SideReferences(AbsentAssembly, diagnostics);
+        foreach (var injection in woven.Injections)
+        {
+            if (injection.MatchCount > 0 && assemblies.References(injection.Mod.Id, AbsentAssembly) &&
+                !references.Validate(injection.Mod.Id, injection.Mod.Module, injection.Handler))
+                return 4;
+        }
+
         if (Check)
             diagnostics.ReportMatches(woven.Injections);
         double ms = (DateTime.UtcNow - started).TotalMilliseconds;
@@ -156,7 +169,7 @@ internal sealed class DesktopLaunch
                               + woven.Unused.Count + " unused hooks left out");
         context = CreateContext(gameDir, woven);
         assemblies.Register(context);
-        return RegisterMods(plan, assemblies, context, diagnostics);
+        return RegisterMods(plan, assemblies, context, diagnostics, references);
     }
 
     private GameContext CreateContext(string gameDir, WeaveSetResult woven)
@@ -179,7 +192,7 @@ internal sealed class DesktopLaunch
     }
 
     private int RegisterMods(LoadPlan plan, ModAssemblies assemblies, GameContext context,
-        LaunchDiagnostics diagnostics)
+        LaunchDiagnostics diagnostics, SideReferences references)
     {
         for (int i = 0; i < plan.Mods.Count; ++i)
         {
@@ -193,6 +206,7 @@ internal sealed class DesktopLaunch
         {
             Manifest manifest = plan.Mods[i].Manifest;
             Assembly assembly = null;
+            Arc.Metadata.Module module = null;
             for (int p = 0; p < manifest.Entrypoints.Count; ++p)
             {
                 string key = manifest.Entrypoints[p].Key;
@@ -209,6 +223,12 @@ internal sealed class DesktopLaunch
                     if (type.IsAbstract || type.ContainsGenericParameters ||
                         type.GetConstructor(Type.EmptyTypes) == null)
                         throw new LoadException("must be a concrete class with a public parameterless constructor");
+                    if (assemblies.References(manifest.Id, AbsentAssembly))
+                    {
+                        module ??= new Arc.Metadata.Module(Arc.Metadata.Image.Read(manifest.Id, plan.Mods[i].Assembly));
+                        if (!references.ValidateEntrypoint(manifest.Id, module, type, expected))
+                            return 5;
+                    }
                     if (!Check)
                         ModLoader.AddEntrypoint(manifest.Id, key, Activator.CreateInstance(type));
                 }

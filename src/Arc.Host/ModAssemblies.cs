@@ -11,7 +11,7 @@ internal sealed class ModAssemblies
     private readonly Dictionary<string, ModAssembly> _mods = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, ModAssembly> _libraries = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _provided = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, AssemblyName> _identities = new();
+    private readonly Dictionary<string, ModAssembly> _byModId = new();
 
     public ModAssemblies(string gameDir, List<ModEntry> mods, string absentSide)
     {
@@ -33,7 +33,7 @@ internal sealed class ModAssemblies
                 throw new LoadException(mod + " uses a game or runtime assembly name. Change AssemblyName.");
             if (!_mods.TryAdd(name, mod))
                 throw new LoadException(mod + " and " + _mods[name] + " use the same assembly name. Change AssemblyName.");
-            _identities.Add(mod.Owner, mod.Identity);
+            _byModId.Add(mod.Owner, mod);
         }
 
         var pending = new Queue<ModAssembly>(_mods.Values);
@@ -100,8 +100,13 @@ internal sealed class ModAssemblies
         }
     }
 
+    public bool References(string owner, string name)
+    {
+        return _byModId[owner].References.Exists(reference => reference.Name == name);
+    }
+
     public AssemblyName Identity(string owner)
     {
-        return _identities[owner];
+        return _byModId[owner].Identity;
     }
 }

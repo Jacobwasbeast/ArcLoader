@@ -27,7 +27,7 @@ internal sealed class LaunchDiagnostics
         {
             if (injection.ExpectedMatches < 0 || injection.ExpectedMatches == injection.MatchCount)
                 continue;
-            Write("warning", "ARC013", injection.Where + " targeting " + injection.TargetType + "::" +
+            Warning("ARC013", injection.Where + " targeting " + injection.TargetType + "::" +
                   injection.Method + " expected " + injection.ExpectedMatches + " matches, found " +
                   injection.MatchCount, "Review the injection target and expected match count.");
         }
@@ -42,9 +42,14 @@ internal sealed class LaunchDiagnostics
             _selected = plan.Mods;
         }
         foreach (string warning in plan.Warnings)
-            Write("warning", "ARC010", warning, "Check the installed mod versions.");
+            Warning("ARC010", warning, "Check the installed mod versions.");
         foreach (string error in plan.Errors)
             Error("ARC011", error, "Check the listed manifests, mod versions and dependencies.");
+    }
+
+    public void Warning(string code, string message, string remedy, string source = "ArcLoader")
+    {
+        Write("warning", code, message, remedy, source);
     }
 
     public void Error(string code, string message, string remedy, string source = "ArcLoader")
