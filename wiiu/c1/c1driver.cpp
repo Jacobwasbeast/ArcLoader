@@ -2,11 +2,18 @@
 #include "c1impl.h"
 #include "c1patch.h"
 #include "../rt/arc_helpers.h"
+#if defined(_MSC_VER)
+#include <setjmp.h>
+#endif
 
 namespace c1
 {
 
+#if defined(_MSC_VER)
+static jmp_buf sJump;
+#else
 static void* sJump[5];
+#endif
 static C1Output* sOut;
 
 static void setError(const char* what, const char* detail)
@@ -24,10 +31,19 @@ static void setError(const char* what, const char* detail)
     sOut->error[n] = 0;
 }
 
+[[noreturn]] static void jumpToDriver()
+{
+#if defined(_MSC_VER)
+    longjmp(sJump, 1);
+#else
+    __builtin_longjmp(sJump, 1);
+#endif
+}
+
 void fail(const char* what, const char* detail)
 {
     setError(what, detail);
-    __builtin_longjmp(sJump, 1);
+    jumpToDriver();
 }
 
 void failf(const char* what, uint32_t value)
@@ -45,7 +61,7 @@ void failf(const char* what, uint32_t value)
         buf[n++] = digits[--d];
     buf[n] = 0;
     setError(what, buf);
-    __builtin_longjmp(sJump, 1);
+    jumpToDriver();
 }
 
 static Rpl* sRpl;
@@ -236,9 +252,13 @@ bool Compiler::cctorOf(Type* t, uint32_t* state, Method** fn)
 
 uint32_t Compiler::precompiled(Method* m)
 {
-    if (!m->replace && m->known && m->known->addr && (m->known->flags & (mmCode | mmRtNative | mmStub)))
-        return m->known->addr;
-    return 0;
+    if (diagnostics && sCompiling)
+        diagnostics->reference(sCompiling, m);
+    if (m->replace || !m->known || !m->known->addr || !(m->known->flags & (mmCode | mmRtNative | mmStub)))
+        return 0;
+    if (diagnostics && (m->known->flags & mmStub))
+        diagnostics->unavailable(m);
+    return m->known->addr;
 }
 
 void Compiler::instantiate(Type* t)
@@ -1187,6 +1207,7 @@ static int run(const C1Input& in, C1Output& out)
     Compiler* c = (Compiler*)alloc(sizeof(Compiler));
     zeroBytes(c, sizeof(Compiler));
     c->w = w;
+    c->diagnostics = in.diagnostics;
     c->out.textBase = rplArcTextBase(*rpl);
     c->out.dataBase = rplArcDataBase(*rpl);
     initRuntime(*c);
@@ -1341,7 +1362,11 @@ int c1Compile(const C1Input& in, C1Output& out)
     gArena = &arena;
     resetInterned();
     sCompiling = 0;
+#if defined(_MSC_VER)
+    if (setjmp(sJump))
+#else
     if (__builtin_setjmp(sJump))
+#endif
     {
         uint32_t n = textLen(out.error);
         int depth = 0;

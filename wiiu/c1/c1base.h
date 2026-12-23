@@ -14,7 +14,7 @@ struct Arena
 };
 
 [[noreturn]] void fail(const char* what, const char* detail = 0);
-void failf(const char* what, uint32_t value) __attribute__((noreturn));
+[[noreturn]] void failf(const char* what, uint32_t value);
 
 void* arenaAlloc(Arena& a, uint32_t size, uint32_t align = 8);
 uint32_t arenaMark(Arena& a);

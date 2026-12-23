@@ -2,7 +2,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
+#include "diagnostics.h"
+#include <chrono>
+#include <fstream>
 #include <zlib.h>
 #include <vector>
 #include <string>
@@ -31,10 +33,16 @@ static std::vector<uint8_t> readFile(const std::string& path)
 
 static int inflateSection(uint8_t* dst, uint32_t dstSize, const uint8_t* src, uint32_t srcSize)
 {
-    uLongf n = dstSize;
-    if (uncompress(dst, &n, src, srcSize) != Z_OK || n != dstSize)
+    z_stream stream = {};
+    stream.next_in = const_cast<Bytef*>(src);
+    stream.avail_in = srcSize;
+    stream.next_out = dst;
+    stream.avail_out = dstSize;
+    if (inflateInit(&stream) != Z_OK)
         return 0;
-    return 1;
+    int status = inflate(&stream, Z_FINISH);
+    inflateEnd(&stream);
+    return status == Z_STREAM_END && stream.total_out == dstSize;
 }
 
 static void traceStage(const char* stage, uint32_t used)
@@ -44,7 +52,7 @@ static void traceStage(const char* stage, uint32_t used)
 
 static int writeOut(void* ctx, const uint8_t* data, uint32_t size)
 {
-    return fwrite(data, 1, size, (FILE*)ctx) == size ? 1 : 0;
+    return !ctx || fwrite(data, 1, size, (FILE*)ctx) == size;
 }
 
 static void listMethod(void* ctx, const char* name, uint32_t address, uint32_t size)
@@ -54,20 +62,21 @@ static void listMethod(void* ctx, const char* name, uint32_t address, uint32_t s
 
 static uint64_t ticksNow()
 {
-    timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+    using namespace std::chrono;
+    return duration_cast<nanoseconds>(steady_clock::now().time_since_epoch()).count();
 }
 
 int main(int argc, char** argv)
 {
-    if (argc < 5)
+    bool check = argc > 1 && strcmp(argv[1], "--check") == 0;
+    if ((check && argc != 4) || (!check && argc < 5))
     {
-        fprintf(stderr, "usage: c1host <arc dir> <game.rpl> <woven.dll> <out.rpl>\n");
+        fprintf(stderr, "usage: c1host <arc dir> <game.rpl> <woven.dll> <out.rpl>\n"
+                        "       c1host --check <arc dir> <woven.dll>\n");
         return 2;
     }
-    std::string arc = argv[1];
-    std::vector<uint8_t> rpl = readFile(argv[2]);
+    std::string arc = argv[check ? 2 : 1];
+    std::vector<uint8_t> rpl = readFile(check ? arc + "/game.rpl" : argv[2]);
     std::string woven = argv[3];
     std::vector<uint8_t> game = readFile(woven);
     std::vector<uint8_t> map = readFile(arc + "/game.arcmap");
@@ -127,14 +136,33 @@ int main(int argc, char** argv)
         }
     }
     std::vector<std::vector<uint8_t>> mods;
-    for (int i = 0;; ++i)
+    std::vector<std::string> ids;
+    std::ifstream index(woven + ".mods");
+    if (index)
     {
-        std::string path = woven + ".mod" + std::to_string(i);
-        FILE* f = fopen(path.c_str(), "rb");
-        if (!f)
-            break;
-        fclose(f);
-        mods.push_back(readFile(path));
+        std::string id;
+        while (std::getline(index, id))
+        {
+            if (!id.empty() && id.back() == '\r')
+                id.pop_back();
+            mods.push_back(readFile(woven + ".mod" + std::to_string(ids.size())));
+            ids.push_back(id);
+        }
+        if (!index.eof())
+        {
+            fprintf(stderr, "cannot read %s.mods\n", woven.c_str());
+            return 2;
+        }
+    }
+    else
+    {
+        for (int i = 0;; ++i)
+        {
+            std::string path = woven + ".mod" + std::to_string(i);
+            if (!std::ifstream(path))
+                break;
+            mods.push_back(readFile(path));
+        }
     }
     std::vector<const uint8_t*> modPtr;
     std::vector<uint32_t> modSize;
@@ -169,30 +197,34 @@ int main(int argc, char** argv)
     in.memorySize = memorySize;
     in.ticks = ticksNow;
     in.trace = traceStage;
-    FILE* f = fopen(argv[4], "wb");
-    if (!f)
+    CallDiagnostics diagnostics(ids);
+    in.diagnostics = &diagnostics;
+    FILE* f = check ? nullptr : fopen(argv[4], "wb");
+    if (!check && !f)
     {
         fprintf(stderr, "cannot create %s\n", argv[4]);
         return 2;
     }
     in.write = writeOut;
-    std::string mapPath = std::string(argv[4]) + ".map";
-    FILE* listing = fopen(mapPath.c_str(), "w");
+    FILE* listing = check ? nullptr : fopen((std::string(argv[4]) + ".map").c_str(), "w");
     in.listing = listing ? listMethod : 0;
     in.listingContext = listing;
     in.writeContext = f;
     static C1Output out;
     int ok = c1Compile(in, out);
-    fclose(f);
+    if (f)
+        fclose(f);
     if (listing)
         fclose(listing);
     if (!ok)
     {
-        remove(argv[4]);
-        fprintf(stderr, "c1: %s\n", out.error);
+        if (!check)
+            remove(argv[4]);
+        fprintf(stderr, "Wii U : error ARC002: %s\n", out.error);
         fprintf(stderr, "peak memory %u\n", out.peakMemory);
         return 1;
     }
+    diagnostics.report();
     printf("replaced %u, compiled %u methods (%u IL bytes) to %u code bytes, %u data bytes, %u patches\n", out.replaced, out.methods,
            out.ilBytes, out.codeBytes, out.dataBytes, out.patches);
     printf("setup %.1f ms, compile %.1f ms, write %.1f ms, peak memory %u KiB\n", out.ticksSetup / 1e6, out.ticksCompile / 1e6,

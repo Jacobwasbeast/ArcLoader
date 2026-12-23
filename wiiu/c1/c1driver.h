@@ -3,6 +3,11 @@
 
 typedef int (*C1Inflate)(uint8_t* dst, uint32_t dstSize, const uint8_t* src, uint32_t srcSize);
 
+namespace c1
+{
+struct Diagnostics;
+}
+
 struct C1Input
 {
     const uint8_t* game;
@@ -31,6 +36,7 @@ struct C1Input
     void (*listing)(void* ctx, const char* name, uint32_t address, uint32_t size);
     void* listingContext;
     void* writeContext;
+    c1::Diagnostics* diagnostics;
 };
 
 struct C1Output

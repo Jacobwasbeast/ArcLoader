@@ -2805,6 +2805,8 @@ void compileMethod(Compiler& c, Method* m)
         g.c = &c;
         g.m = m;
         g.emit = true;
+        if (c.diagnostics)
+            c.diagnostics->unavailable(m);
         Text what;
         what.add("runtime method missing on Wii U: ");
         what.add(fullName(m->owner));

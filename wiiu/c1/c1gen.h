@@ -108,8 +108,15 @@ struct Runtime
     uint32_t rtObject;
 };
 
+struct Diagnostics
+{
+    virtual void reference(Method* caller, Method* callee) = 0;
+    virtual void unavailable(Method* method) = 0;
+};
+
 struct Compiler
 {
+    Diagnostics* diagnostics;
     World* w;
     Out out;
     Runtime rt;

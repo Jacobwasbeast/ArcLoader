@@ -21,8 +21,8 @@ static uint32_t helperAddr(const char* name)
 uint32_t methodCallAddr(Compiler& c, Method* m, bool* viaC1)
 {
     *viaC1 = false;
-    if (!m->replace && m->known && m->known->addr && (m->known->flags & (mmCode | mmRtNative | mmStub)))
-        return m->known->addr;
+    if (uint32_t address = c.precompiled(m))
+        return address;
     if (m->cafeEntry && !(m->known && m->known->addr && (m->known->flags & mmCode)))
     {
         uint32_t* entry = (uint32_t*)c.w->map.runtime.get(m->cafeEntry);
