@@ -62,6 +62,22 @@ Run `dotnet build -c Release`. The SDK checks dependencies, injection targets an
 
 Use `main` for shared behavior, `client` with `IClientModInitializer` for rendering and input, and `server` with `IDedicatedServerModInitializer` for dedicated startup. Client builds include an integrated server. Set `ArcSide` to `server` to check against the dedicated assemblies.
 
+## Checking a library release
+
+Keep the previously released mod folder separate from your build output. Set `ArcPreviousMod` to its
+path to check public signatures on each SDK build, or compare two built mod folders directly.
+
+```sh
+dotnet build -c Release -p:ArcPreviousMod="/path/to/released-mod"
+dotnet "$ArcSdk/../ArcLoader.dll" --compare-api "/path/to/released-mod" "/path/to/candidate"
+```
+
+Both folders need an `arc.mod.json`, the same mod ID and the declared DLL. The report lists additions
+and removals for public and protected types, members, parameter names, constants, interfaces and
+generic constraints. It skips mixin classes. ARC015 fails the check if the version went backwards
+or public signatures changed without a version increase. ARC016 warns about removed signatures.
+Check behavior separately by running a consuming mod.
+
 ## Checking a mixin across game updates
 
 ArcLoader 0.3 supports `MinMatches`, `MaxMatches` and `ExpectedMatches` on `Inject` and `Redirect`.

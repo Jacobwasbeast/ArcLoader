@@ -21,6 +21,7 @@ public static class Program
 
     private static void Usage()
     {
+        Console.Error.WriteLine("       ArcLoader --compare-api <released mod folder> <candidate mod folder>");
         Console.Error.WriteLine(
             "usage: ArcLoader --game <folder> [--server] [--mods <folder>] [--dump <folder>] [-- game arguments]");
         Console.Error.WriteLine(
@@ -87,6 +88,9 @@ public static class Program
 
     public static int Main(string[] args)
     {
+        if (args.Length == 3 && args[0] == "--compare-api")
+            return ApiComparison.Run(args[1], args[2]);
+
         ModLoader.SetLog(new ConsoleSink());
         string gameDir = null;
         string modsDir = null;

@@ -20,6 +20,7 @@
       <_ArcDesktopMods Include="$(ArcApiPath)" Condition="'$(ArcUseApi)' == 'true'" />
     </ItemGroup>
     <Exec Command="$(_ArcHost) --check --game &quot;$(ArcGameDir)&quot; $(_ArcServer) @(_ArcDesktopMods->'--mod &quot;%(FullPath)/.&quot;', ' ')" />
+    <Exec Condition="'$(ArcPreviousMod)' != ''" Command="$(_ArcHost) --compare-api &quot;$(ArcPreviousMod)/.&quot; &quot;$(TargetDir).&quot;" />
     <Exec Condition="'$(ArcWiiUTarget)' != ''" Command="$(_ArcHost) --check-wiiu &quot;$(ArcWiiUTarget)&quot; $(_ArcCompiler) @(_ArcMods->'--mod &quot;%(FullPath)/.&quot;', ' ')" />
   </Target>
 </Project>
