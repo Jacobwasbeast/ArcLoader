@@ -16,6 +16,8 @@ public sealed class SigType
     public uint[] Mods { get; private set; }
     public bool[] ModRequired { get; private set; }
 
+    public bool IsVoid => Kind == SigKind.Prim && Element == 0x01;
+
     public static SigType Prim(byte element)
     {
         return new SigType { Kind = SigKind.Prim, Element = element };
