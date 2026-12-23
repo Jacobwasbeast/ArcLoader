@@ -167,7 +167,10 @@ internal static class WiiUTarget
             List<string> modIds = new List<string>();
             for (int i = 0; i < wovenMods.Count; ++i)
             {
-                File.WriteAllBytes(dump + ".mod" + i, wovenMods[i].Assembly);
+                string module = dump + ".mod" + i;
+                File.WriteAllBytes(module, wovenMods[i].Assembly);
+                if (explicitMods != null)
+                    ModSymbols.WriteLocations(wovenMods[i], module + ".lines");
                 modIds.Add(wovenMods[i].Manifest.Id);
             }
 

@@ -2694,6 +2694,8 @@ static void run(G& g)
         uint32_t next = operandAt + operandSize(op, g.body.il, operandAt);
         g.tempUsed = 0;
         bool wasConstrained = g.constrained != 0;
+        if (g.c->diagnostics)
+            g.c->diagnostics->instruction = at;
         stepOp(g, at, op, operandAt, next);
         if (g.endianSwap && g.endianSwap[at] && !g.dead)
             emitEndianSwap(g, (Prim)g.endianSwap[at]);

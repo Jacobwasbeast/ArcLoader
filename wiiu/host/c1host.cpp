@@ -197,7 +197,7 @@ int main(int argc, char** argv)
     in.memorySize = memorySize;
     in.ticks = ticksNow;
     in.trace = traceStage;
-    CallDiagnostics diagnostics(ids);
+    CallDiagnostics diagnostics(ids, woven);
     in.diagnostics = &diagnostics;
     FILE* f = check ? nullptr : fopen(argv[4], "wb");
     if (!check && !f)

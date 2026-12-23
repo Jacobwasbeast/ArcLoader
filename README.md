@@ -68,7 +68,7 @@ Set `ArcWiiUTarget` to the staged `arc` folder from the Wii U build you support.
 dotnet build -c Release -p:ArcWiiUTarget=/path/to/arc
 ```
 
-The build weaves against the bundled API and runs C1. ARC001 identifies a call that can stop the game if executed. Follow the printed call path to the mod method. Shared target dependencies also have a path from game code. ARC002 means compilation failed. ARC003 means the target or tooling could not be used. Test the result in strict Cemu, including the first use of each feature.
+The build weaves against the bundled API and runs C1. ARC001 identifies a call that can stop the game if executed. Keep the matching portable PDB beside your DLL or embed it to get the C# file, line and column in build output. The call path identifies the mod method even without symbols. Shared target dependencies also have a path from game code. ARC002 means compilation failed. ARC003 means the target or tooling could not be used. Test the result in strict Cemu, including the first use of each feature.
 
 ## Manifest rules
 
