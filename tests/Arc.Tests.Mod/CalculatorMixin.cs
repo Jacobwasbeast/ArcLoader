@@ -30,6 +30,9 @@ public static class CalculatorMixin
     }
 
     [Inject("Classify", At.Return, Ordinal = 1, MinMatches = 3, MaxMatches = 3)]
+    [Inject("Classify(long)", At.Return)]
+    [Inject("LegacyClassify", At.Return)]
+    [InjectionGroup("classification", MaxMatches = 1)]
     public static void ClassifyMiddle(Calculator self, int x, ref CallbackInfo ci, ref int result)
     {
         Record.Events.Add("middle return " + result);

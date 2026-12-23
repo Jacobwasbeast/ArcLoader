@@ -122,7 +122,7 @@ internal sealed class TargetResolver
         return h.Return.IsVoid;
     }
 
-    public uint ResolveTarget(Injection inj)
+    public uint? ResolveTarget(Injection inj)
     {
         TypeInfo type = _game.FindType(inj.TargetType);
         if (type == null)
@@ -143,7 +143,12 @@ internal sealed class TargetResolver
             if (_game.MethodName(row) == name)
                 named.Add(row);
         if (named.Count == 0)
+        {
+            if (inj.OptionalTarget)
+                return null;
             throw new WeaveException("method " + name + " is not on " + type.FullName);
+        }
+
         List<uint> chosen = new List<uint>();
         if (sig != null)
         {
@@ -161,7 +166,12 @@ internal sealed class TargetResolver
         }
 
         if (chosen.Count == 0)
-            throw new WeaveException("no overload of " + type.FullName + "::" + name + " matches the handler");
+        {
+            if (sig != null && inj.OptionalTarget)
+                return null;
+            throw new WeaveException("no overload of " + type.FullName + "::" + inj.Method + " matches the handler");
+        }
+
         if (chosen.Count > 1)
             throw new WeaveException(type.FullName + "::" + name + " is overloaded; give its parameters, such as \"" +
                                      name + "(int)\"");

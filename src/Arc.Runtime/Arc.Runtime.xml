@@ -90,6 +90,21 @@
     <member name="T:Arc.InjectAttribute">
       <summary>Invoke a handler at a selected point in the target method. Include parameter types for overloads.</summary>
     </member>
+    <member name="T:Arc.InjectionGroupAttribute">
+      <summary>Require a total number of selected sites across alternative Inject and Redirect handlers in one mixin class.</summary>
+    </member>
+    <member name="M:Arc.InjectionGroupAttribute.#ctor(System.String)">
+      <summary>Group all hooks on this handler with others of the same group name in this mixin. Each individual hook is optional unless it sets MinMatches.</summary>
+    </member>
+    <member name="P:Arc.InjectionGroupAttribute.Name">
+      <summary>Group name local to this mixin class.</summary>
+    </member>
+    <member name="P:Arc.InjectionGroupAttribute.MinMatches">
+      <summary>Minimum total number of selected sites after ordinal selection. Defaults to one.</summary>
+    </member>
+    <member name="P:Arc.InjectionGroupAttribute.MaxMatches">
+      <summary>Maximum total number of selected sites. Set one to reject overlapping alternatives.</summary>
+    </member>
     <member name="P:Arc.InjectAttribute.Ordinal">
       <summary>Zero-based occurrence of the matching site. A negative value selects all matches.</summary>
     </member>

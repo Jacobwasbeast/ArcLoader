@@ -2,5 +2,5 @@ namespace Arc.Loader;
 
 public static class ArcVersion
 {
-    public const string Value = "0.8.1";
+    public const string Value = "0.9.0";
 }

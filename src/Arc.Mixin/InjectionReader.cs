@@ -66,12 +66,21 @@ internal static class InjectionReader
                 continue;
             }
 
+            Dictionary<string, HookGroup> groups = null;
             for (uint row = type.MethodStart; row < type.MethodEnd; ++row)
             {
+                int first = injections.Count;
+                HookGroup group = null;
                 List<CustomAttr> mattrs = m.AttributesOf(Token.Make(TableId.MethodDef, row));
                 for (int a = 0; a < mattrs.Count; ++a)
                 {
                     string name = m.AttributeTypeName(mattrs[a]);
+                    if (name == "Arc.InjectionGroupAttribute")
+                    {
+                        group = HookGroup.Read(ref groups, mod.Id + ": " + type.FullName, AttributeArgs.Read(m, mattrs[a]), errors);
+                        continue;
+                    }
+
                     Injection inj = null;
                     if (name == "Arc.InjectAttribute")
                     {
@@ -113,6 +122,17 @@ internal static class InjectionReader
                     inj.TargetAssembly = targetAssembly;
                     inj.WhenUsed = whenUsed;
                     injections.Add(inj);
+                }
+
+                if (group == null)
+                    continue;
+                if (first == injections.Count)
+                    errors.Add(mod.Id + ": " + m.MethodKey(row) + ": an injection group requires Inject or Redirect");
+                for (int j = first; j < injections.Count; ++j)
+                {
+                    if (injections[j].Kind == InjectionKind.Overwrite)
+                        errors.Add(injections[j].Where + ": overwrites cannot belong to an injection group");
+                    injections[j].Group = group;
                 }
             }
         }

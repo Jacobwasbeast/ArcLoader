@@ -76,6 +76,24 @@ public sealed class WeaveErrorTests
         Assert.Contains(result.Errors, e => e.Contains("broken-widget:") && e.Contains("Widget::Record") && e.Contains("int"));
     }
 
+    [Theory]
+    [InlineData("missing", "selected 0, minimum is 1")]
+    [InlineData("duplicate", "selected 2, maximum is 1")]
+    public void GroupsCountSelectedSitesAcrossHandlers(string name, string reason)
+    {
+        var weaver = new Weaver(Load("Arc.Tests.Target"));
+        weaver.AddMod("alternatives", Load("Arc.Tests.SplitErrors"));
+        weaver.ClaimOnly(hook => hook.GroupName == name);
+        WeaveResult result = weaver.Weave();
+
+        string error = Assert.Single(result.Errors);
+        Assert.Contains("alternatives:", error);
+        Assert.Contains("injection group " + name, error);
+        Assert.Contains(reason, error);
+        Assert.Contains(name == "missing" ? "method entry" : "return ordinal 1", error);
+        Assert.Null(result.Image);
+    }
+
     [Fact]
     public void ManifestErrorsAreReported()
     {

@@ -87,7 +87,16 @@ public sealed class Weaver
                     throw new WeaveException("handler must be static");
                 if ((mm & 7) != 6)
                     throw new WeaveException("handler must be public");
-                inj.TargetMethod = resolver.ResolveTarget(inj);
+                inj.ValidateSelector();
+                uint? target = resolver.ResolveTarget(inj);
+                if (!target.HasValue)
+                {
+                    inj.CheckMatches(0);
+                    result.Injections.Add(inj);
+                    continue;
+                }
+
+                inj.TargetMethod = target.Value;
                 if (!byTarget.TryGetValue(inj.TargetMethod, out List<Injection> list))
                 {
                     list = new List<Injection>();
@@ -123,6 +132,9 @@ public sealed class Weaver
                 result.Errors.Add(_game.MethodKey(target) + ": " + e.Message);
             }
         }
+
+        if (result.Ok)
+            HookGroup.Validate(result.Injections, result.Errors);
 
         if (_bootstrap != null)
         {

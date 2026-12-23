@@ -6,6 +6,7 @@ namespace Arc.Tests.Mod;
 [WhenUsed(typeof(Hub), nameof(Hub.Ignored))]
 public static class GateIgnoredMixin
 {
+    [InjectionGroup("classification", MaxMatches = 1)]
     [Inject("Other", At.Return)]
     public static void Other(Gate self, ref CallbackInfo ci, ref int result)
     {

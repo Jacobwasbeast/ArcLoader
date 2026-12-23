@@ -206,6 +206,33 @@ references any member of the class. Use `[WhenUsed(typeof(MyEvents), nameof(MyEv
 to limit it to one member. These forms require ArcLoader 0.3. An existing string selector
 such as `[WhenUsed("Example.MyEvents::Tick")]` also works.
 
+### Supporting alternative hooks
+
+Use `[InjectionGroup]` when different game builds offer different places for
+the same callback. Require `"arcloader": ">=0.9.0"` in your manifest. This
+example accepts exactly one matching call in `Run`.
+
+```csharp
+[InjectionGroup("note", MaxMatches = 1)]
+[Inject("Run", At.Invoke, Target = "Helper::Note")]
+[Inject("Run", At.Invoke, Target = "Helper::Record")]
+public static void BeforeNote(object instance, ref CallbackInfo ci)
+{
+    Log.Info("example", "Writing a note");
+}
+```
+
+Use the same group name on separate handlers in one mixin class when the
+signatures differ. Each group needs at least one selected site. A missing
+method or explicit overload contributes zero. An ambiguous method or an
+invalid handler still fails the build. Set an individual hook's `MinMatches`
+to require it even when another alternative succeeds.
+
+Group limits count sites **after** ordinal selection. Each hook checks its
+own limits first. A group accepts the intersection of its declared limits.
+Check every supported game build. ARC014 lists the group's selections when
+the total falls outside its limits.
+
 ## Local builds
 
 For separate installations, set `ArcGameDir` to the game directory, `ArcHostDir` to the loader directory and `ArcApiPath` to the installed API mod directory. Set `ArcUseApi` to `false` for a loader-only mod. Put overrides above the import. Add each extra mod folder with `<ArcModDependency Include="path/to/mod/output" />` in an item group, along with the normal C# project or assembly reference.

@@ -73,6 +73,29 @@ internal static class WiiUTarget
         }
     }
 
+    private static void CheckHookSupport(WeaveResult woven, string loaderVersion)
+    {
+        bool groups = VersionRange.Satisfies(loaderVersion, ">=0.9.0");
+        bool returnOrdinals = VersionRange.Satisfies(loaderVersion, ">=0.8.1");
+        if (groups && returnOrdinals)
+            return;
+
+        var reported = new HashSet<string>();
+        foreach (Injection hook in woven.Injections)
+        {
+            string requirement;
+            if (!groups && hook.GroupName != null)
+                requirement = "injection group " + hook.GroupName + " requires ArcLoader 0.9.0";
+            else if (!returnOrdinals && hook.At == At.Return && hook.Ordinal >= 0)
+                requirement = "a return ordinal requires ArcLoader 0.8.1";
+            else
+                continue;
+            string message = hook.Where + ": " + requirement + " or newer. This Wii U target includes " + loaderVersion + ".";
+            if (reported.Add(message))
+                woven.Errors.Add(message);
+        }
+    }
+
     public static int Weave(string gamePath, string bundledDir, string modsDir, string dump,
         List<string> explicitMods = null)
     {
@@ -123,11 +146,8 @@ internal static class WiiUTarget
             return 3;
         }
 
-        if (woven.Ok && !VersionRange.Satisfies(build.LoaderVersion, ">=0.8.1"))
-            foreach (Injection injection in woven.Injections)
-                if (injection.At == At.Return && injection.Ordinal >= 0)
-                    woven.Errors.Add(injection.Where + ": a return ordinal requires ArcLoader 0.8.1 or newer. " +
-                                     "This Wii U target includes " + build.LoaderVersion + ".");
+        if (woven.Ok)
+            CheckHookSupport(woven, build.LoaderVersion);
 
         for (int i = 0; i < woven.Errors.Count; ++i)
             Console.Error.WriteLine("ArcLoader : error ARC014: " + woven.Errors[i]);
