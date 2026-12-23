@@ -135,3 +135,22 @@ ARC001 identifies a call that can stop the game if executed. Keep the matching p
 - A range such as `>=0.2.0 <0.3.0` requires both conditions. Use an array of ranges or `||` for alternatives. Partial wildcards such as `1.2.*` match that series.
 - `environment` selects `*`, `client` or `server`. Use `platforms` to limit the supported platforms.
 - Give each assembly a unique file name and use stable mod IDs. Load executable mods only from sources you trust.
+
+### Targeting a specific game build
+
+Use dependency ranges for the loader and API. If your mod relies on game methods unique to
+particular builds, add the exact IDs shown by the game to your manifest. Append
+`-modified` for a build marked modified. Include the minimum loader version so older
+installations also stop before loading the mod.
+
+```json
+{
+  "id": "build-specific",
+  "version": "1.0.0",
+  "gameBuilds": ["405d0900", "405d0900-modified"],
+  "depends": { "arcloader": ">=0.4.0" }
+}
+```
+
+Omit `gameBuilds` to allow any game build. The desktop checker reads the supplied game
+assembly. For a Wii U check, it reads the version embedded in the console target.

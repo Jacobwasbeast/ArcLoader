@@ -59,6 +59,36 @@ public sealed class ManifestTests
         Assert.Contains(error, failure.Message);
     }
 
+    [Theory]
+    [InlineData("fe5302aa", true)]
+    [InlineData("fe5302aa-modified", false)]
+    [InlineData("c8123410-modified", true)]
+    [InlineData("fe5302", false)]
+    [InlineData(null, false)]
+    public void ChecksTheGameBuildBeforeSelectingMods(string build, bool accepted)
+    {
+        ModEntry mod = new ModEntry
+        {
+            Manifest = Manifest.Parse("""
+                {"id":"probe","version":"1.0.0","gameBuilds":["fe5302aa","c8123410-modified"]}
+                """, "probe/arc.mod.json"),
+            Folder = "probe"
+        };
+        LoadPlan plan = Planner.Plan(new List<ModEntry>(), new List<ModEntry> { mod }, "pc",
+            new List<string>(), gameBuild: build);
+        Assert.Equal(accepted, plan.Ok);
+        if (accepted)
+            Assert.Same(mod, Assert.Single(plan.Mods));
+        else
+        {
+            Assert.Empty(plan.Mods);
+            string message = Assert.Single(plan.Errors);
+            Assert.Contains("probe", message);
+            Assert.Contains("fe5302aa", message);
+            Assert.Contains(build ?? "no build ID", message);
+        }
+    }
+
     [Fact]
     public void AcceptsDataOnlyModsAndExtensionMetadata()
     {

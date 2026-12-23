@@ -219,7 +219,18 @@ public static class Program
         List<ModEntry> found = check
             ? Discovery.ReadMods(new DiskFiles(), mods, scanErrors)
             : Discovery.Scan(new DiskFiles(), modsDir, scanErrors);
-        LoadPlan plan = Planner.Plan(builtIn, found, "pc", scanErrors, server);
+        TargetBuild build;
+        try
+        {
+            build = TargetBuild.Read(games[Array.IndexOf(names, "ConsolesForever.Common")]);
+        }
+        catch (BadImageFormatException ex)
+        {
+            Console.Error.WriteLine("ArcLoader : error ARC004: Cannot read ConsolesForever.Common.dll in " +
+                                    gameDir + ". " + ex.Message);
+            return 2;
+        }
+        LoadPlan plan = Planner.Plan(builtIn, found, "pc", scanErrors, server, build.GameId);
         ReportPlan(plan);
         if (!plan.Ok)
             return 3;

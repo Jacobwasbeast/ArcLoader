@@ -6,6 +6,7 @@ using System.Text;
 using Arc.Loader;
 using Arc.Metadata;
 using Arc.Mixin;
+using ConsolesForever.Core;
 
 namespace Arc.Host.WiiU;
 
@@ -90,7 +91,8 @@ public static unsafe class Prepare
                 aliases.Add(Path.GetFileNameWithoutExtension(bundled[i].Manifest.Assembly));
         }
         List<ModEntry> found = Discovery.Scan(new DiskFiles(), modsDir, scanErrors);
-        LoadPlan plan = Planner.Plan(builtIn, found, "wiiu", scanErrors);
+        LoadPlan plan = Planner.Plan(builtIn, found, "wiiu", scanErrors,
+            gameBuild: GameBuild.Id(BuildInfo.LCE_BUILD_COMMIT, BuildInfo.LCE_BUILD_DIRTY));
         for (int i = 0; i < plan.Warnings.Count; ++i)
             Say(1, plan.Warnings[i]);
         if (!plan.Ok)

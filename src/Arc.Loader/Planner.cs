@@ -5,7 +5,7 @@ namespace Arc.Loader;
 public static class Planner
 {
     public static LoadPlan Plan(List<ModEntry> builtIn, List<ModEntry> found, string platform, List<string> scanErrors,
-        bool dedicatedServer = false)
+        bool dedicatedServer = false, string gameBuild = null)
     {
         LoadPlan plan = new LoadPlan();
         plan.Errors.AddRange(scanErrors);
@@ -35,6 +35,12 @@ public static class Planner
                 plan.Errors.Add(e.Manifest.Id + " does not support the " + platform + " platform");
                 continue;
             }
+
+            List<string> builds = e.Manifest.GameBuilds;
+            if (builds.Count != 0 && !builds.Contains(gameBuild))
+                plan.Errors.Add(e.Manifest.Id + " needs Consoles Forever build " + string.Join(" or ", builds) +
+                                (string.IsNullOrEmpty(gameBuild) ? ", but the game has no build ID" :
+                                    ", but " + gameBuild + " is installed"));
 
             byId[e.Manifest.Id] = e;
         }

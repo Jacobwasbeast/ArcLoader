@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Reflection.Metadata;
-using System.Reflection.PortableExecutable;
 using Arc.Loader;
 using Arc.Mixin;
 
@@ -16,38 +14,6 @@ internal static class WiiUTarget
         "ConsolesForever.Common", "ConsolesForever.Server", "ConsolesForever", "ConsolesForever.Platform.WiiU",
         "Arc.Runtime", "Arc.Game"
     };
-
-    private static string LoaderVersion(byte[] game)
-    {
-        using MemoryStream stream = new MemoryStream(game, false);
-        using PEReader image = new PEReader(stream);
-        MetadataReader reader = image.GetMetadataReader();
-        foreach (TypeDefinitionHandle handle in reader.TypeDefinitions)
-        {
-            TypeDefinition type = reader.GetTypeDefinition(handle);
-            if (!reader.StringComparer.Equals(type.Name, nameof(ArcVersion)) ||
-                !reader.StringComparer.Equals(type.Namespace, typeof(ArcVersion).Namespace))
-                continue;
-
-            foreach (FieldDefinitionHandle fieldHandle in type.GetFields())
-            {
-                FieldDefinition field = reader.GetFieldDefinition(fieldHandle);
-                if (!reader.StringComparer.Equals(field.Name, nameof(ArcVersion.Value)) ||
-                    field.GetDefaultValue().IsNil)
-                    continue;
-                Constant value = reader.GetConstant(field.GetDefaultValue());
-                if (value.TypeCode == ConstantTypeCode.String)
-                {
-                    BlobReader bytes = reader.GetBlobReader(value.Value);
-                    string version = bytes.ReadUTF16(bytes.Length);
-                    if (SemVer.TryParse(version, out _))
-                        return version;
-                }
-            }
-        }
-
-        throw new LoadException("The Wii U assembly has no readable ArcLoader version");
-    }
 
     public static int Check(string target, List<string> mods, string compiler)
     {
@@ -103,12 +69,15 @@ internal static class WiiUTarget
         List<string> explicitMods = null)
     {
         byte[] game = File.ReadAllBytes(gamePath);
+        TargetBuild build = TargetBuild.Read(game);
+        if (!SemVer.TryParse(build.LoaderVersion, out _))
+            throw new LoadException("The Wii U assembly has no readable ArcLoader version");
         List<string> scanErrors = new List<string>();
         List<ModEntry> builtIn = new List<ModEntry>
         {
             new ModEntry
             {
-                Manifest = Program.LoaderManifest(null, LoaderVersion(game)), Folder = "builtin", BuiltIn = true
+                Manifest = Program.LoaderManifest(null, build.LoaderVersion), Folder = "builtin", BuiltIn = true
             }
         };
         List<string> aliases = new List<string>(s_bundledAliases);
@@ -128,7 +97,7 @@ internal static class WiiUTarget
         List<ModEntry> found = explicitMods == null
             ? Discovery.Scan(files, Path.GetFullPath(modsDir ?? "mods").Replace('\\', '/'), scanErrors)
             : Discovery.ReadMods(files, explicitMods, scanErrors);
-        LoadPlan plan = Planner.Plan(builtIn, found, "wiiu", scanErrors);
+        LoadPlan plan = Planner.Plan(builtIn, found, "wiiu", scanErrors, gameBuild: build.GameId);
         Program.ReportPlan(plan);
         if (!plan.Ok)
             return 3;

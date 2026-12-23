@@ -15,6 +15,7 @@ public sealed class Manifest
     public List<KeyValuePair<string, string>> Entrypoints { get; } = new List<KeyValuePair<string, string>>();
     public List<ModDependency> Depends { get; } = new List<ModDependency>();
     public List<string> Platforms { get; } = new List<string>();
+    public List<string> GameBuilds { get; } = new List<string>();
 
     public static Manifest Parse(string text, string where)
     {
@@ -63,19 +64,8 @@ public sealed class Manifest
         AddDeps(m, obj, "recommends", DependencyKind.Recommended, where);
         AddDeps(m, obj, "conflicts", DependencyKind.Conflict, where);
         AddDeps(m, obj, "breaks", DependencyKind.Breaks, where);
-        if (Take(obj, "platforms", where, out object p))
-        {
-            if (!(p is List<object> list) || list.Count == 0)
-                throw new LoadException(where + ": platforms must be a nonempty list");
-            for (int i = 0; i < list.Count; ++i)
-            {
-                string platform = list[i] as string;
-                if (!ValidId(platform) || m.Platforms.Contains(platform))
-                    throw new LoadException(where + ": platforms[" + i + "] must be a unique platform ID");
-                m.Platforms.Add(platform);
-            }
-        }
-
+        ReadIds(obj, "platforms", where, m.Platforms);
+        ReadIds(obj, "gameBuilds", where, m.GameBuilds);
         foreach (string key in obj.Keys)
             throw new LoadException(where + ": unknown field '" + key + "'. Put extension metadata in custom.");
         if (m.Entrypoints.Count != 0 && m.Assembly == null)
@@ -96,6 +86,21 @@ public sealed class Manifest
             throw new LoadException(where + ": " + key + " cannot be null");
         fields.Remove(key);
         return true;
+    }
+
+    private static void ReadIds(Dictionary<string, object> fields, string key, string where, List<string> ids)
+    {
+        if (!Take(fields, key, where, out object value))
+            return;
+        if (!(value is List<object> list) || list.Count == 0)
+            throw new LoadException(where + ": " + key + " must be a nonempty list");
+        for (int i = 0; i < list.Count; ++i)
+        {
+            string id = list[i] as string;
+            if (!ValidId(id) || ids.Contains(id))
+                throw new LoadException(where + ": " + key + "[" + i + "] must be a unique ID");
+            ids.Add(id);
+        }
     }
 
     private static void AddAuthors(Manifest m, Dictionary<string, object> obj, string where)
