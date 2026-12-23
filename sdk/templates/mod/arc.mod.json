@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "arc-starter",
+  "name": "ArcStarter",
+  "version": "1.0.0",
+  "assembly": "ArcStarter.dll",
+  "entrypoints": { "main": ["ArcStarter.Mod"] },
+  "depends": { "arcloader": ">=0.3.0", "arc-api": ">=0.8.0" }
+}

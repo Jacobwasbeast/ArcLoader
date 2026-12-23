@@ -196,6 +196,11 @@ public static class Program
         ModLoader.SetPaths(runDir.Replace('\\', '/'), Path.Combine(runDir, "config").Replace('\\', '/'));
 
         string loaderPath = Path.Combine(AppContext.BaseDirectory, "builtin", "Arc.Game.dll");
+        if (!File.Exists(loaderPath))
+        {
+            Console.Error.WriteLine("ArcLoader : error ARC004: Missing " + loaderPath + ". Restore the complete loader folder.");
+            return 2;
+        }
         List<ModEntry> builtIn = new List<ModEntry>
         {
             new ModEntry

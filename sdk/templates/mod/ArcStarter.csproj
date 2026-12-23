@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ArcStarter</AssemblyName>
+  </PropertyGroup>
+  <Import Project="$(ArcSdk)/Arc.Mod.props" />
+</Project>

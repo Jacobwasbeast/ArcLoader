@@ -13,13 +13,16 @@
   <ItemGroup>
     <ProjectReference Include="..\Arc.Loader\Arc.Loader.csproj" />
     <ProjectReference Include="..\Arc.Runtime\Arc.Runtime.csproj" />
-    <ProjectReference Include="..\Arc.Game\Arc.Game.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\Arc.Game\Arc.Game.csproj" ReferenceOutputAssembly="false" OutputItemType="ArcGameAssembly" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="../Arc.Game/assets/**/*" Link="builtin/assets/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../sdk/templates/**/*" Exclude="../../sdk/templates/**/bin/**;../../sdk/templates/**/obj/**" Link="sdk/templates/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../sdk/Arc.Mod.*" Link="sdk/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
-  <Target Name="ArcCopyBuiltin" AfterTargets="Build">
-    <Copy SourceFiles="..\Arc.Game\bin\$(Configuration)\net10.0\Arc.Game.dll" DestinationFolder="$(OutDir)builtin" />
-    <Copy SourceFiles="..\Arc.Game\assets\arcloader\icon.png" DestinationFolder="$(OutDir)builtin\assets\arcloader" />
+  <Target Name="ArcStageBuiltin" AfterTargets="ResolveProjectReferences">
+    <ItemGroup>
+      <ContentWithTargetPath Include="@(ArcGameAssembly)" TargetPath="builtin/Arc.Game.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
   </Target>
 </Project>

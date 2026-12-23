@@ -1,0 +1,22 @@
+{
+  "author": "ArcLoader",
+  "identity": "ArcLoader.Templates.Mod",
+  "name": "ArcLoader mod",
+  "shortName": "arcmod",
+  "classifications": [ "Games", "Mod" ],
+  "sourceName": "ArcStarter",
+  "preferNameDirectory": true,
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "symbols": {
+    "mod-id": {
+      "type": "parameter",
+      "datatype": "string",
+      "isRequired": true,
+      "description": "A stable mod ID using lowercase letters, numbers, hyphens and underscores.",
+      "replaces": "arc-starter"
+    }
+  }
+}

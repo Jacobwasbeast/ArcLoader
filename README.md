@@ -4,6 +4,20 @@
 
 Install the .NET 10 SDK and extract the desktop release. Set `ArcSdk` to the absolute path of `bundled/loaders/ArcLoader/sdk` inside the game folder. Your mod can live anywhere.
 
+Install the project template from that folder. In PowerShell, use `"$env:ArcSdk/templates"`
+for the install path.
+
+```sh
+dotnet new install "$ArcSdk/templates"
+dotnet new arcmod -n CopperTools --mod-id copper-tools
+dotnet build CopperTools -c Release
+```
+
+The project includes a manifest and a server-start event listener. Use a stable lowercase mod ID.
+The generated DLL, manifest and resources are in `CopperTools/bin/Release/net10.0`.
+
+### Starting from an existing project
+
 Create `Example.csproj` with these contents.
 
 ```xml
@@ -86,7 +100,12 @@ Set `ArcWiiUTarget` to the staged `arc` folder from the Wii U build you support.
 dotnet build -c Release -p:ArcWiiUTarget=/path/to/arc
 ```
 
-The build weaves against the bundled API and runs C1. ARC001 identifies a call that can stop the game if executed. Keep the matching portable PDB beside your DLL or embed it to get the C# file, line and column in build output. The call path identifies the mod method even without symbols. Shared target dependencies also have a path from game code. ARC002 means compilation failed. ARC003 means the target or tooling could not be used. Test the result in strict Cemu, including the first use of each feature.
+The build weaves against the bundled API and runs C1. A thread-static mod field or a generic
+virtual call can stop compilation. The diagnostic includes the method chain, including calls
+inside library methods such as LINQ projections. Use a normal loop when the projection needs
+an unsupported call.
+
+ARC001 identifies a call that can stop the game if executed. Keep the matching portable PDB beside your DLL or embed it to get the C# file, line and column in build output. The call path identifies the mod method even without symbols. Shared target dependencies also have a path from game code. ARC002 means compilation failed. ARC003 means the target or tooling could not be used. Test the result in strict Cemu, including the first use of each feature.
 
 ## Manifest rules
 
