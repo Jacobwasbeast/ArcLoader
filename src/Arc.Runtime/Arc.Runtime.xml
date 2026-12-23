@@ -25,7 +25,7 @@
       <summary>Check whether a mod ID is present before using an optional integration.</summary>
     </member>
     <member name="M:Arc.ArcLoader.GetModContainer(System.String)">
-      <summary>Find the installed mod by ID. Returns null when absent.</summary>
+      <summary>Find the installed mod by its own ID or one it provides. Returns null when absent.</summary>
     </member>
     <member name="M:Arc.ArcLoader.GetEntrypoints``1(System.String)">
       <summary>Collect instances registered for a key that implement the requested contract, in load order.</summary>
@@ -59,6 +59,9 @@
     </member>
     <member name="P:Arc.ModMetadata.Id">
       <summary>Stable mod ID used in dependencies. Use this as the namespace for your content.</summary>
+    </member>
+    <member name="P:Arc.ModMetadata.Provides">
+      <summary>Additional IDs resolved to this mod at its installed version. Returns a snapshot.</summary>
     </member>
     <member name="P:Arc.ModMetadata.Name">
       <summary>Display name. Defaults to the mod ID.</summary>

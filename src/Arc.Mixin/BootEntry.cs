@@ -12,6 +12,7 @@ public sealed class BootEntry
     public string Folder { get; init; }
     public string Authors { get; init; }
     public string Icon { get; init; }
+    public List<string> Provides { get; init; } = new List<string>();
     public string Depends { get; init; }
     public List<KeyValuePair<string, string>> Entrypoints { get; init; } = new List<KeyValuePair<string, string>>();
     public Image Assembly { get; init; }

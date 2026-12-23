@@ -43,6 +43,9 @@ public sealed class ManifestTests
     [InlineData("\"depends\":{\"api\":\"*\",\"api\":\"1\"}", "api")]
     [InlineData("\"depends\":null", "depends")]
     [InlineData("\"depends\":{\"api\":[]}", "depends.api")]
+    [InlineData("\"provides\":[\"demo\"]", "provides")]
+    [InlineData("\"provides\":[\"storage\",\"storage\"]", "provides[1]")]
+    [InlineData("\"provides\":[\"A\"]", "provides[0]")]
     [InlineData("\"platforms\":[]", "platforms")]
     [InlineData("\"platforms\":[\"pc\",\"pc\"]", "platforms[1]")]
     [InlineData("\"entrypoints\":{\"\":[\"A\"]}", "entrypoints")]
@@ -171,6 +174,35 @@ public sealed class ManifestTests
                 Folder = "bravo"
             });
         return Planner.Plan(new List<ModEntry>(), installed, "pc", new List<string>());
+    }
+
+    [Fact]
+    public void LoadsTheProviderOnceBeforeConsumersOfItsAliases()
+    {
+        LoadPlan plan = Install("\"depends\":{\"storage\":\">=2\",\"other\":\"*\",\"bravo\":\"*\"}", "2.1.0",
+            ",\"provides\":[\"storage\",\"other\"]");
+        Assert.True(plan.Ok);
+        Assert.Equal(new[] { "bravo", "alpha" }, plan.Mods.ConvertAll(entry => entry.Manifest.Id));
+    }
+
+    [Theory]
+    [InlineData("\"depends\":{\"storage\":\">=2\"}", "provided by bravo")]
+    [InlineData("\"breaks\":{\"storage\":\"1.x\"}", "provided by bravo")]
+    [InlineData("\"provides\":[\"storage\"]", "claimed by both alpha")]
+    [InlineData("\"provides\":[\"bravo\"]", "claimed by both bravo")]
+    public void ReportsTheOwnerOfAnIncompatibleOrAmbiguousAlias(string rule, string failure)
+    {
+        LoadPlan plan = Install(rule, "1.2.0", ",\"provides\":[\"storage\"]");
+        Assert.Contains(failure, Assert.Single(plan.Errors));
+        Assert.Empty(plan.Mods);
+    }
+
+    [Fact]
+    public void ReportsCyclesWithTheNamesOfTheInstalledMods()
+    {
+        LoadPlan plan = Install("\"depends\":{\"storage\":\"*\"}", "1.0.0",
+            ",\"provides\":[\"storage\"],\"depends\":{\"alpha\":\"*\"}");
+        Assert.Contains("alpha -> bravo -> alpha", Assert.Single(plan.Errors));
     }
 
     [Fact]

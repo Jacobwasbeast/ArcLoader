@@ -45,12 +45,6 @@ public static class Planner
             byId[e.Manifest.Id] = e;
         }
 
-        foreach (ModEntry entry in byId.Values)
-            for (int d = 0; d < entry.Manifest.Depends.Count; ++d)
-                CheckDependency(entry.Manifest.Id, entry.Manifest.Depends[d], byId, plan);
-        if (!plan.Ok)
-            return plan;
-        Dictionary<string, int> state = new Dictionary<string, int>();
         List<string> ids = new List<string>(byId.Keys);
         ids.Sort((a, b) =>
         {
@@ -59,6 +53,33 @@ public static class Planner
                 return ba ? -1 : 1;
             return string.CompareOrdinal(a, b);
         });
+        for (int i = 0; i < ids.Count; ++i)
+        {
+            ModEntry provider = byId[ids[i]];
+            List<string> provided = provider.Manifest.Provides;
+            for (int j = 0; j < provided.Count; ++j)
+            {
+                string id = provided[j];
+                if (byId.TryGetValue(id, out ModEntry other))
+                    plan.Errors.Add("mod id " + id + " is claimed by both " + other.Manifest.Id + " (" +
+                                    other.Folder + ") and " + provider.Manifest.Id + " (" + provider.Folder + ")");
+                else
+                    byId.Add(id, provider);
+            }
+        }
+
+        if (!plan.Ok)
+            return plan;
+        for (int i = 0; i < ids.Count; ++i)
+        {
+            Manifest manifest = byId[ids[i]].Manifest;
+            for (int d = 0; d < manifest.Depends.Count; ++d)
+                CheckDependency(manifest.Id, manifest.Depends[d], byId, plan);
+        }
+
+        if (!plan.Ok)
+            return plan;
+        Dictionary<string, int> state = new Dictionary<string, int>();
         for (int i = 0; i < ids.Count; ++i)
             Visit(ids[i], byId, state, plan, new List<string>());
         for (int i = 0; i < plan.Mods.Count; ++i)
@@ -71,6 +92,8 @@ public static class Planner
     {
         string requirement = dependency.ModId + " " + dependency.Range;
         bool installed = mods.TryGetValue(dependency.ModId, out ModEntry target);
+        if (installed && target.Manifest.Id != dependency.ModId)
+            requirement += " (provided by " + target.Manifest.Id + ")";
         bool matches = installed && VersionRange.Satisfies(target.Manifest.Version, dependency.Range);
         if (dependency.Kind == DependencyKind.Conflict || dependency.Kind == DependencyKind.Breaks)
         {
@@ -110,7 +133,7 @@ public static class Planner
         List<string> deps = new List<string>();
         for (int d = 0; d < e.Manifest.Depends.Count; ++d)
             if (e.Manifest.Depends[d].Kind == DependencyKind.Required)
-                deps.Add(e.Manifest.Depends[d].ModId);
+                deps.Add(byId[e.Manifest.Depends[d].ModId].Manifest.Id);
         deps.Sort(string.CompareOrdinal);
         for (int d = 0; d < deps.Count; ++d)
             Visit(deps[d], byId, state, plan, path);

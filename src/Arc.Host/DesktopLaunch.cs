@@ -200,6 +200,8 @@ internal sealed class DesktopLaunch
             Manifest m = e.Manifest;
             ModLoader.Register(m.Id, m.Name, m.Version, m.Description, e.Folder, string.Join("\n", m.Authors), m.Icon,
                 ModDependency.Encode(m.Depends));
+            for (int p = 0; p < m.Provides.Count; ++p)
+                ModLoader.Provide(m.Id, m.Provides[p]);
         }
 
         for (int i = 0; i < plan.Mods.Count; ++i)

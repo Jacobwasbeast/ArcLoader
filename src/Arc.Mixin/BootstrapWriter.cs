@@ -30,6 +30,7 @@ internal sealed class BootstrapWriter
             throw new WeaveException("Arc.ModLoader is not part of " + _game.AssemblyName);
         uint boot = 0;
         uint bootEntrypoints = 0;
+        uint provide = 0;
         uint register = 0;
         uint addEntrypoint = 0;
         uint setPaths = 0;
@@ -44,6 +45,8 @@ internal sealed class BootstrapWriter
                 bootEntrypoints = row;
             else if (name == "Register" && count == 8)
                 register = row;
+            else if (name == "Provide" && count == 2)
+                provide = row;
             else if (name == "AddEntrypoint" && count == 3)
                 addEntrypoint = row;
             else if (name == "ConstructingEntrypoint" && count == 3)
@@ -76,6 +79,15 @@ internal sealed class BootstrapWriter
             body.Code.Add(Text(e.Icon ?? ""));
             body.Code.Add(Text(e.Depends ?? ""));
             body.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, register)));
+            if (provide == 0 && e.Provides.Count != 0)
+                throw new WeaveException(e.Id + " provides additional IDs and needs an ArcLoader 0.6 or newer target");
+            for (int p = 0; p < e.Provides.Count; ++p)
+            {
+                body.Code.Add(Text(e.Id));
+                body.Code.Add(Text(e.Provides[p]));
+                body.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, provide)));
+            }
+
             for (int p = 0; p < e.Entrypoints.Count; ++p)
             {
                 if (constructing != 0)

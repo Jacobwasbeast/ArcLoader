@@ -58,6 +58,11 @@ internal static class ModLoader
             new ModMetadata(id, name, version, description, people, icon, ModDependency.Decode(depends)), folder));
     }
 
+    public static void Provide(string id, string alias)
+    {
+        Find(id).Metadata.Provide(alias);
+    }
+
     public static void ConstructingEntrypoint(string id, string key, string typeName)
     {
         ModContainer mod = Find(id);
@@ -94,7 +99,7 @@ internal static class ModLoader
     {
         List<ModContainer> mods = Mods;
         for (int i = 0; i < mods.Count; ++i)
-            if (mods[i].Metadata.Id == id)
+            if (mods[i].Metadata.Matches(id))
                 return mods[i];
         return null;
     }

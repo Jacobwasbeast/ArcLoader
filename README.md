@@ -185,6 +185,10 @@ ARC001 identifies a call that can stop the game if executed. Keep the matching p
 
 ## Manifest rules
 
+- With ArcLoader 0.6 or newer, add `"provides": ["example-storage"]` to satisfy dependencies
+  on another ID at your mod’s version. Each ID must have a single owner. Both IDs resolve
+  to the same container, and the loader runs your entrypoints once. Declare the assembly
+  references your consumers need separately.
 - `depends` requires a compatible version and orders that mod first.
 - `recommends` warns when missing or incompatible. `suggests` warns only for an incompatible installed version.
 - `breaks` rejects a matching installed version. `conflicts` warns.

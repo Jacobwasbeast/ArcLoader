@@ -4,6 +4,7 @@ namespace Arc;
 
 public sealed class ModMetadata
 {
+    private List<string> _provides;
     private readonly List<Person> _authors;
     private readonly List<ModDependency> _dependencies;
 
@@ -26,4 +27,16 @@ public sealed class ModMetadata
     public string IconPath { get; }
     public List<Person> Authors => _authors.GetRange(0, _authors.Count);
     public List<ModDependency> Dependencies => _dependencies.GetRange(0, _dependencies.Count);
+    public List<string> Provides => _provides == null ? new List<string>() : _provides.GetRange(0, _provides.Count);
+
+    internal void Provide(string alias)
+    {
+        _provides ??= new List<string>();
+        _provides.Add(alias);
+    }
+
+    internal bool Matches(string id)
+    {
+        return Id == id || (_provides != null && _provides.Contains(id));
+    }
 }

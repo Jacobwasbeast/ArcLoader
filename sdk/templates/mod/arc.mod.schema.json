@@ -26,6 +26,10 @@
     "assembly": { "$ref": "#/$defs/path", "pattern": "\\.dll$", "description": "DLL relative to this manifest. Omit for a data-only mod." },
     "icon": { "$ref": "#/$defs/path", "pattern": "\\.png$" },
     "environment": { "enum": [ "*", "client", "server" ], "default": "*" },
+    "provides": {
+      "description": "Additional mod IDs satisfied by this mod at its installed version. Requires ArcLoader 0.6.",
+      "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" }
+    },
     "gameBuilds": {
       "description": "Exact game build IDs for version-specific mods. Requires ArcLoader 0.4 or later.",
       "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" }

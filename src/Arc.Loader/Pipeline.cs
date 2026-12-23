@@ -177,6 +177,7 @@ public static class Pipeline
                 Folder = e.Folder,
                 Authors = string.Join("\n", e.Manifest.Authors),
                 Icon = e.Manifest.Icon,
+                Provides = e.Manifest.Provides,
                 Depends = ModDependency.Encode(e.Manifest.Depends),
                 Entrypoints = e.Manifest.Entrypoints,
                 Assembly = image,

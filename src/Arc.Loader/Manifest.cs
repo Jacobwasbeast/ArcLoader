@@ -14,6 +14,7 @@ public sealed class Manifest
     public List<string> Authors { get; } = new List<string>();
     public List<KeyValuePair<string, string>> Entrypoints { get; } = new List<KeyValuePair<string, string>>();
     public List<ModDependency> Depends { get; } = new List<ModDependency>();
+    public List<string> Provides { get; } = new List<string>();
     public List<string> Platforms { get; } = new List<string>();
     public List<string> GameBuilds { get; } = new List<string>();
 
@@ -64,6 +65,9 @@ public sealed class Manifest
         AddDeps(m, obj, "recommends", DependencyKind.Recommended, where);
         AddDeps(m, obj, "conflicts", DependencyKind.Conflict, where);
         AddDeps(m, obj, "breaks", DependencyKind.Breaks, where);
+        ReadIds(obj, "provides", where, m.Provides);
+        if (m.Provides.Contains(id))
+            throw new LoadException(where + ": provides must not repeat the mod's own ID " + id);
         ReadIds(obj, "platforms", where, m.Platforms);
         ReadIds(obj, "gameBuilds", where, m.GameBuilds);
         foreach (string key in obj.Keys)

@@ -79,6 +79,7 @@ internal sealed class LaunchDiagnostics
             mods = _candidates.Select(entry => new
             {
                 entry.Manifest.Id,
+                entry.Manifest.Provides,
                 entry.Manifest.Version,
                 entry.Folder,
                 active = active.Contains(entry),
