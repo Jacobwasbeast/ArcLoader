@@ -88,8 +88,8 @@ public sealed class Module
         {
             _methodOwner = new uint[Image.RowCount(TableId.MethodDef) + 2];
             for (int i = 0; i < Types.Count; ++i)
-            for (uint m = Types[i].MethodStart; m < Types[i].MethodEnd; ++m)
-                _methodOwner[m] = Types[i].Row;
+                for (uint m = Types[i].MethodStart; m < Types[i].MethodEnd; ++m)
+                    _methodOwner[m] = Types[i].Row;
         }
 
         return _methodOwner[methodRow];
@@ -101,8 +101,8 @@ public sealed class Module
         {
             _fieldOwner = new uint[Image.RowCount(TableId.Field) + 2];
             for (int i = 0; i < Types.Count; ++i)
-            for (uint f = Types[i].FieldStart; f < Types[i].FieldEnd; ++f)
-                _fieldOwner[f] = Types[i].Row;
+                for (uint f = Types[i].FieldStart; f < Types[i].FieldEnd; ++f)
+                    _fieldOwner[f] = Types[i].Row;
         }
 
         return _fieldOwner[fieldRow];
@@ -110,15 +110,19 @@ public sealed class Module
 
     public bool ReferencesMember(string typeName, string memberName)
     {
-        string getter = "get_" + memberName;
-        string setter = "set_" + memberName;
+        bool any = memberName == "*";
+        string getter = any ? null : "get_" + memberName;
+        string setter = any ? null : "set_" + memberName;
         int n = Image.RowCount(TableId.MemberRef);
         for (uint i = 1; i <= n; ++i)
         {
             uint[] r = Image.Row(TableId.MemberRef, i);
-            string name = Image.String(r[1]);
-            if (name != memberName && name != getter && name != setter)
-                continue;
+            if (!any)
+            {
+                string name = Image.String(r[1]);
+                if (name != memberName && name != getter && name != setter)
+                    continue;
+            }
             TableId parent = Token.Table(r[0]);
             if ((parent == TableId.TypeRef || parent == TableId.TypeDef) && TypeName(r[0]) == typeName)
                 return true;

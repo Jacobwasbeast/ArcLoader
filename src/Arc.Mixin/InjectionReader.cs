@@ -40,7 +40,11 @@ internal static class InjectionReader
                 if (attrName == "Arc.WhenUsedAttribute")
                 {
                     whenUsed ??= new List<string>();
-                    whenUsed.Add((string)AttributeArgs.Read(m, attrs[a]).Fixed[0]);
+                    AttributeArgs usage = AttributeArgs.Read(m, attrs[a]);
+                    string selector = (string)usage.Fixed[0];
+                    if (usage.Fixed.Count == 2)
+                        selector = CleanTypeName(selector) + "::" + ((string)usage.Fixed[1] ?? "*");
+                    whenUsed.Add(selector);
                     continue;
                 }
 
@@ -80,7 +84,7 @@ internal static class InjectionReader
                         };
                         if (args.Named.TryGetValue("Target", out object t))
                             inj.Target = (string)t;
-                        inj.Ordinal = args.Named.TryGetValue("Ordinal", out object o) ? (int)o : -1;
+                        ReadMatches(inj, args);
                         inj.After = args.Named.TryGetValue("After", out object af) && (bool)af;
                     }
                     else if (name == "Arc.RedirectAttribute")
@@ -92,7 +96,7 @@ internal static class InjectionReader
                             Method = (string)args.Fixed[0],
                             Target = (string)args.Fixed[1]
                         };
-                        inj.Ordinal = args.Named.TryGetValue("Ordinal", out object o) ? (int)o : -1;
+                        ReadMatches(inj, args);
                     }
                     else if (name == "Arc.OverwriteAttribute")
                     {
@@ -112,5 +116,16 @@ internal static class InjectionReader
                 }
             }
         }
+    }
+
+    private static void ReadMatches(Injection injection, AttributeArgs args)
+    {
+        injection.Ordinal = args.Named.TryGetValue("Ordinal", out object ordinal) ? (int)ordinal : -1;
+        if (args.Named.TryGetValue("MinMatches", out object minimum))
+            injection.MinMatches = (int)minimum;
+        if (args.Named.TryGetValue("MaxMatches", out object maximum))
+            injection.MaxMatches = (int)maximum;
+        if (args.Named.TryGetValue("ExpectedMatches", out object expected))
+            injection.ExpectedMatches = (int)expected;
     }
 }

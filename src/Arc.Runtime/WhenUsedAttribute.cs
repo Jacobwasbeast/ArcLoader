@@ -10,5 +10,12 @@ public sealed class WhenUsedAttribute : Attribute
         Member = member;
     }
 
+    public WhenUsedAttribute(Type type, string member = null)
+    {
+        Type = type;
+        Member = member;
+    }
+
+    public Type Type { get; }
     public string Member { get; }
 }

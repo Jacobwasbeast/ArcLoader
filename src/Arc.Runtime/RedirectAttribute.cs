@@ -14,4 +14,7 @@ public sealed class RedirectAttribute : Attribute
     public string Method { get; }
     public string Target { get; }
     public int Ordinal { get; set; } = -1;
+    public int MinMatches { get; set; } = 1;
+    public int MaxMatches { get; set; } = int.MaxValue;
+    public int ExpectedMatches { get; set; } = -1;
 }

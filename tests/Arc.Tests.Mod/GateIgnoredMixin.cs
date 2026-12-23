@@ -3,7 +3,7 @@ using Arc.Tests.Target;
 namespace Arc.Tests.Mod;
 
 [Mixin(typeof(Gate))]
-[WhenUsed("Arc.Tests.Mod.Hub::Ignored")]
+[WhenUsed(typeof(Hub), nameof(Hub.Ignored))]
 public static class GateIgnoredMixin
 {
     [Inject("Other", At.Return)]

@@ -58,7 +58,13 @@ public static class CalculatorMixin
         result += 1000;
     }
 
-    [Inject("Run", At.Invoke, Target = "Helper::Note")]
+    [Inject("Run", At.Invoke, Target = "Helper::Absent", MinMatches = 0)]
+    public static void OptionalCall(Calculator self, List<string> log, ref CallbackInfo ci)
+    {
+        log.Add("unexpected optional hook");
+    }
+
+    [Inject("Run", At.Invoke, Target = "Helper::Note", MaxMatches = 1)]
     public static void RunInvoke(Calculator self, List<string> log, ref CallbackInfo ci)
     {
         log.Add("before-two");

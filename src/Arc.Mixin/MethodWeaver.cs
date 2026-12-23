@@ -67,7 +67,7 @@ internal sealed class MethodWeaver
         return c.ResultLocal;
     }
 
-    public void Weave(uint target, List<Injection> list)
+    public bool Weave(uint target, List<Injection> list)
     {
         Image image = _game.Image;
         uint[] row = image.Row(TableId.MethodDef, target);
@@ -90,7 +90,10 @@ internal sealed class MethodWeaver
             }
 
         if (overwrite != null)
+        {
+            overwrite.CheckMatches(1);
             ApplyOverwrite(c, overwrite);
+        }
 
         List<Instr> rets = new List<Instr>();
         for (int i = 0; i < c.Body.Code.Count; ++i)
@@ -108,8 +111,9 @@ internal sealed class MethodWeaver
             Injection inj = list[i];
             if (inj.Kind != InjectionKind.Inject || (inj.At != At.Return && inj.At != At.Tail))
                 continue;
+            inj.CheckMatches(inj.At == At.Tail && rets.Count != 0 ? 1 : rets.Count);
             if (rets.Count == 0)
-                throw new WeaveException("method never returns");
+                continue;
             if (inj.At == At.Tail)
                 ApplyReturn(c, inj, rets[rets.Count - 1]);
             else
@@ -120,7 +124,12 @@ internal sealed class MethodWeaver
         List<Instr> head = new List<Instr>();
         for (int i = 0; i < list.Count; ++i)
             if (list[i].Kind == InjectionKind.Inject && list[i].At == At.Head)
+            {
+                list[i].CheckMatches(1);
                 EmitHead(c, list[i], head);
+            }
+        if (!list.Exists(injection => injection.MatchCount != 0))
+            return false;
         c.Body.Code.InsertRange(0, head);
         if (c.Epilogue != null)
         {
@@ -154,6 +163,7 @@ internal sealed class MethodWeaver
         c.Body.MaxStack = c.Body.MaxStack + c.ExtraStack + 4;
         c.Body.Invalidate();
         image.SetBody(target, c.Body.Encode());
+        return true;
     }
 
     private void LoadArgs(MethodContext c, List<Instr> code)

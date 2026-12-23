@@ -22,7 +22,7 @@ Save this as `arc.mod.json` next to the project.
   "version": "1.0.0",
   "assembly": "Example.dll",
   "entrypoints": { "main": ["Example.ExampleMod"] },
-  "depends": { "arcloader": ">=0.2.0", "arc-api": ">=0.2.0" }
+  "depends": { "arcloader": ">=0.3.0", "arc-api": ">=0.8.0" }
 }
 ```
 
@@ -47,6 +47,24 @@ public sealed class ExampleMod : IModInitializer
 Run `dotnet build -c Release`. The SDK checks dependencies, injection targets and the active entrypoint types. Copy the output folder under `bin/Release/net10.0` to its own directory in Mods. The manifest, DLL, assets and data belong together.
 
 Use `main` for shared behavior, `client` with `IClientModInitializer` for rendering and input, and `server` with `IDedicatedServerModInitializer` for dedicated startup. Client builds include an integrated server. Set `ArcSide` to `server` to check against the dedicated assemblies.
+
+## Checking a mixin across game updates
+
+ArcLoader 0.3 supports `MinMatches`, `MaxMatches` and `ExpectedMatches` on `Inject` and `Redirect`.
+Declare `"arcloader": ">=0.3.0"` when relying on these limits.
+
+```csharp
+[Inject("Run", At.Invoke, Target = "Helper::Note", MinMatches = 1, MaxMatches = 2, ExpectedMatches = 1)]
+```
+
+The selector counts matching instructions before applying `Ordinal`. The example accepts one or two
+calls. Two produce build warning ARC013. Zero or three prevent loading. The default requires at
+least one match. Set `MinMatches = 0` for an optional call within a required method.
+
+For library hooks use `[WhenUsed(typeof(MyEvents))]` to activate a mixin when a different mod
+references any member of the class. Use `[WhenUsed(typeof(MyEvents), nameof(MyEvents.Tick))]`
+to limit it to one member. These forms require ArcLoader 0.3. An existing string selector
+such as `[WhenUsed("Example.MyEvents::Tick")]` also works.
 
 ## Local builds
 

@@ -102,5 +102,26 @@
     <member name="M:Arc.CallbackInfo.Cancel">
       <summary>Return from the target at the injection point. For a value-returning method, assign the result first.</summary>
     </member>
+    <member name="P:Arc.InjectAttribute.MinMatches">
+      <summary>Smallest number of matching instructions required before ordinal selection. Set zero for an optional site.</summary>
+    </member>
+    <member name="P:Arc.InjectAttribute.MaxMatches">
+      <summary>Largest number of matching instructions allowed before ordinal selection. An excess prevents loading.</summary>
+    </member>
+    <member name="P:Arc.InjectAttribute.ExpectedMatches">
+      <summary>Warn during build checks when the instruction count differs from this value. The default disables the warning.</summary>
+    </member>
+    <member name="P:Arc.RedirectAttribute.MinMatches">
+      <summary>Smallest number of matching instructions required before ordinal selection. Set zero for an optional site.</summary>
+    </member>
+    <member name="P:Arc.RedirectAttribute.MaxMatches">
+      <summary>Largest number of matching instructions allowed before ordinal selection. An excess prevents loading.</summary>
+    </member>
+    <member name="P:Arc.RedirectAttribute.ExpectedMatches">
+      <summary>Warn during build checks when the instruction count differs from this value. The default disables the warning.</summary>
+    </member>
+    <member name="M:Arc.WhenUsedAttribute.#ctor(System.Type,System.String)">
+      <summary>Include this mixin when another mod references a member of this type. Pass nameof for a specific method, property or field.</summary>
+    </member>
   </members>
 </doc>

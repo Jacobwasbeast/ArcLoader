@@ -143,9 +143,11 @@ internal static class WiiUTarget
             plan, wovenMods,
             "/vol/external01/wiiu/ConsolesForever", "/vol/external01/wiiu/ConsolesForever/config");
         for (int i = 0; i < woven.Errors.Count; ++i)
-            Console.Error.WriteLine("arc: " + woven.Errors[i]);
+            Console.Error.WriteLine("ArcLoader : error ARC014: " + woven.Errors[i]);
         if (!woven.Ok)
             return 4;
+        if (explicitMods != null)
+            Program.ReportMatches(woven.Injections);
         Console.WriteLine("wove " + woven.Injections.Count + " injections into " + woven.ChangedMethods.Count +
                           " methods for " + plan.Mods.Count + " mods, "
                           + woven.Unused.Count + " unused hooks left out");

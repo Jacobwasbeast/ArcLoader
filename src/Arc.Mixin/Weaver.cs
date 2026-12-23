@@ -93,8 +93,8 @@ public sealed class Weaver
             SortInjections(list);
             try
             {
-                writer.Weave(target, list);
-                result.ChangedMethods.Add(target);
+                if (writer.Weave(target, list))
+                    result.ChangedMethods.Add(target);
             }
             catch (WeaveException e)
             {

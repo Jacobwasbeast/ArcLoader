@@ -28,6 +28,17 @@ public sealed class WeaveErrorTests
     }
 
     [Fact]
+    public void DriftingSelectorsReportTheModAndBothBounds()
+    {
+        Weaver weaver = new Weaver(Load("Arc.Tests.Target"));
+        weaver.AddMod("example", Load("Arc.Tests.BadRedirect"));
+        WeaveResult result = weaver.Weave();
+        Assert.False(result.Ok);
+        Assert.Contains(result.Errors, e => e.Contains("example:") && e.Contains("Helper::Note matched 1, minimum is 2"));
+        Assert.Contains(result.Errors, e => e.Contains("example:") && e.Contains("Helper::Value matched 1, maximum is 0"));
+    }
+
+    [Fact]
     public void RedirectHandlerParameterTypesMustMatchTheCall()
     {
         Weaver weaver = new Weaver(Load("Arc.Tests.Target"));

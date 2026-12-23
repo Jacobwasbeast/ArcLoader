@@ -46,6 +46,18 @@ public static class Program
         };
     }
 
+    internal static void ReportMatches(List<Arc.Mixin.Injection> injections)
+    {
+        foreach (Arc.Mixin.Injection injection in injections)
+        {
+            if (injection.ExpectedMatches < 0 || injection.ExpectedMatches == injection.MatchCount)
+                continue;
+            Console.Error.WriteLine("ArcLoader : warning ARC013: " + injection.Where + " targeting " +
+                                    injection.TargetType + "::" + injection.Method + " expected " + injection.ExpectedMatches +
+                                    " matches, found " + injection.MatchCount);
+        }
+    }
+
     internal static void ReportPlan(LoadPlan plan)
     {
         for (int i = 0; i < plan.Warnings.Count; ++i)
@@ -215,10 +227,12 @@ public static class Program
         if (!woven.Ok)
         {
             for (int i = 0; i < woven.Errors.Count; ++i)
-                Console.Error.WriteLine("arc: " + woven.Errors[i]);
+                Console.Error.WriteLine("ArcLoader : error ARC014: " + woven.Errors[i]);
             return 4;
         }
 
+        if (check)
+            ReportMatches(woven.Injections);
         double ms = (DateTime.UtcNow - started).TotalMilliseconds;
         Log.Info("arcloader", "wove " + woven.Injections.Count + " injections into " + woven.ChangedMethodCount +
                               " methods in " + ms.ToString("0") + " ms, "

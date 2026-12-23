@@ -294,11 +294,7 @@ internal sealed class TargetResolver
             sites.Add(ins);
         }
 
-        if (sites.Count == 0)
-            throw new WeaveException("no call to " + inj.Target + " in the target method");
-        if (inj.Ordinal >= sites.Count)
-            throw new WeaveException("only " + sites.Count + " calls to " + inj.Target + ", Ordinal " + inj.Ordinal +
-                                     " is out of range");
+        inj.CheckMatches(sites.Count);
         return sites;
     }
 }
