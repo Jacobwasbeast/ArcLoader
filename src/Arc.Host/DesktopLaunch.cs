@@ -259,6 +259,11 @@ internal sealed class DesktopLaunch
         {
             result = main.Invoke(null, main.GetParameters().Length == 0 ? null : new object[] { GameArgs.ToArray() });
         }
+        catch (TargetInvocationException e) when (e.InnerException is ModInitializationException failure)
+        {
+            Console.Error.WriteLine(failure.InnerException);
+            return 5;
+        }
         catch (TargetInvocationException e) when (e.InnerException != null)
         {
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();

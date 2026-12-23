@@ -124,13 +124,19 @@ internal static class ModLoader
         }
         catch (Exception error)
         {
-            Log.Error("arcloader", "Could not construct " + s_constructing + ": " + error.Message);
-            throw;
+            throw Failure("Could not construct " + s_constructing, error);
         }
 
         Log.Info("arcloader", "loading " + s_mods.Count + " mods");
         Run("main");
         Run(Environment == EnvType.Server ? "server" : "client");
+    }
+
+    private static ModInitializationException Failure(string operation, Exception error)
+    {
+        var failure = new ModInitializationException(operation, error);
+        Log.Error("arcloader", failure.Message);
+        return failure;
     }
 
     private static void Run(string key)
@@ -156,8 +162,7 @@ internal static class ModLoader
                 catch (Exception error)
                 {
                     string entry = Describe(mod, key, instance.GetType().FullName);
-                    Log.Error("arcloader", "Could not initialize " + entry + ": " + error.Message);
-                    throw;
+                    throw Failure("Could not initialize " + entry, error);
                 }
 
                 Log.Info("arcloader", "ran " + key + " entrypoint of " + mod.Metadata.Id);
