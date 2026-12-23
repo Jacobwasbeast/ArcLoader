@@ -13,12 +13,26 @@ internal sealed class LaunchDiagnostics
     private readonly List<LaunchDiagnostic> _issues = new();
     private readonly string _path;
     private string _gameBuild;
+    private string _loaderVersion = ArcVersion.Value;
+    private readonly List<HookMatch> _hooks;
     private IReadOnlyList<ModEntry> _candidates = Array.Empty<ModEntry>();
     private IReadOnlyList<ModEntry> _selected = Array.Empty<ModEntry>();
 
     public LaunchDiagnostics(string path = null)
     {
         _path = path;
+        if (_path != null)
+            _hooks = new List<HookMatch>();
+    }
+
+    public bool HasReport => _path != null;
+
+    public void RecordHooks(Arc.Metadata.Module game, WeaveResult result)
+    {
+        foreach (Injection hook in result.Injections)
+            _hooks.Add(HookMatch.From(game, hook, true));
+        foreach (Injection hook in result.Unused)
+            _hooks.Add(HookMatch.From(game, hook, false));
     }
 
     public void ReportMatches(List<Injection> injections)
@@ -33,11 +47,12 @@ internal sealed class LaunchDiagnostics
         }
     }
 
-    public void ReportPlan(LoadPlan plan, List<ModEntry> candidates, string gameBuild)
+    public void ReportPlan(LoadPlan plan, List<ModEntry> candidates, string gameBuild, string loaderVersion = ArcVersion.Value)
     {
         if (_path != null)
         {
             _gameBuild = gameBuild;
+            _loaderVersion = loaderVersion;
             _candidates = candidates;
             _selected = plan.Mods;
         }
@@ -66,15 +81,20 @@ internal sealed class LaunchDiagnostics
 
     public int Finish(int exitCode, bool server)
     {
+        return Finish(exitCode, server ? "server" : "client");
+    }
+
+    public int Finish(int exitCode, string side)
+    {
         if (_path == null)
             return exitCode;
         var active = new HashSet<ModEntry>(_selected);
         var report = new
         {
             schemaVersion = 1,
-            side = server ? "server" : "client",
+            side,
             gameBuild = _gameBuild,
-            loaderVersion = ArcVersion.Value,
+            loaderVersion = _loaderVersion,
             exitCode,
             mods = _candidates.Select(entry => new
             {
@@ -86,6 +106,7 @@ internal sealed class LaunchDiagnostics
                 entry.Manifest.Environment
             }),
             loadOrder = _selected.Select(mod => mod.Manifest.Id),
+            hooks = _hooks,
             diagnostics = _issues
         };
         try

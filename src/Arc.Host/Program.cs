@@ -10,6 +10,7 @@ public static class Program
 {
     private static void Usage()
     {
+        Console.Error.WriteLine("       ArcLoader --compare-hooks <previous report> <current report>");
         Console.Error.WriteLine("       ArcLoader --compare-api <released mod folder> <candidate mod folder>");
         Console.Error.WriteLine(
             "usage: ArcLoader --game <folder> [--server] [--mods <folder>] [--dump <folder>] [-- game arguments]");
@@ -18,7 +19,7 @@ public static class Program
         Console.Error.WriteLine(
             "       ArcLoader --check-project --game <folder> --mod <output> [--mod <dependency>] [--api <folder>] [--server] [--check-wiiu <arc folder>] [--c1host <executable>]");
         Console.Error.WriteLine(
-            "       ArcLoader --check-wiiu <arc folder> --mod <built mod folder> [--mod <dependency folder>] [--c1host <executable>]");
+            "       ArcLoader --check-wiiu <arc folder> --mod <built mod folder> [--mod <dependency folder>] [--c1host <executable>] [--report <file>]");
         Console.Error.WriteLine(
             "       ArcLoader --bundled <game assembly with Arc inside> [--bundled-mods <folder>] [--mods <folder>] [--dump <file>]");
     }
@@ -48,6 +49,8 @@ public static class Program
 
     public static int Main(string[] args)
     {
+        if (args.Length == 3 && args[0] == "--compare-hooks")
+            return HookComparison.Run(args[1], args[2]);
         if (args.Length == 3 && args[0] == "--compare-api")
             return ApiComparison.Run(args[1], args[2]);
 
@@ -130,13 +133,13 @@ public static class Program
         if (target != null)
         {
             if (gameDir != null || modsDir != null || dump != null || bundled != null || bundledMods != null ||
-                server || check || report != null || gameArgs.Count != 0)
+                server || check || gameArgs.Count != 0)
             {
                 Usage();
                 return 2;
             }
 
-            return WiiUTarget.Check(target, mods, compiler);
+            return WiiUTarget.Check(target, mods, compiler, report);
         }
 
         bool explicitMods = mods.Count > 0;

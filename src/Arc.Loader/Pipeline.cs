@@ -28,6 +28,12 @@ public static class Pipeline
     public static WeaveSetResult WeaveSet(string[] names, byte[][] games, LoadPlan plan, string[] absent,
         IEnumerable<Module> libraries)
     {
+        return WeaveSet(names, games, plan, absent, libraries, null);
+    }
+
+    public static WeaveSetResult WeaveSet(string[] names, byte[][] games, LoadPlan plan, string[] absent,
+        IEnumerable<Module> libraries, System.Action<Module, WeaveResult> inspect)
+    {
         Weaver[] weavers = new Weaver[games.Length];
         for (int g = 0; g < games.Length; ++g)
             weavers[g] = new Weaver(Image.Read(names[g], games[g]));
@@ -58,6 +64,7 @@ public static class Pipeline
         for (int g = 0; g < weavers.Length; ++g)
         {
             WeaveResult woven = weavers[g].Weave();
+            inspect?.Invoke(weavers[g].Game, woven);
             for (int i = 0; i < woven.Errors.Count; ++i)
                 if (reported.Add(woven.Errors[i]))
                     result.Errors.Add(woven.Errors[i]);

@@ -9,27 +9,31 @@ namespace Arc.Host;
 
 internal static class WiiUTarget
 {
-    public static int Check(string target, List<string> mods, string compiler)
+    public static int Check(string target, List<string> mods, string compiler, string report = null)
     {
+        var diagnostics = new LaunchDiagnostics(report);
+        int result;
         try
         {
-            return Compile(target, mods, compiler);
+            result = Compile(target, mods, compiler, diagnostics);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or LoadException
                                        or BadImageFormatException or System.ComponentModel.Win32Exception)
         {
-            Console.Error.WriteLine("Wii U : error ARC003: " + ex.Message);
-            return 2;
+            diagnostics.Error("ARC003", ex.Message, "Check the staged target and C1 host.", "Wii U");
+            result = 2;
         }
+
+        return diagnostics.Finish(result, "wiiu");
     }
 
-    private static int Compile(string target, List<string> mods, string compiler)
+    private static int Compile(string target, List<string> mods, string compiler, LaunchDiagnostics diagnostics)
     {
         target = Path.GetFullPath(target);
         compiler ??= Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "c1host.exe" : "c1host");
         if (mods.Count == 0)
         {
-            Console.Error.WriteLine("Wii U : error ARC003: Supply at least one --mod folder.");
+            diagnostics.Error("ARC003", "Supply at least one --mod folder.", "Select the built mod folder.", "Wii U");
             return 2;
         }
 
@@ -41,14 +45,14 @@ internal static class WiiUTarget
         {
             if (File.Exists(path))
                 continue;
-            Console.Error.WriteLine("Wii U : error ARC003: Cannot check mods. Missing " + path);
+            diagnostics.Error("ARC003", "Cannot check mods. Missing " + path, "Check the staged target and C1 host.", "Wii U");
             return 2;
         }
 
         string bundled = Path.Combine(target, "bundled");
         if (!Directory.Exists(bundled))
         {
-            Console.Error.WriteLine("Wii U : error ARC003: Cannot check mods. Missing " + bundled);
+            diagnostics.Error("ARC003", "Cannot check mods. Missing " + bundled, "Restore the bundled mod directory.", "Wii U");
             return 2;
         }
 
@@ -56,7 +60,7 @@ internal static class WiiUTarget
         try
         {
             string image = Path.Combine(work.FullName, "woven.dll");
-            int result = Weave(Path.Combine(target, "T4WiiU.dll"), bundled, null, image, mods);
+            int result = Weave(Path.Combine(target, "T4WiiU.dll"), bundled, null, image, mods, diagnostics);
             if (result != 0)
                 return result;
             ProcessStartInfo start = new ProcessStartInfo(Path.GetFullPath(compiler)) { UseShellExecute = false };
@@ -97,7 +101,7 @@ internal static class WiiUTarget
     }
 
     public static int Weave(string gamePath, string bundledDir, string modsDir, string dump,
-        List<string> explicitMods = null)
+        List<string> explicitMods = null, LaunchDiagnostics diagnostics = null)
     {
         byte[] game = File.ReadAllBytes(gamePath);
         TargetBuild build = TargetBuild.Read(game);
@@ -123,13 +127,14 @@ internal static class WiiUTarget
             ? Discovery.Scan(files, Path.GetFullPath(modsDir ?? "mods").Replace('\\', '/'), scanErrors)
             : Discovery.ReadMods(files, explicitMods, scanErrors);
         LoadPlan plan = Planner.Plan(builtIn, found, "wiiu", scanErrors, gameBuild: build.GameId);
-        var diagnostics = new LaunchDiagnostics();
-        diagnostics.ReportPlan(plan, found, build.GameId);
+        diagnostics ??= new LaunchDiagnostics();
+        diagnostics.ReportPlan(plan, found, build.GameId, build.LoaderVersion);
         if (!plan.Ok)
             return 3;
         if (explicitMods != null && !plan.Mods.Contains(found[0]))
         {
-            Console.Error.WriteLine("Wii U : error ARC003: " + found[0].Manifest.Id + " is excluded from this target");
+            diagnostics.Error("ARC003", found[0].Manifest.Id + " is excluded from this target",
+                "Check the mod platform declaration.", found[0].Manifest.Id);
             return 3;
         }
 
@@ -142,15 +147,17 @@ internal static class WiiUTarget
         }
         catch (Arc.Metadata.MetadataException error)
         {
-            Console.Error.WriteLine("Wii U : error ARC017: " + error.Message);
+            diagnostics.Error("ARC017", error.Message, "Verify the staged game and mod assemblies.", "Wii U");
             return 3;
         }
 
+        if (diagnostics.HasReport)
+            diagnostics.RecordHooks(new Arc.Metadata.Module(Arc.Metadata.Image.Read(gamePath, game)), woven);
         if (woven.Ok)
             CheckHookSupport(woven, build.LoaderVersion);
 
         for (int i = 0; i < woven.Errors.Count; ++i)
-            Console.Error.WriteLine("ArcLoader : error ARC014: " + woven.Errors[i]);
+            diagnostics.Error("ARC014", woven.Errors[i], "Check the target method and supported game build.");
         if (!woven.Ok)
             return 4;
         if (explicitMods != null)

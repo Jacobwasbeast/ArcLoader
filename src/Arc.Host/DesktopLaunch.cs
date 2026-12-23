@@ -146,7 +146,8 @@ internal sealed class DesktopLaunch
         {
             assemblies = new ModAssemblies(gameDir, plan.Mods, AbsentAssembly);
             started = DateTime.UtcNow;
-            woven = Pipeline.WeaveSet(names, games, plan, new[] { AbsentAssembly }, assemblies.Libraries());
+            woven = Pipeline.WeaveSet(names, games, plan, new[] { AbsentAssembly }, assemblies.Libraries(),
+                diagnostics.HasReport ? diagnostics.RecordHooks : null);
         }
         catch (LoadException error)
         {

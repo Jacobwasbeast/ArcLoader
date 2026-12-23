@@ -102,6 +102,28 @@ ARC022 identifies a direct field or method reference that the selected game or
 Arc runtime cannot resolve. Check the named mod and any helper DLLs against that
 installation. Rebuild against the matching SDK and run the check again.
 
+### Comparing hooks across builds
+
+Run the same check on two installations with ArcLoader 0.9 or later. Keep
+the mod folders and target side the same when testing a game update.
+
+```sh
+ArcLoader --check --game ./old --mods ./Mods --report old.json
+ArcLoader --check --game ./new --mods ./Mods --report new.json
+ArcLoader --compare-hooks old.json new.json
+```
+
+Use `--server` on both checks for a dedicated server. For a Wii U check,
+use `ArcLoader --check-wiiu ./arc --mod ./my-mod --report console.json`.
+Keep the compiler output alongside the console report.
+
+The report lists each handler, the requested and resolved method, any group,
+the number of matching instructions and the number selected. It marks unused
+hooks separately. Compare two successful reports from the same side. Exit 0
+means the recorded selections match. ARC023 exits with 4 and prints removed
+and added bindings. ARC018 exits with 2 for incompatible reports. Repeat the
+gameplay test after updating, even if the hook counts match.
+
 ## Separating client and server code
 
 Use the client entrypoint for rendering and input. Keep references to client types in that class
