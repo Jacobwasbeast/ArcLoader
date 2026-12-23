@@ -74,6 +74,15 @@ Look up metadata with `GetModContainer(id)` or iterate `AllMods` in load order. 
 returned for mods, authors, dependencies and entrypoints are snapshots. Write messages
 through `Log.Info`, `Log.Warn` and `Log.Error` with your mod ID as the source.
 
+Use `ArcLoader.Instance.InstallationConfigDir` with ArcLoader 0.8 or later for
+settings specific to the selected installation. Keep files in a subdirectory
+named after your mod ID. `ConfigDir` remains shared within one game data folder.
+
+The launcher supplies `ARC_INSTALLATION_ID` to ArcLoader. For manual client
+launches, set this environment variable to a stable ID of up to 64 lowercase
+letters, digits, underscores or dashes. The default is the shared config folder.
+Dedicated servers use the config folder under their working directory.
+
 ## Checking an installation
 
 Run the desktop checker against a complete Mods folder before launching. Add `--server`

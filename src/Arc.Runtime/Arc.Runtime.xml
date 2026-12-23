@@ -15,6 +15,9 @@
     <member name="P:Arc.ArcLoader.ConfigDir">
       <summary>Directory for mod settings. Use a subdirectory named after your mod ID.</summary>
     </member>
+    <member name="P:Arc.ArcLoader.InstallationConfigDir">
+      <summary>Settings folder for the selected installation. Use a subdirectory named after your mod ID.</summary>
+    </member>
     <member name="P:Arc.ArcLoader.GameDir">
       <summary>Game working directory for this launch.</summary>
     </member>

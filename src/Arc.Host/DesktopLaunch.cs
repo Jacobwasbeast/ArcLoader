@@ -85,6 +85,14 @@ internal sealed class DesktopLaunch
             games[i] = File.ReadAllBytes(path);
         }
 
+        string installation = Server ? null : Environment.GetEnvironmentVariable("ARC_INSTALLATION_ID");
+        if (!string.IsNullOrEmpty(installation) && !Manifest.ValidId(installation))
+        {
+            diagnostics.Error("ARC004", "Invalid ARC_INSTALLATION_ID.", "Use up to 64 lowercase letters, digits, underscores or dashes.");
+            return 2;
+        }
+
+        ModLoader.InstallationId = installation;
         string runDir = Directory.GetCurrentDirectory();
         ModLoader.SetEnvironment(Server ? EnvType.Server : EnvType.Client);
         ModLoader.SetPaths(runDir.Replace('\\', '/'), Path.Combine(runDir, "config").Replace('\\', '/'));

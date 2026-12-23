@@ -22,6 +22,7 @@ internal static class ModLoader
 
     internal static EnvType Environment { get; private set; } = EnvType.Client;
     internal static string GameDir { get; private set; } = "";
+    internal static string InstallationId { get; set; }
     internal static string ConfigDir { get; private set; } = "config";
 
     public static bool HasLog => s_log != null;

@@ -28,6 +28,10 @@ public sealed class ArcLoader
 
     public string ConfigDir => ModLoader.ConfigDir;
 
+    public string InstallationConfigDir => string.IsNullOrEmpty(ModLoader.InstallationId)
+        ? ConfigDir
+        : ConfigDir + "/installations/" + ModLoader.InstallationId;
+
     public List<T> GetEntrypoints<T>(string key) where T : class
     {
         List<T> found = new List<T>();
