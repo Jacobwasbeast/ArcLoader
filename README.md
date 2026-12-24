@@ -40,7 +40,7 @@ Save this as `arc.mod.json` next to the project.
   "version": "1.0.0",
   "assembly": "Example.dll",
   "entrypoints": { "main": ["Example.ExampleMod"] },
-  "depends": { "arcloader": ">=0.13.0", "arc-api": ">=0.56.0" }
+  "depends": { "arcloader": ">=0.13.0", "arc-api": ">=0.57.0" }
 }
 ```
 
