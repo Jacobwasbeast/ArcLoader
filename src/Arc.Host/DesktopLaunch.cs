@@ -114,9 +114,9 @@ internal sealed class DesktopLaunch
             },
         };
         List<string> scanErrors = new List<string>();
-        List<ModEntry> found = Mods.Count > 0
-            ? Discovery.ReadMods(new DiskFiles(), Mods, scanErrors)
-            : Discovery.Scan(new DiskFiles(), modsDir, scanErrors);
+        List<ModEntry> found = Discovery.ReadMods(new DiskFiles(), Mods, scanErrors);
+        if (Mods.Count == 0 || !Check)
+            found.AddRange(Discovery.Scan(new DiskFiles(), modsDir, scanErrors));
         TargetBuild build;
         try
         {

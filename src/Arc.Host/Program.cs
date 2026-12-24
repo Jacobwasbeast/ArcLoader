@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using Arc;
 using Arc.Loader;
 
@@ -10,16 +12,18 @@ public static class Program
 {
     private static void Usage()
     {
-        Console.Error.WriteLine("       ArcLoader --compare-hooks <previous report> <current report>");
-        Console.Error.WriteLine("       ArcLoader --compare-api <released mod folder> <candidate mod folder>");
         Console.Error.WriteLine(
-            "usage: ArcLoader --game <folder> [--server] [--mods <folder>] [--dump <folder>] [-- game arguments]");
+            "usage: ArcLoader --game <folder> [--server] [--mods <folder>] [--mod <built mod folder>] " +
+            "[--wait-for-debugger] [--dump <folder>] [-- game arguments]");
         Console.Error.WriteLine(
             "       ArcLoader --check --game <folder> [--server] (--mods <folder> | --mod <built mod folder> [--mod <dependency folder>]) [--report <file>]");
         Console.Error.WriteLine(
             "       ArcLoader --check-project --game <folder> --mod <output> [--mod <dependency>] [--api <folder>] [--server] [--check-wiiu <arc folder>] [--c1host <executable>]");
         Console.Error.WriteLine(
             "       ArcLoader --check-wiiu <arc folder> --mod <built mod folder> [--mod <dependency folder>] [--c1host <executable>] [--report <file>]");
+        Console.Error.WriteLine("       ArcLoader --package <built mod folder> <output folder>");
+        Console.Error.WriteLine("       ArcLoader --compare-hooks <previous report> <current report>");
+        Console.Error.WriteLine("       ArcLoader --compare-api <released mod folder> <candidate mod folder>");
         Console.Error.WriteLine(
             "       ArcLoader --bundled <game assembly with Arc inside> [--bundled-mods <folder>] [--mods <folder>] [--dump <file>]");
     }
@@ -47,12 +51,21 @@ public static class Program
         }
     }
 
+    private static void WaitForDebugger()
+    {
+        Console.WriteLine("Attach a debugger to process " + Environment.ProcessId + " to continue.");
+        while (!Debugger.IsAttached)
+            Thread.Sleep(100);
+    }
+
     public static int Main(string[] args)
     {
         if (args.Length == 3 && args[0] == "--compare-hooks")
             return HookComparison.Run(args[1], args[2]);
         if (args.Length == 3 && args[0] == "--compare-api")
             return ApiComparison.Run(args[1], args[2]);
+        if (args.Length == 3 && args[0] == "--package")
+            return ModPackage.Run(args[1], args[2]);
 
         ModLoader.SetLog(new ConsoleSink());
         string gameDir = null;
@@ -68,6 +81,7 @@ public static class Program
         List<string> mods = new List<string>();
         bool server = false;
         bool check = false;
+        bool debug = false;
         List<string> gameArgs = new List<string>();
         for (int i = 0; i < args.Length; ++i)
         {
@@ -103,6 +117,8 @@ public static class Program
                 api = args[++i];
             else if (a == "--check")
                 check = true;
+            else if (a == "--wait-for-debugger")
+                debug = true;
             else if (a == "--server")
                 server = true;
             else
@@ -112,6 +128,8 @@ public static class Program
             }
         }
 
+        if (debug)
+            WaitForDebugger();
         if (project)
         {
             if (gameDir == null || mods.Count == 0 || check || modsDir != null || dump != null ||
@@ -144,7 +162,7 @@ public static class Program
 
         bool explicitMods = mods.Count > 0;
         bool oneModSource = explicitMods ^ (modsDir != null);
-        if (compiler != null || (!check && (explicitMods || report != null)) ||
+        if (compiler != null || (!check && report != null) || (bundled != null && explicitMods) ||
             (check && (!oneModSource || bundled != null || bundledMods != null || gameArgs.Count != 0)))
         {
             Usage();

@@ -66,6 +66,28 @@ Run `dotnet build -c Release`. The SDK checks dependencies, injection targets an
 
 Use `main` for shared behavior, `client` with `IClientModInitializer` for rendering and input, and `server` with `IDedicatedServerModInitializer` for dedicated startup. Client builds include an integrated server. Set `ArcSide` to `server` to check against the dedicated assemblies.
 
+### Running and debugging a mod
+
+Run `dotnet run` in the project folder to start the game with your mod and Arc API. Worlds,
+settings and logs go in the project's `run` folder. Put other mods to test with in `run/mods`.
+Arguments after `--` go to the game. This opens the world in `run/saves/games/my-world`:
+
+```sh
+dotnet run -- --world my-world
+```
+
+| Property | Use |
+| --- | --- |
+| `-p:ArcDebug=true` | Wait at startup until you attach a debugger. The console prints the process ID. |
+| `-p:ArcSide=server` | Run the dedicated server. Point `ArcGameDir` at the server folder. |
+| `-p:ArcGameArgs="..."` | Pass the same game arguments on every run. |
+
+### Making a release
+
+`dotnet build -c Release -t:ArcPackage` checks the mod and writes `release/<id>-<version>.zip`.
+Players extract it into their Mods folder. Building the same source with the same tools gives
+an identical file. Release builds leave your folder names out of the DLL and its debug symbols.
+
 ## Reading the loader state
 
 ArcLoader 0.5 keeps process setup and registration inside the host. Use

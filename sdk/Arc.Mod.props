@@ -7,6 +7,10 @@
     <ArcUseApi Condition="'$(ArcUseApi)' == ''">true</ArcUseApi>
     <ArcSide Condition="'$(ArcSide)' == ''">client</ArcSide>
     <GenerateDependencyFile>false</GenerateDependencyFile>
+    <ArcRunDir Condition="'$(ArcRunDir)' == ''">$(MSBuildProjectDirectory)/run</ArcRunDir>
+    <ArcPackageDir Condition="'$(ArcPackageDir)' == ''">$(MSBuildProjectDirectory)/release</ArcPackageDir>
+    <PathMap Condition="'$(Configuration)' == 'Release' and '$(PathMap)' == ''">$(MSBuildProjectDirectory)=/$(MSBuildProjectName)</PathMap>
+    <DefaultItemExcludes>$(DefaultItemExcludes);run/**;release/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="Arc.Runtime" HintPath="$(ArcHostDir)/Arc.Runtime.dll" Private="false" />

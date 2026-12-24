@@ -7,6 +7,27 @@
     <Error Condition="'$(ArcUseApi)' == 'true' and !Exists('$(ArcApiPath)/Arc.Api.dll')" Text="Set ArcApiPath to the Arc API mod folder." />
   </Target>
 
+  <Target Name="ArcSetRunCommand" BeforeTargets="ComputeRunArguments">
+    <ItemGroup>
+      <_ArcRunMods Include="$(TargetDir)." />
+      <_ArcRunMods Include="$(ArcApiPath)/." Condition="'$(ArcUseApi)' == 'true'" />
+      <_ArcRunMods Include="@(ArcModDependency)" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_ArcRunFlags Condition="'$(ArcSide)' == 'server'">--server</_ArcRunFlags>
+      <_ArcRunFlags Condition="'$(ArcDebug)' == 'true'">$(_ArcRunFlags) --wait-for-debugger</_ArcRunFlags>
+      <_ArcResources Condition="'$(ArcSide)' == 'client' and Exists('$(ArcGameDir)/resources')">--resource-dir &quot;$(ArcGameDir)/resources&quot;</_ArcResources>
+      <RunCommand>dotnet</RunCommand>
+      <RunWorkingDirectory>$(ArcRunDir)</RunWorkingDirectory>
+      <RunArguments>&quot;$(ArcHostDir)/ArcLoader.dll&quot; --game &quot;$(ArcGameDir)/.&quot; $(_ArcRunFlags) --mods &quot;$(ArcRunDir)/mods&quot; @(_ArcRunMods->'--mod &quot;%(FullPath)/.&quot;', ' ') -- --save-dir &quot;$(ArcRunDir)/saves&quot; $(_ArcResources) $(ArcGameArgs)</RunArguments>
+    </PropertyGroup>
+    <MakeDir Directories="$(ArcRunDir)/mods;$(ArcRunDir)/saves" />
+  </Target>
+
+  <Target Name="ArcPackage" DependsOnTargets="Build">
+    <Exec Command="dotnet &quot;$(ArcHostDir)/ArcLoader.dll&quot; --package &quot;$(TargetDir).&quot; &quot;$(ArcPackageDir)&quot;" />
+  </Target>
+
   <Target Name="ArcCheckMod" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true' and '$(IsCrossTargetingBuild)' != 'true'">
     <PropertyGroup>
       <_ArcHost>dotnet &quot;$(ArcHostDir)/ArcLoader.dll&quot;</_ArcHost>
