@@ -44,6 +44,9 @@ internal static class ProjectCheck
             return 2;
         }
 
+        if (!ContentCheck.Run(mods[0]))
+            return 3;
+
         if (desktop)
         {
             var inputs = new List<string>(mods);

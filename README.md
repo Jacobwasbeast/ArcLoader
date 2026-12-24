@@ -66,6 +66,12 @@ Run `dotnet build -c Release`. The SDK checks dependencies, injection targets an
 
 Use `main` for shared behavior, `client` with `IClientModInitializer` for rendering and input, and `server` with `IDedicatedServerModInitializer` for dedicated startup. Client builds include an integrated server. Set `ArcSide` to `server` to check against the dedicated assemblies.
 
+### Mistakes in asset and data files
+
+Building a mod also reads its JSON files. A syntax error stops the build with ARC026 and the
+file, line and column. ARC027 warns when a model or block state names a texture or model that
+is missing from your mod.
+
 ### Running and debugging a mod
 
 Run `dotnet run` in the project folder to start the game with your mod and Arc API. Worlds,
