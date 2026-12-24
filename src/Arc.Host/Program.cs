@@ -22,6 +22,12 @@ public static class Program
         Console.Error.WriteLine(
             "       ArcLoader --check-wiiu <arc folder> --mod <built mod folder> [--mod <dependency folder>] [--c1host <executable>] [--report <file>]");
         Console.Error.WriteLine("       ArcLoader --package <built mod folder> <output folder>");
+        Console.Error.WriteLine("       ArcLoader --include <built mod folder> <library mod folder>...");
+        Console.Error.WriteLine("       ArcLoader --list <mods folder> <game folder> [--server]");
+        Console.Error.WriteLine("       ArcLoader --disable <mods folder> <mod id>");
+        Console.Error.WriteLine("       ArcLoader --enable <mods folder> <mod id>");
+        Console.Error.WriteLine("       ArcLoader --export-set <mods folder> <file> [<config folder>]");
+        Console.Error.WriteLine("       ArcLoader --check-set <mods folder> <file> [<config folder>]");
         Console.Error.WriteLine("       ArcLoader --compare-hooks <previous report> <current report>");
         Console.Error.WriteLine("       ArcLoader --compare-api <released mod folder> <candidate mod folder>");
         Console.Error.WriteLine(
@@ -58,6 +64,26 @@ public static class Program
             Thread.Sleep(100);
     }
 
+    private static int? ManageMods(string[] args)
+    {
+        string option = args.Length == 4 ? args[3] : null;
+        switch (args[0])
+        {
+            case "--list" when option is null or "--server":
+                return InstalledMods.List(args[1], args[2], option != null);
+            case "--disable" when option == null:
+                return InstalledMods.SetEnabled(args[1], args[2], false);
+            case "--enable" when option == null:
+                return InstalledMods.SetEnabled(args[1], args[2], true);
+            case "--export-set":
+                return ModSet.Export(args[1], args[2], option);
+            case "--check-set":
+                return ModSet.Check(args[1], args[2], option);
+            default:
+                return null;
+        }
+    }
+
     public static int Main(string[] args)
     {
         if (args.Length == 3 && args[0] == "--compare-hooks")
@@ -66,6 +92,10 @@ public static class Program
             return ApiComparison.Run(args[1], args[2]);
         if (args.Length == 3 && args[0] == "--package")
             return ModPackage.Run(args[1], args[2]);
+        if (args.Length >= 2 && args[0] == "--include")
+            return IncludedMods.Run(args[1], args[2..]);
+        if (args.Length >= 3 && args.Length <= 4 && ManageMods(args) is int managed)
+            return managed;
 
         ModLoader.SetLog(new ConsoleSink());
         string gameDir = null;

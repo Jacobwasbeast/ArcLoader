@@ -51,17 +51,9 @@ internal static class ModLoader
     public static void Register(string id, string name, string version, string description, string folder,
         string authors, string icon, string depends)
     {
-        List<Person> people = new List<Person>();
-        if (!string.IsNullOrEmpty(authors))
-        {
-            string[] parts = authors.Split('\n');
-            for (int i = 0; i < parts.Length; ++i)
-                if (parts[i].Length != 0)
-                    people.Add(new Person(parts[i]));
-        }
-
         s_mods.Add(new ModContainer(
-            new ModMetadata(id, name, version, description, people, icon, ModDependency.Decode(depends)), folder));
+            new ModMetadata(id, name, version, description, Person.Decode(authors), icon, ModDependency.Decode(depends)),
+            folder));
     }
 
     public static void Provide(string id, string alias)
@@ -69,9 +61,12 @@ internal static class ModLoader
         Find(id).Metadata.Provide(alias);
     }
 
-    public static void SetDetails(string id, string license, string contact, string custom)
+    public static void SetDetails(string id, string contributors, string parent, string license, string contact,
+        string custom)
     {
-        Find(id).Metadata.SetDetails(license, contact, custom);
+        ModContainer mod = Find(id);
+        mod.ParentId = parent;
+        mod.Metadata.SetDetails(Person.Decode(contributors), license, contact, custom);
     }
 
     public static void ConstructingEntrypoint(string id, string key, string typeName)

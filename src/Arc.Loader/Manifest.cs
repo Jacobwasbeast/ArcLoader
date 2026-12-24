@@ -14,6 +14,7 @@ public sealed class Manifest
     public string License { get; init; }
     public string Custom { get; init; }
     public List<string> Authors { get; } = new List<string>();
+    public List<string> Contributors { get; } = new List<string>();
     public List<KeyValuePair<string, string>> Contact { get; } = new List<KeyValuePair<string, string>>();
     public List<KeyValuePair<string, string>> Entrypoints { get; } = new List<KeyValuePair<string, string>>();
     public List<ModDependency> Depends { get; } = new List<ModDependency>();
@@ -59,7 +60,8 @@ public sealed class Manifest
             throw new LoadException(where + ": schemaVersion must be 1");
         if (m.Environment != "*" && m.Environment != "client" && m.Environment != "server")
             throw new LoadException(where + ": environment must be \"*\", \"client\" or \"server\"");
-        AddAuthors(m, obj, where);
+        ReadPeople(obj, "authors", where, m.Authors);
+        ReadPeople(obj, "contributors", where, m.Contributors);
         AddContact(m, obj, where);
         AddEntrypoints(m, obj, where);
         if (!ValidId(m.Id))
@@ -128,21 +130,21 @@ public sealed class Manifest
         }
     }
 
-    private static void AddAuthors(Manifest m, Dictionary<string, object> obj, string where)
+    private static void ReadPeople(Dictionary<string, object> obj, string key, string where, List<string> people)
     {
-        if (!Take(obj, "authors", where, out object a))
+        if (!Take(obj, key, where, out object value))
             return;
-        if (!(a is List<object> list))
-            throw new LoadException(where + ": authors must be a list");
+        if (!(value is List<object> list))
+            throw new LoadException(where + ": " + key + " must be a list");
         for (int i = 0; i < list.Count; ++i)
         {
             if (list[i] is string name && name.Trim().Length != 0)
-                m.Authors.Add(name);
+                people.Add(name);
             else if (list[i] is Dictionary<string, object> person && person.TryGetValue("name", out object n) &&
                      n is string personName && personName.Trim().Length != 0)
-                m.Authors.Add(personName);
+                people.Add(personName);
             else
-                throw new LoadException(where + ": authors[" + i + "] must be a name or an object with a name");
+                throw new LoadException(where + ": " + key + "[" + i + "] must be a name or an object with a name");
         }
     }
 

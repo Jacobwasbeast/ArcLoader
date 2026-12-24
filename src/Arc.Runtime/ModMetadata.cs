@@ -6,6 +6,7 @@ public sealed class ModMetadata
 {
     private List<string> _provides;
     private Dictionary<string, string> _contact;
+    private List<Person> _contributors = new List<Person>();
     private readonly List<Person> _authors;
     private readonly List<ModDependency> _dependencies;
 
@@ -29,14 +30,16 @@ public sealed class ModMetadata
     public string License { get; private set; } = "";
     public string CustomJson { get; private set; } = "{}";
     public List<Person> Authors => _authors.GetRange(0, _authors.Count);
+    public List<Person> Contributors => _contributors.GetRange(0, _contributors.Count);
     public List<ModDependency> Dependencies => _dependencies.GetRange(0, _dependencies.Count);
     public List<string> Provides => _provides == null ? new List<string>() : _provides.GetRange(0, _provides.Count);
 
     public Dictionary<string, string> Contact =>
         _contact == null ? new Dictionary<string, string>() : new Dictionary<string, string>(_contact);
 
-    internal void SetDetails(string license, string contact, string custom)
+    internal void SetDetails(List<Person> contributors, string license, string contact, string custom)
     {
+        _contributors = contributors;
         License = license ?? "";
         if (!string.IsNullOrEmpty(custom))
             CustomJson = custom;

@@ -59,7 +59,7 @@ internal sealed class BootstrapWriter
                 setPaths = row;
             else if (name == "SetPlatform" && count == 1)
                 setPlatform = row;
-            else if (name == "SetDetails" && count == 4)
+            else if (name == "SetDetails" && count == 6)
                 setDetails = row;
         }
 
@@ -93,9 +93,11 @@ internal sealed class BootstrapWriter
             body.Code.Add(Text(e.Icon ?? ""));
             body.Code.Add(Text(e.Depends ?? ""));
             body.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, register)));
-            if (setDetails != 0 && (e.License != null || e.Contact != null || e.Custom != null))
+            if (setDetails != 0 && HasDetails(e))
             {
                 body.Code.Add(Text(e.Id));
+                body.Code.Add(Text(e.Contributors ?? ""));
+                body.Code.Add(Text(e.Parent ?? ""));
                 body.Code.Add(Text(e.License ?? ""));
                 body.Code.Add(Text(e.Contact ?? ""));
                 body.Code.Add(Text(e.Custom ?? ""));
@@ -134,6 +136,12 @@ internal sealed class BootstrapWriter
         _game.Image.SetBody(bootEntrypoints, entries.Encode());
         changed.Add(boot);
         changed.Add(bootEntrypoints);
+    }
+
+    private static bool HasDetails(BootEntry e)
+    {
+        return !string.IsNullOrEmpty(e.Contributors) || e.Parent != null || e.License != null || e.Contact != null ||
+               e.Custom != null;
     }
 
     private Instr Text(string s)

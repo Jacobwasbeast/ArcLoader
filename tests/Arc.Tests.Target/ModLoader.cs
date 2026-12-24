@@ -29,9 +29,9 @@ public static class ModLoader
         Calls.Add("platform " + platform);
     }
 
-    public static void SetDetails(string id, string license, string contact, string custom)
+    public static void SetDetails(string id, string contributors, string parent, string license, string contact, string custom)
     {
-        Calls.Add("details " + id + " " + license + " " + contact.Replace('\t', ' ') + " " + custom);
+        Calls.Add("details " + id + " " + contributors + " " + parent + " " + license + " " + contact.Replace('\t', ' ') + " " + custom);
     }
 
     public static void AddEntrypoint(string id, string key, object instance)

@@ -28,7 +28,11 @@
     <Exec Command="dotnet &quot;$(ArcHostDir)/ArcLoader.dll&quot; --package &quot;$(TargetDir).&quot; &quot;$(ArcPackageDir)&quot;" />
   </Target>
 
-  <Target Name="ArcCheckMod" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true' and '$(IsCrossTargetingBuild)' != 'true'">
+  <Target Name="ArcIncludeMods" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true' and ('@(ArcIncludedMod)' != '' or Exists('$(TargetDir)mods'))">
+    <Exec Command="dotnet &quot;$(ArcHostDir)/ArcLoader.dll&quot; --include &quot;$(TargetDir).&quot; @(ArcIncludedMod->'&quot;%(FullPath)/.&quot;', ' ')" />
+  </Target>
+
+  <Target Name="ArcCheckMod" AfterTargets="Build;ArcIncludeMods" Condition="'$(DesignTimeBuild)' != 'true' and '$(IsCrossTargetingBuild)' != 'true'">
     <PropertyGroup>
       <_ArcHost>dotnet &quot;$(ArcHostDir)/ArcLoader.dll&quot;</_ArcHost>
       <_ArcServer Condition="'$(ArcSide)' == 'server'">--server</_ArcServer>

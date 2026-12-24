@@ -85,7 +85,8 @@ public static unsafe class Prepare
         builtIn.AddRange(bundled);
         List<ModEntry> found = Discovery.Scan(new DiskFiles(), modsDir, scanErrors);
         LoadPlan plan = Planner.Plan(builtIn, found, "wiiu", scanErrors,
-            gameBuild: GameBuild.Id(BuildInfo.LCE_BUILD_COMMIT, BuildInfo.LCE_BUILD_DIRTY));
+            gameBuild: GameBuild.Id(BuildInfo.LCE_BUILD_COMMIT, BuildInfo.LCE_BUILD_DIRTY),
+            disabled: Discovery.ReadDisabled(new DiskFiles(), modsDir));
         for (int i = 0; i < plan.Warnings.Count; ++i)
             Say(1, plan.Warnings[i]);
         if (!plan.Ok)

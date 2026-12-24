@@ -12,6 +12,8 @@ public sealed class BootEntry
     public string Folder { get; init; }
     public string Authors { get; init; }
     public string Icon { get; init; }
+    public string Contributors { get; init; }
+    public string Parent { get; init; }
     public string License { get; init; }
     public string Contact { get; init; }
     public string Custom { get; init; }

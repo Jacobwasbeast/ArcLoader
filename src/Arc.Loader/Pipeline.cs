@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Text;
 using Arc.Metadata;
 using Arc.Mixin;
 
@@ -217,6 +216,8 @@ public static class Pipeline
                 Folder = e.Folder,
                 Authors = string.Join("\n", e.Manifest.Authors),
                 Icon = e.Manifest.Icon,
+                Contributors = string.Join("\n", e.Manifest.Contributors),
+                Parent = e.Parent == null ? null : e.Parent.Manifest.Id,
                 License = e.Manifest.License,
                 Contact = e.Manifest.ContactText(),
                 Custom = e.Manifest.Custom,
@@ -229,32 +230,5 @@ public static class Pipeline
 
         weaver.Bootstrap(boot, gameDir, configDir, plan.Platform);
         return weaver.Weave();
-    }
-
-    public static ulong Hash(ulong h, byte[] data)
-    {
-        for (int i = 0; i < data.Length; ++i)
-        {
-            h ^= data[i];
-            h *= 0x100000001b3UL;
-        }
-
-        return h;
-    }
-
-    public static ulong CacheKey(byte[] game, LoadPlan plan)
-    {
-        ulong h = 0xcbf29ce484222325UL;
-        h = Hash(h, Encoding.UTF8.GetBytes(ArcVersion.Value));
-        h = Hash(h, game);
-        for (int i = 0; i < plan.Mods.Count; ++i)
-        {
-            ModEntry e = plan.Mods[i];
-            h = Hash(h, Encoding.UTF8.GetBytes(e.Manifest.Id + "@" + e.Manifest.Version));
-            if (e.Assembly != null)
-                h = Hash(h, e.Assembly);
-        }
-
-        return h;
     }
 }

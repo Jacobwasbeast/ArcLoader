@@ -128,10 +128,12 @@ internal static class WiiUTarget
         }
 
         DiskFiles files = new DiskFiles();
+        string modsFolder = Path.GetFullPath(modsDir ?? "mods").Replace('\\', '/');
         List<ModEntry> found = explicitMods == null
-            ? Discovery.Scan(files, Path.GetFullPath(modsDir ?? "mods").Replace('\\', '/'), scanErrors)
+            ? Discovery.Scan(files, modsFolder, scanErrors)
             : Discovery.ReadMods(files, explicitMods, scanErrors);
-        LoadPlan plan = Planner.Plan(builtIn, found, "wiiu", scanErrors, gameBuild: build.GameId);
+        LoadPlan plan = Planner.Plan(builtIn, found, "wiiu", scanErrors, gameBuild: build.GameId,
+            disabled: explicitMods == null ? Discovery.ReadDisabled(files, modsFolder) : null);
         diagnostics ??= new LaunchDiagnostics();
         diagnostics.ReportPlan(plan, found, build.GameId, build.LoaderVersion);
         if (!plan.Ok)

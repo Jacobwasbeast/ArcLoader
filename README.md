@@ -94,6 +94,48 @@ dotnet run -- --world my-world
 Players extract it into their Mods folder. Building the same source with the same tools gives
 an identical file. Release builds leave your folder names out of the DLL and its debug symbols.
 
+## Including other mods
+
+A mod can carry the mods it needs, so players install one folder. Add their built folders to
+your project (ArcLoader 0.13 or later):
+
+```xml
+<ItemGroup>
+  <ArcIncludedMod Include="../ExampleLibrary/bin/Release/net10.0" />
+</ItemGroup>
+```
+
+The build copies each one to `mods/<id>` in your output. Outside a project, run
+`ArcLoader --include <built mod folder> <library mod folder>...`. Still list the library in
+`depends` if your mod can't run without it.
+
+- When several copies of a mod are found, the newest one loads.
+- An included mod whose own requirements are missing is left out without an error. Use this for
+  optional support: put the code that needs another mod in a small mod that `depends` on it, and
+  include that.
+- `ModContainer.Parent` returns the mod that carried it.
+
+## Managing installed mods
+
+```bash
+ArcLoader --list <mods folder> <game folder>
+ArcLoader --disable <mods folder> example-tools
+ArcLoader --enable <mods folder> example-tools
+```
+
+`--list` shows what would load, in order. A mod that is off stays in the folder. Its ID is kept in
+`disabled.txt` there, one per line, which also works on Wii U.
+
+To give someone the same mods, export a set and let them check their folder against it:
+
+```bash
+ArcLoader --export-set <mods folder> friends.json <config folder>
+ArcLoader --check-set <mods folder> friends.json <config folder>
+```
+
+The file holds IDs, versions and hashes, not the mods. The check names every missing, different or
+extra mod. The config folder is optional.
+
 ## Reading the loader state
 
 ArcLoader 0.5 keeps process setup and registration inside the host. Use
@@ -117,6 +159,9 @@ another declares for it:
   "custom": { "example-menu": { "title": "Copper Tools" } }
 }
 ```
+
+ArcLoader 0.13 adds `Metadata.Contributors`. `ModContainer.FindPath("data/example/list.txt")`
+returns the full path of a file or folder in a mod, or null when it isn't there.
 
 ### Accepting add-ons through entrypoints
 

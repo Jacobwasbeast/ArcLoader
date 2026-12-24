@@ -22,7 +22,7 @@ public sealed class BootstrapTests
         byte[] mod = Fixture("Arc.Tests.Mod");
         Image modImage = Image.Read("Arc.Tests.Mod", mod);
         weaver.AddMod("tests", modImage);
-        BootEntry entry = new BootEntry { Id = "probe", Name = "Probe", Version = "1.0.0", Description = "", Folder = "/mods/probe", Authors = "", Icon = "assets/probe/icon.png", Depends = "arc-api\t>=0.1.0\t!", License = "MIT", Contact = "issues\thttps://example.test", Custom = "{\"probe\":1}", Assembly = modImage };
+        BootEntry entry = new BootEntry { Id = "probe", Name = "Probe", Version = "1.0.0", Description = "", Folder = "/mods/probe", Authors = "", Icon = "assets/probe/icon.png", Depends = "arc-api\t>=0.1.0\t!", Contributors = "Alex", Parent = "host", License = "MIT", Contact = "issues\thttps://example.test", Custom = "{\"probe\":1}", Assembly = modImage };
         entry.Provides.Add("storage");
         entry.Entrypoints.Add(new KeyValuePair<string, string>("custom", "Arc.Tests.Mod.BootProbe"));
         weaver.Bootstrap(new List<BootEntry> { entry }, "game", "config", "wiiu");
@@ -44,7 +44,7 @@ public sealed class BootstrapTests
         List<string> calls = (List<string>)loader.GetField("Calls").GetValue(null);
 
         loader.GetMethod("Bootstrap").Invoke(null, null);
-        Assert.Equal(new[] { "paths game config", "platform wiiu", "register probe /mods/probe assets/probe/icon.png arc-api >=0.1.0 !", "details probe MIT issues https://example.test {\"probe\":1}", "provide probe storage" }, calls);
+        Assert.Equal(new[] { "paths game config", "platform wiiu", "register probe /mods/probe assets/probe/icon.png arc-api >=0.1.0 !", "details probe Alex host MIT issues https://example.test {\"probe\":1}", "provide probe storage" }, calls);
         Assert.Null(loadedMod);
 
         loader.GetMethod("BootstrapEntrypoints").Invoke(null, null);

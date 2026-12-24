@@ -5,45 +5,15 @@ namespace Arc.Loader;
 public static class Planner
 {
     public static LoadPlan Plan(List<ModEntry> builtIn, List<ModEntry> found, string platform, List<string> scanErrors,
-        bool dedicatedServer = false, string gameBuild = null)
+        bool dedicatedServer = false, string gameBuild = null, List<string> disabled = null)
     {
         LoadPlan plan = new LoadPlan { Platform = platform };
         plan.Errors.AddRange(scanErrors);
-        Dictionary<string, ModEntry> byId = new Dictionary<string, ModEntry>();
         List<ModEntry> all = new List<ModEntry>();
         all.AddRange(builtIn);
         all.AddRange(found);
-        for (int i = 0; i < all.Count; ++i)
-        {
-            ModEntry e = all[i];
-            if (!e.Manifest.RunsIn(dedicatedServer))
-                continue;
-            if (byId.TryGetValue(e.Manifest.Id, out ModEntry other))
-            {
-                if (other.BuiltIn && !e.BuiltIn)
-                {
-                    plan.Warnings.Add(e.Folder + " is skipped: " + e.Manifest.Id + " is already built in");
-                    continue;
-                }
-
-                plan.Errors.Add("mod id " + e.Manifest.Id + " is used by both " + other.Folder + " and " + e.Folder);
-                continue;
-            }
-
-            if (!e.Manifest.SupportsPlatform(platform))
-            {
-                plan.Errors.Add(e.Manifest.Id + " does not support the " + platform + " platform");
-                continue;
-            }
-
-            List<string> builds = e.Manifest.GameBuilds;
-            if (builds.Count != 0 && !builds.Contains(gameBuild))
-                plan.Errors.Add(e.Manifest.Id + " needs Consoles Forever build " + string.Join(" or ", builds) +
-                                (string.IsNullOrEmpty(gameBuild) ? ", but the game has no build ID" :
-                                    ", but " + gameBuild + " is installed"));
-
-            byId[e.Manifest.Id] = e;
-        }
+        ModSelection selection = ModSelection.Choose(all, plan, dedicatedServer, gameBuild, disabled);
+        Dictionary<string, ModEntry> byId = selection.Mods;
 
         List<string> ids = new List<string>(byId.Keys);
         ids.Sort((a, b) =>
@@ -74,7 +44,7 @@ public static class Planner
         {
             Manifest manifest = byId[ids[i]].Manifest;
             for (int d = 0; d < manifest.Depends.Count; ++d)
-                CheckDependency(manifest.Id, manifest.Depends[d], byId, plan);
+                CheckDependency(manifest.Id, manifest.Depends[d], selection, plan);
         }
 
         if (!plan.Ok)
@@ -87,11 +57,11 @@ public static class Planner
         return plan;
     }
 
-    private static void CheckDependency(string owner, ModDependency dependency, Dictionary<string, ModEntry> mods,
+    private static void CheckDependency(string owner, ModDependency dependency, ModSelection selection,
         LoadPlan plan)
     {
         string requirement = dependency.ModId + " " + dependency.Range;
-        bool installed = mods.TryGetValue(dependency.ModId, out ModEntry target);
+        bool installed = selection.Mods.TryGetValue(dependency.ModId, out ModEntry target);
         if (installed && target.Manifest.Id != dependency.ModId)
             requirement += " (provided by " + target.Manifest.Id + ")";
         bool matches = installed && VersionRange.Satisfies(target.Manifest.Version, dependency.Range);
@@ -109,7 +79,8 @@ public static class Planner
 
         if (matches || (!installed && dependency.Kind == DependencyKind.Suggested))
             return;
-        string reason = installed ? ", but " + target.Manifest.Version + " is installed" : ", which is not installed";
+        string reason = ", " + (installed ? "but " + target.Manifest.Version + " is installed"
+            : selection.WhyMissing(dependency.ModId));
         if (dependency.Kind == DependencyKind.Required)
             plan.Errors.Add(owner + " needs " + requirement + reason);
         else

@@ -130,7 +130,8 @@ internal sealed class DesktopLaunch
                               "Restore the complete game folder.");
             return 2;
         }
-        LoadPlan plan = Planner.Plan(builtIn, found, "pc", scanErrors, Server, build.GameId);
+        LoadPlan plan = Planner.Plan(builtIn, found, "pc", scanErrors, Server, build.GameId,
+            Mods.Count == 0 || !Check ? Discovery.ReadDisabled(new DiskFiles(), modsDir) : null);
         diagnostics.ReportPlan(plan, found, build.GameId);
         if (!plan.Ok)
             return 3;
@@ -215,7 +216,7 @@ internal sealed class DesktopLaunch
             Manifest m = e.Manifest;
             ModLoader.Register(m.Id, m.Name, m.Version, m.Description, e.Folder, string.Join("\n", m.Authors), m.Icon,
                 ModDependency.Encode(m.Depends));
-            ModLoader.SetDetails(m.Id, m.License, m.ContactText(), m.Custom);
+            ModLoader.SetDetails(m.Id, string.Join("\n", m.Contributors), e.Parent?.Manifest.Id, m.License, m.ContactText(), m.Custom);
             for (int p = 0; p < m.Provides.Count; ++p)
                 ModLoader.Provide(m.Id, m.Provides[p]);
         }

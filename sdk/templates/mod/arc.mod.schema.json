@@ -23,6 +23,16 @@
         ]
       }
     },
+    "contributors": {
+      "description": "Other people who helped. Requires ArcLoader 0.13.",
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/text" },
+          { "type": "object", "required": [ "name" ], "properties": { "name": { "$ref": "#/$defs/text" } } }
+        ]
+      }
+    },
     "assembly": { "$ref": "#/$defs/path", "pattern": "\\.dll$", "description": "DLL relative to this manifest. Omit for a data-only mod." },
     "icon": { "$ref": "#/$defs/path", "pattern": "\\.png$" },
     "environment": { "enum": [ "*", "client", "server" ], "default": "*" },
