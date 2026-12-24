@@ -18,10 +18,14 @@
   <Target Name="ArcGenerate" DependsOnTargets="Build;ArcCollectRunMods">
     <PropertyGroup>
       <_ArcGenerateDir>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)generate</_ArcGenerateDir>
+      <_ArcJavaFiles Condition="'$(ArcJavaDir)' != ''">--java-dir &quot;$(ArcJavaDir)/.&quot;</_ArcJavaFiles>
     </PropertyGroup>
     <Error Condition="'$(ArcUseApi)' != 'true'" Text="Generating data needs the Arc API. Remove ArcUseApi=false." />
     <MakeDir Directories="$(_ArcGenerateDir)/mods" />
-    <Exec WorkingDirectory="$(_ArcGenerateDir)" EnvironmentVariables="ARC_DATAGEN_OUTPUT=$(ArcGeneratedDir);ARC_DATAGEN_PROJECT=$(MSBuildProjectDirectory);ARC_DATAGEN_MOD=$(TargetDir)" Command="dotnet &quot;$(ArcHostDir)/ArcLoader.dll&quot; --game &quot;$(ArcServerDir)/.&quot; --server --mods &quot;$(_ArcGenerateDir)/mods&quot; @(_ArcRunMods->'--mod &quot;%(FullPath)/.&quot;', ' ') -- --save-dir &quot;$(_ArcGenerateDir)/saves&quot;" />
+    <Exec IgnoreExitCode="true" WorkingDirectory="$(_ArcGenerateDir)" EnvironmentVariables="ARC_DATAGEN_OUTPUT=$(ArcGeneratedDir);ARC_DATAGEN_PROJECT=$(MSBuildProjectDirectory);ARC_DATAGEN_MOD=$(TargetDir)" Command="dotnet &quot;$(ArcHostDir)/ArcLoader.dll&quot; --game &quot;$(ArcServerDir)/.&quot; --server --mods &quot;$(_ArcGenerateDir)/mods&quot; @(_ArcRunMods->'--mod &quot;%(FullPath)/.&quot;', ' ') -- --save-dir &quot;$(_ArcGenerateDir)/saves&quot; $(_ArcJavaFiles)">
+      <Output TaskParameter="ExitCode" PropertyName="_ArcGenerateResult" />
+    </Exec>
+    <Error Condition="'$(_ArcGenerateResult)' != '0'" Text="No data files were generated. Fix the problem shown above. If Minecraft Java Edition was not found, set ArcJavaDir to your .minecraft folder." />
     <Message Importance="high" Text="Generated files are in $(ArcGeneratedDir). Build again to include them." />
   </Target>
 
@@ -30,9 +34,10 @@
       <_ArcRunFlags Condition="'$(ArcSide)' == 'server'">--server</_ArcRunFlags>
       <_ArcRunFlags Condition="'$(ArcDebug)' == 'true'">$(_ArcRunFlags) --wait-for-debugger</_ArcRunFlags>
       <_ArcResources Condition="'$(ArcSide)' == 'client' and Exists('$(ArcGameDir)/resources')">--resource-dir &quot;$(ArcGameDir)/resources&quot;</_ArcResources>
+      <_ArcJavaFiles Condition="'$(ArcJavaDir)' != ''">--java-dir &quot;$(ArcJavaDir)/.&quot;</_ArcJavaFiles>
       <RunCommand>dotnet</RunCommand>
       <RunWorkingDirectory>$(ArcRunDir)</RunWorkingDirectory>
-      <RunArguments>&quot;$(ArcHostDir)/ArcLoader.dll&quot; --game &quot;$(ArcGameDir)/.&quot; $(_ArcRunFlags) --mods &quot;$(ArcRunDir)/mods&quot; @(_ArcRunMods->'--mod &quot;%(FullPath)/.&quot;', ' ') -- --save-dir &quot;$(ArcRunDir)/saves&quot; $(_ArcResources) $(ArcGameArgs)</RunArguments>
+      <RunArguments>&quot;$(ArcHostDir)/ArcLoader.dll&quot; --game &quot;$(ArcGameDir)/.&quot; $(_ArcRunFlags) --mods &quot;$(ArcRunDir)/mods&quot; @(_ArcRunMods->'--mod &quot;%(FullPath)/.&quot;', ' ') -- --save-dir &quot;$(ArcRunDir)/saves&quot; $(_ArcResources) $(_ArcJavaFiles) $(ArcGameArgs)</RunArguments>
     </PropertyGroup>
     <MakeDir Directories="$(ArcRunDir)/mods;$(ArcRunDir)/saves" />
   </Target>

@@ -40,7 +40,7 @@ Save this as `arc.mod.json` next to the project.
   "version": "1.0.0",
   "assembly": "Example.dll",
   "entrypoints": { "main": ["Example.ExampleMod"] },
-  "depends": { "arcloader": ">=0.3.0", "arc-api": ">=0.8.0" }
+  "depends": { "arcloader": ">=0.13.0", "arc-api": ">=0.56.0" }
 }
 ```
 
@@ -85,7 +85,8 @@ dotnet run -- --world my-world
 | Property | Use |
 | --- | --- |
 | `-p:ArcDebug=true` | Wait at startup until you attach a debugger. The console prints the process ID. |
-| `-p:ArcSide=server` | Run the dedicated server. Point `ArcGameDir` at the server folder. |
+| `-p:ArcSide=server` | Run the dedicated server. |
+| `-p:ArcJavaDir="..."` | Use this `.minecraft` folder when it isn't in the usual place. |
 | `-p:ArcGameArgs="..."` | Pass the same game arguments on every run. |
 
 ### Generating data files

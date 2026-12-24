@@ -1,6 +1,9 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="ArcFindSdk">
   <PropertyGroup>
     <AssemblyName>ArcStarter</AssemblyName>
   </PropertyGroup>
-  <Import Project="$(ArcSdk)/Arc.Mod.props" />
+  <Import Project="$(ArcSdk)/Arc.Mod.props" Condition="Exists('$(ArcSdk)/Arc.Mod.props')" />
+  <Target Name="ArcFindSdk">
+    <Error Condition="!Exists('$(ArcSdk)/Arc.Mod.props')" Text="Set ArcSdk to the bundled/loaders/ArcLoader/sdk folder inside your game folder. Use an environment variable, or an ArcSdk property above the import in this project." />
+  </Target>
 </Project>

@@ -78,7 +78,7 @@ internal sealed class LaunchDiagnostics
 
     private void Write(string severity, string code, string message, string remedy, string source = "ArcLoader")
     {
-        Console.Error.WriteLine(source + " : " + severity + " " + code + ": " + message);
+        Console.Error.WriteLine(source + " : " + severity + " " + code + ": " + message.TrimEnd('.') + ". " + remedy);
         if (_path != null)
             _issues.Add(new LaunchDiagnostic(severity, code, source, message, remedy));
     }
