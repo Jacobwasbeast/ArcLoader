@@ -9,17 +9,9 @@ internal static class ProjectCheck
 {
     public static int Run(string game, List<string> mods, string api, bool server, string target, string compiler)
     {
-        Manifest primary;
-        string path = Path.Combine(mods[0], Discovery.ManifestName);
-        try
-        {
-            primary = Manifest.Parse(File.ReadAllText(path), path);
-        }
-        catch (Exception error) when (error is LoadException or IOException or UnauthorizedAccessException)
-        {
-            Console.Error.WriteLine("ArcLoader : error ARC011: " + error.Message);
+        Manifest primary = ReadManifest(mods[0]);
+        if (primary == null)
             return 3;
-        }
 
         if (!primary.RunsIn(server))
         {
@@ -49,19 +41,7 @@ internal static class ProjectCheck
 
         if (desktop)
         {
-            var inputs = new List<string>(mods);
-            if (api != null)
-                inputs.Add(api);
-            var diagnostics = new LaunchDiagnostics();
-            var launch = new DesktopLaunch
-            {
-                GameDir = game,
-                Mods = inputs,
-                Server = server,
-                Check = true,
-                GameArgs = new List<string>()
-            };
-            int result = diagnostics.Finish(launch.Run(diagnostics), server);
+            int result = CheckDesktop(game, mods, api, server);
             if (result != 0)
                 return result;
         }
@@ -71,5 +51,47 @@ internal static class ProjectCheck
         if (console)
             Console.WriteLine("Arc SDK checked desktop only. Set ArcWiiUTarget to check Wii U.");
         return 0;
+    }
+
+    public static int RunServer(string game, List<string> mods, string api)
+    {
+        Manifest primary = ReadManifest(mods[0]);
+        if (primary == null)
+            return 3;
+        if (!primary.RunsIn(true) || !primary.SupportsPlatform("pc"))
+            return 0;
+        Console.WriteLine("Checking " + primary.Id + " for dedicated servers");
+        return CheckDesktop(game, mods, api, true);
+    }
+
+    private static Manifest ReadManifest(string mod)
+    {
+        string path = Path.Combine(mod, Discovery.ManifestName);
+        try
+        {
+            return Manifest.Parse(File.ReadAllText(path), path);
+        }
+        catch (Exception error) when (error is LoadException or IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine("ArcLoader : error ARC011: " + error.Message);
+            return null;
+        }
+    }
+
+    private static int CheckDesktop(string game, List<string> mods, string api, bool server)
+    {
+        var inputs = new List<string>(mods);
+        if (api != null)
+            inputs.Add(api);
+        var diagnostics = new LaunchDiagnostics();
+        var launch = new DesktopLaunch
+        {
+            GameDir = game,
+            Mods = inputs,
+            Server = server,
+            Check = true,
+            GameArgs = new List<string>()
+        };
+        return diagnostics.Finish(launch.Run(diagnostics), server);
     }
 }

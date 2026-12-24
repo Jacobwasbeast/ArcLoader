@@ -57,7 +57,13 @@
       <_ArcMods Include="$(TargetDir)." />
       <_ArcMods Include="@(ArcModDependency)" />
     </ItemGroup>
-    <Exec Command="$(_ArcHost) --check-project --game &quot;$(ArcGameDir)&quot; $(_ArcServer) $(_ArcApi) $(_ArcWiiU) $(_ArcCompiler) @(_ArcMods->'--mod &quot;%(FullPath)/.&quot;', ' ')" />
+    <Exec IgnoreExitCode="true" Command="$(_ArcHost) --check-project --game &quot;$(ArcGameDir)&quot; $(_ArcServer) $(_ArcApi) $(_ArcWiiU) $(_ArcCompiler) @(_ArcMods->'--mod &quot;%(FullPath)/.&quot;', ' ')">
+      <Output TaskParameter="ExitCode" PropertyName="_ArcCheckResult" />
+    </Exec>
+    <Exec Condition="'$(_ArcCheckResult)' == '0' and '$(ArcSide)' == 'client' and Exists('$(ArcServerDir)/ConsolesForeverServer.dll')" IgnoreExitCode="true" Command="$(_ArcHost) --check-server --game &quot;$(ArcServerDir)/.&quot; $(_ArcApi) @(_ArcMods->'--mod &quot;%(FullPath)/.&quot;', ' ')">
+      <Output TaskParameter="ExitCode" PropertyName="_ArcCheckResult" />
+    </Exec>
+    <Error Condition="'$(_ArcCheckResult)' != '0'" Text="$(MSBuildProjectName) did not pass the mod check. Fix the problems listed above." />
     <Exec Condition="'$(ArcPreviousMod)' != ''" Command="$(_ArcHost) --compare-api &quot;$(ArcPreviousMod)/.&quot; &quot;$(TargetDir).&quot;" />
   </Target>
 </Project>

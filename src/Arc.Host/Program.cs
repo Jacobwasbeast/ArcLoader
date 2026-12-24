@@ -20,6 +20,8 @@ public static class Program
         Console.Error.WriteLine(
             "       ArcLoader --check-project --game <folder> --mod <output> [--mod <dependency>] [--api <folder>] [--server] [--check-wiiu <arc folder>] [--c1host <executable>]");
         Console.Error.WriteLine(
+            "       ArcLoader --check-server --game <server folder> --mod <output> [--mod <dependency>] [--api <folder>]");
+        Console.Error.WriteLine(
             "       ArcLoader --check-wiiu <arc folder> --mod <built mod folder> [--mod <dependency folder>] [--c1host <executable>] [--report <file>]");
         Console.Error.WriteLine("       ArcLoader --package <built mod folder> <output folder>");
         Console.Error.WriteLine("       ArcLoader --include <built mod folder> <library mod folder>...");
@@ -108,6 +110,7 @@ public static class Program
         string compiler = null;
         string api = null;
         bool project = false;
+        bool projectServer = false;
         List<string> mods = new List<string>();
         bool server = false;
         bool check = false;
@@ -143,6 +146,8 @@ public static class Program
                 report = args[++i];
             else if (a == "--check-project")
                 project = true;
+            else if (a == "--check-server")
+                projectServer = true;
             else if (a == "--api" && i + 1 < args.Length)
                 api = args[++i];
             else if (a == "--check")
@@ -160,7 +165,7 @@ public static class Program
 
         if (debug)
             WaitForDebugger();
-        if (project)
+        if (project || projectServer)
         {
             if (gameDir == null || mods.Count == 0 || check || modsDir != null || dump != null ||
                 bundled != null || bundledMods != null || report != null || gameArgs.Count != 0)
@@ -169,7 +174,9 @@ public static class Program
                 return 2;
             }
 
-            return ProjectCheck.Run(gameDir, mods, api, server, target, compiler);
+            return projectServer
+                ? ProjectCheck.RunServer(gameDir, mods, api)
+                : ProjectCheck.Run(gameDir, mods, api, server, target, compiler);
         }
 
         if (api != null)

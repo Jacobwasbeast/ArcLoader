@@ -64,7 +64,7 @@ public sealed class ExampleMod : IModInitializer
 
 Run `dotnet build -c Release`. The SDK checks dependencies, injection targets and the active entrypoint types. Copy the output folder under `bin/Release/net10.0` to its own directory in Mods. The manifest, DLL, assets and data belong together.
 
-Use `main` for shared behavior, `client` with `IClientModInitializer` for rendering and input, and `server` with `IDedicatedServerModInitializer` for dedicated startup. Client builds include an integrated server. Set `ArcSide` to `server` to check against the dedicated assemblies.
+Use `main` for shared behavior, `client` with `IClientModInitializer` for rendering and input, and `server` with `IDedicatedServerModInitializer` for dedicated startup. Client builds include an integrated server. Set `ArcSide` to `server` for a mod that only runs on dedicated servers.
 
 ### Mistakes in asset and data files
 
@@ -256,7 +256,8 @@ Handlers keep their own names, so a .NET profiler shows the time spent under eac
 Use the client entrypoint for rendering and input. Keep references to client types in that class
 or in a client helper. The dedicated server runs the shared and server entrypoints.
 
-The desktop host checks active entrypoints and mixin handlers. It follows calls
+Each build checks your mod for the client and, unless its manifest says `"environment": "client"`,
+for dedicated servers. The desktop host checks active entrypoints and mixin handlers. It follows calls
 through local methods and installed managed dependencies, including their type
 initializers. ARC020 identifies an unavailable type on an unconditional path.
 Follow the DLL and method names in order to find the reference. Move client
