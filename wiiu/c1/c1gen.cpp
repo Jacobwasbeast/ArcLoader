@@ -826,7 +826,16 @@ static void ovfArith(G& g, uint32_t op)
     push(g, r);
     uint32_t sa = slotAt(g, da), sb = slotAt(g, da + 1);
     if (r.k == skI8)
-        fail("checked 64-bit arithmetic is not supported in", g.m->key);
+    {
+        const Runtime& rt = g.c->rt;
+        uint32_t helpers[] = {rt.addOvfI8, rt.addOvfU8, rt.mulOvfI8, rt.mulOvfU8, rt.subOvfI8, rt.subOvfU8};
+        load64(g, a, sa, 3, 4);
+        load64(g, b, sb, 5, 6);
+        callAbs(g, helpers[op - 0xD6]);
+        stw(g, 3, (int32_t)sa);
+        stw(g, 4, (int32_t)sa + 4);
+        return;
+    }
     lwz(g, 3, (int32_t)sa);
     lwz(g, 4, (int32_t)sb);
     bool un = op == 0xD7 || op == 0xD9 || op == 0xDB;
@@ -1021,7 +1030,10 @@ static void convert(G& g, uint32_t op)
         if (fromF)
         {
             loadF(g, a, s, 1);
-            callAbs(g, to == pI8 ? g.c->rt.d2i8 : g.c->rt.d2u8);
+            if (checked)
+                callAbs(g, to == pI8 ? g.c->rt.d2i8Ovf : g.c->rt.d2u8Ovf);
+            else
+                callAbs(g, to == pI8 ? g.c->rt.d2i8 : g.c->rt.d2u8);
         }
         else if (from8)
         {
@@ -1056,11 +1068,19 @@ static void convert(G& g, uint32_t op)
         return;
     }
     push(g, SType{skI4, primType(to == pI || to == pU ? pI4 : to)});
+    if (fromF && checked)
+    {
+        loadF(g, a, s, 1);
+        callAbs(g, g.c->rt.d2i8Ovf);
+        stw(g, 3, (int32_t)s);
+        stw(g, 4, (int32_t)s + 4);
+        fromF = false;
+        from8 = true;
+        srcUnsigned = false;
+    }
     if (fromF)
     {
         loadF(g, a, s, 1);
-        if (checked)
-            fail("checked float to integer conversion is not supported in", g.m->key);
         bool uns = to == pU4 || to == pU || to == pU1 || to == pU2;
         callAbs(g, uns && (to == pU4 || to == pU) ? g.c->rt.d2u4 : g.c->rt.d2i4);
     }
@@ -1081,6 +1101,7 @@ static void convert(G& g, uint32_t op)
             {
                 put(g, iD(opCmpi, 0, 3, 0));
                 throwIf(g, cNe, 4);
+                srcUnsigned = true;
             }
             mr(g, 3, 4);
         }
@@ -1089,11 +1110,17 @@ static void convert(G& g, uint32_t op)
     }
     else
         lwz(g, 3, (int32_t)s);
-    if (checked && !fromF && !from8)
+    if (checked && !fromF)
     {
         switch (to)
         {
             case pI1:
+                if (srcUnsigned)
+                {
+                    put(g, iD(opCmpli, 0, 3, 0x7F));
+                    throwIf(g, cGtU, 4);
+                    break;
+                }
                 put(g, iX(3, 4, 0, 954));
                 put(g, iX(0, 3, 4, 0));
                 throwIf(g, cNe, 4);
@@ -1103,6 +1130,12 @@ static void convert(G& g, uint32_t op)
                 throwIf(g, cGtU, 4);
                 break;
             case pI2:
+                if (srcUnsigned)
+                {
+                    put(g, iD(opCmpli, 0, 3, 0x7FFF));
+                    throwIf(g, cGtU, 4);
+                    break;
+                }
                 put(g, iX(3, 4, 0, 922));
                 put(g, iX(0, 3, 4, 0));
                 throwIf(g, cNe, 4);

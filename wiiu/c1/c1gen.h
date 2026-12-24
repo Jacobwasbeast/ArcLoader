@@ -84,6 +84,14 @@ struct Runtime
     uint32_t fmod;
     uint32_t fmodf;
     uint32_t ovf;
+    uint32_t addOvfI8;
+    uint32_t addOvfU8;
+    uint32_t subOvfI8;
+    uint32_t subOvfU8;
+    uint32_t mulOvfI8;
+    uint32_t mulOvfU8;
+    uint32_t d2i8Ovf;
+    uint32_t d2u8Ovf;
     uint32_t mdNew;
     uint32_t mdAddr;
     uint32_t arrayCopy;

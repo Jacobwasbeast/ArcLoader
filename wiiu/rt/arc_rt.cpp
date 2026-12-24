@@ -103,6 +103,68 @@ void arc_ovf()
     rt_throw("overflow");
 }
 
+int64_t arc_add_ovf_i8(int64_t a, int64_t b)
+{
+    int64_t result;
+    if (__builtin_add_overflow(a, b, &result))
+        rt_throw("overflow");
+    return result;
+}
+
+uint64_t arc_add_ovf_u8(uint64_t a, uint64_t b)
+{
+    uint64_t result;
+    if (__builtin_add_overflow(a, b, &result))
+        rt_throw("overflow");
+    return result;
+}
+
+int64_t arc_sub_ovf_i8(int64_t a, int64_t b)
+{
+    int64_t result;
+    if (__builtin_sub_overflow(a, b, &result))
+        rt_throw("overflow");
+    return result;
+}
+
+uint64_t arc_sub_ovf_u8(uint64_t a, uint64_t b)
+{
+    uint64_t result;
+    if (__builtin_sub_overflow(a, b, &result))
+        rt_throw("overflow");
+    return result;
+}
+
+int64_t arc_mul_ovf_i8(int64_t a, int64_t b)
+{
+    int64_t result;
+    if (__builtin_mul_overflow(a, b, &result))
+        rt_throw("overflow");
+    return result;
+}
+
+uint64_t arc_mul_ovf_u8(uint64_t a, uint64_t b)
+{
+    uint64_t result;
+    if (__builtin_mul_overflow(a, b, &result))
+        rt_throw("overflow");
+    return result;
+}
+
+int64_t arc_d2i8_ovf(double d)
+{
+    if (!(d >= -9223372036854775808.0 && d < 9223372036854775808.0))
+        rt_throw("overflow");
+    return rt_d2i8(d);
+}
+
+uint64_t arc_d2u8_ovf(double d)
+{
+    if (!(d > -1.0 && d < 18446744073709551616.0))
+        rt_throw("overflow");
+    return rt_d2u8(d);
+}
+
 void* arc_md_new(const RtType* type, uint32_t elem, int32_t rank, const int32_t* dims)
 {
     switch (rank)

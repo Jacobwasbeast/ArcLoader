@@ -370,6 +370,14 @@ void initRuntime(Compiler& c)
     r.fmod = getRt(r, w, "arc_fmod");
     r.fmodf = getRt(r, w, "arc_fmodf");
     r.ovf = getRt(r, w, "arc_ovf");
+    r.addOvfI8 = getRt(r, w, "arc_add_ovf_i8");
+    r.addOvfU8 = getRt(r, w, "arc_add_ovf_u8");
+    r.subOvfI8 = getRt(r, w, "arc_sub_ovf_i8");
+    r.subOvfU8 = getRt(r, w, "arc_sub_ovf_u8");
+    r.mulOvfI8 = getRt(r, w, "arc_mul_ovf_i8");
+    r.mulOvfU8 = getRt(r, w, "arc_mul_ovf_u8");
+    r.d2i8Ovf = getRt(r, w, "arc_d2i8_ovf");
+    r.d2u8Ovf = getRt(r, w, "arc_d2u8_ovf");
     r.mdNew = getRt(r, w, "arc_md_new");
     r.mdAddr = getRt(r, w, "arc_md_addr");
     r.arrayCopy = getRt(r, w, "arc_array_copy5");
