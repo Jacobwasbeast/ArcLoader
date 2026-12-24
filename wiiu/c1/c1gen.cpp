@@ -1374,7 +1374,7 @@ static void emitLeave(G& g, uint32_t here, uint32_t target)
         {
             uint32_t ci = best->clauseFirst + k;
             EhClause& cl = g.body.clauses[ci];
-            if (!(cl.flags & 6))
+            if (!(cl.flags & 2))
                 continue;
             FinallyInfo* fi = finallyOf(g, ci);
             uint32_t id = ++g.nextFinId;
