@@ -16,7 +16,22 @@ public sealed class SigType
     public uint[] Mods { get; private set; }
     public bool[] ModRequired { get; private set; }
 
+    public const byte Long = 0x0A;
+    public const byte ULong = 0x0B;
+    public const byte Float = 0x0C;
+    public const byte Double = 0x0D;
+
     public bool IsVoid => Kind == SigKind.Prim && Element == 0x01;
+
+    public bool IsNative => Kind == SigKind.Ptr || Kind == SigKind.FnPtr ||
+                            Kind == SigKind.Prim && (Element == 0x18 || Element == 0x19);
+
+    public bool IsStruct => Kind == SigKind.ValueType ||
+                            Kind == SigKind.GenericInst && Inner.Kind == SigKind.ValueType;
+
+    public bool IsReference => Kind == SigKind.Prim
+        ? Element == 0x0E || Element == 0x1C
+        : !IsNative && !IsStruct && Kind != SigKind.ByRef;
 
     public static SigType Prim(byte element)
     {
@@ -193,6 +208,42 @@ public sealed class SigType
                 b.U8(0x41);
                 return;
         }
+    }
+
+    public SigType Substitute(SigType[] typeArgs, SigType[] methodArgs)
+    {
+        if (Kind == SigKind.Var || Kind == SigKind.MVar)
+        {
+            SigType[] args = Kind == SigKind.Var ? typeArgs : methodArgs;
+            return args != null && Index < args.Length ? args[Index] : this;
+        }
+
+        SigType inner = Inner?.Substitute(typeArgs, methodArgs);
+        SigType[] substituted = null;
+        for (int i = 0; Args != null && i < Args.Length; ++i)
+        {
+            SigType arg = Args[i].Substitute(typeArgs, methodArgs);
+            if (arg == Args[i])
+                continue;
+            substituted ??= (SigType[])Args.Clone();
+            substituted[i] = arg;
+        }
+
+        if (inner == Inner && substituted == null)
+            return this;
+        return new SigType
+        {
+            Kind = Kind,
+            Element = Element,
+            Token = Token,
+            Inner = inner,
+            Args = substituted ?? Args,
+            Index = Index,
+            ArrayShape = ArrayShape,
+            FnSig = FnSig,
+            Mods = Mods,
+            ModRequired = ModRequired
+        };
     }
 
     public static string PrimName(byte e)

@@ -69,17 +69,21 @@ public sealed class AttributeArgs
             case 0x07: return r.U16();
             case 0x08: return (int)r.U32();
             case 0x09: return r.U32();
-            case 0x0A:
-            {
-                uint lo = r.U32();
-                uint hi = r.U32();
-                return (long)(((ulong)hi << 32) | lo);
-            }
+            case 0x0A: return ReadLong(ref r);
+            case 0x0C: return System.BitConverter.Int32BitsToSingle((int)r.U32());
+            case 0x0D: return System.BitConverter.Int64BitsToDouble(ReadLong(ref r));
             case 0x0E: return r.SerString();
             case 0x50: return r.SerString();
             case 0x55: return (int)r.U32();
         }
 
         throw new MetadataException("unsupported attribute element 0x" + type.ToString("x2"));
+    }
+
+    private static long ReadLong(ref BlobReader r)
+    {
+        uint low = r.U32();
+        uint high = r.U32();
+        return (long)(((ulong)high << 32) | low);
     }
 }

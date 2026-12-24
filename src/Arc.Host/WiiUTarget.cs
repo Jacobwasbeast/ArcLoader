@@ -79,25 +79,30 @@ internal static class WiiUTarget
 
     private static void CheckHookSupport(WeaveResult woven, string loaderVersion)
     {
-        bool groups = VersionRange.Satisfies(loaderVersion, ">=0.9.0");
-        bool returnOrdinals = VersionRange.Satisfies(loaderVersion, ">=0.8.1");
-        if (groups && returnOrdinals)
-            return;
-
         var reported = new HashSet<string>();
         foreach (Injection hook in woven.Injections)
         {
-            string requirement;
-            if (!groups && hook.GroupName != null)
-                requirement = "injection group " + hook.GroupName + " requires ArcLoader 0.9.0";
-            else if (!returnOrdinals && hook.At == At.Return && hook.Ordinal >= 0)
-                requirement = "a return ordinal requires ArcLoader 0.8.1";
-            else
+            (string feature, string version) = RequirementOf(hook);
+            if (feature == null || VersionRange.Satisfies(loaderVersion, ">=" + version))
                 continue;
-            string message = hook.Where + ": " + requirement + " or newer. This Wii U target includes " + loaderVersion + ".";
+            string message = hook.Where + ": " + feature + " requires ArcLoader " + version +
+                             " or newer. This Wii U target includes " + loaderVersion + ".";
             if (reported.Add(message))
                 woven.Errors.Add(message);
         }
+    }
+
+    private static (string Feature, string Version) RequirementOf(Injection hook)
+    {
+        if (hook.Kind > InjectionKind.Overwrite)
+            return (hook.Kind.ToString(), "0.10.0");
+        if (hook.ExtendedArguments)
+            return ("a handler with extra or ref method arguments", "0.10.0");
+        if (hook.GroupName != null)
+            return ("injection group " + hook.GroupName, "0.9.0");
+        if (hook.At == At.Return && hook.Ordinal >= 0)
+            return ("a return ordinal", "0.8.1");
+        return (null, null);
     }
 
     public static int Weave(string gamePath, string bundledDir, string modsDir, string dump,

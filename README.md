@@ -191,11 +191,80 @@ Check behavior separately by running a consuming mod.
 In ArcLoader 0.4.1, lower priority numbers run first at each hook point. Ties follow mod
 load order, then handler declaration order. Before and after observers target the original
 call and can run around one redirect. Two redirects for the same call fail the check
-with both owners, even when the target is optional. Use an ordinal for distinct calls.
+with both owners, even when the target is optional. Use an ordinal for distinct calls,
+or `WrapCall` when several mods may change the same call.
 
 Cancelling a return or tail callback keeps its result and skips subsequent callbacks at
 that return. An overwrite replaces the method body, so required hooks inside the old
 body conflict with it.
+
+## Changing a value or a call
+
+ArcLoader 0.10 adds hooks that several mods can apply to the same line of game
+code. Each handler runs once, in priority order. Require `"arcloader": ">=0.10.0"`.
+
+| Attribute | Handler receives | Handler returns |
+|---|---|---|
+| `ModifyArgument` | One argument of a call, counted from zero | The new argument |
+| `ModifyValue` | The result of a call, constructor or field read | The new value |
+| `ModifyConstant` | A number or string written in the method | The new value |
+| `WrapCall` | The call's arguments and result by `ref` | `true` to make the call |
+
+```csharp
+[Mixin(typeof(FoodData))]
+public static class FoodMixin
+{
+    [ModifyArgument("Eat(FoodItem,ItemInstance)", "FoodData::Eat(int,float)", 0)]
+    public static int ExtraFood(int nutrition)
+    {
+        return nutrition + 1;
+    }
+
+    [ModifyValue("AddExhaustion", "FoodConstants::MaxSaturation")]
+    public static float Limit(float saturation)
+    {
+        return saturation * 2;
+    }
+
+    [ModifyConstant("Eat(int,float)", 2.0f)]
+    public static float SaturationScale(float scale)
+    {
+        return 1.5f;
+    }
+
+    [WrapCall("Eat(FoodItem,ItemInstance)", "FoodItem::GetNutrition")]
+    public static bool Nutrition(FoodItem receiver, ref ItemInstance item, ref int result)
+    {
+        if (receiver != Items.Apple)
+            return true;
+        result = 8;
+        return false;
+    }
+}
+```
+
+A `WrapCall` handler takes the instance first for an instance call. Pass a struct
+instance by `ref`. The result starts at its default value and is left out for a
+call that returns nothing. When a handler returns `false`, the remaining wrappers,
+the call and any `Invoke` hooks around it are skipped. `ModifyValue` handlers
+still receive the result.
+
+Write constants with their C# type, such as `2.0f` or `64L`. Use an `int` for
+`bool`, `char`, enum and small integer values. The compiler can combine constants
+or drop a zero, so check the match count.
+
+These handlers and `Redirect` can also take the target method's instance after
+the parameters above, or the instance followed by all of its arguments. Declare
+one of those arguments as `ref` to change it for the rest of the method. `Inject`
+handlers accept `ref` arguments in the same way.
+
+```csharp
+[Inject("AddExhaustion", At.Head)]
+public static void HalfExhaustion(FoodData self, ref float exhaustion, ref CallbackInfo ci)
+{
+    exhaustion *= 0.5f;
+}
+```
 
 ## Accessing a game member from C#
 

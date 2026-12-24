@@ -81,45 +81,86 @@ internal sealed class TargetResolver
         return IsValueTypeToken(owner.Token) ? owner.FullName + "&" : owner.FullName;
     }
 
-    private bool HandlerFits(Injection inj, uint target)
+    private bool HandlerFits(Injection inj, uint target, bool allowRef)
     {
         Module mm = inj.Mod.Module;
         MethodSig h = mm.MethodSignature(inj.Handler);
         MethodSig t = _game.MethodSignature(target);
-        TypeInfo owner = _game.Types[(int)_game.MethodOwner(target) - 1];
-        List<string> expect = new List<string>();
-        if (t.HasThis)
-            expect.Add(SelfName(owner));
-        if (inj.Kind == InjectionKind.Redirect)
-            return true;
-        for (int i = 0; i < t.Params.Length; ++i)
-            expect.Add(t.Params[i].Describe(_game));
-        if (inj.Kind == InjectionKind.Overwrite)
+        switch (inj.Kind)
         {
-            if (h.Params.Length != expect.Count || h.Return.Describe(mm) != t.Return.Describe(_game))
-                return false;
-            for (int i = 0; i < expect.Count; ++i)
-                if (h.Params[i].Describe(mm) != expect[i] &&
-                    !(i == 0 && t.HasThis && h.Params[0].Describe(mm) == "object"))
-                    return false;
-            return true;
+            case InjectionKind.Redirect:
+            case InjectionKind.WrapCall:
+                return true;
+            case InjectionKind.Overwrite:
+                return h.Params.Length == ArgCount(t) && h.Return.Describe(mm) == t.Return.Describe(_game) &&
+                       ArgsFit(mm, h, 0, h.Params.Length, target, false);
+            case InjectionKind.Inject:
+                break;
+            default:
+                return h.Params.Length > 0 && h.Return.Describe(mm) == h.Params[0].Describe(mm) &&
+                       ArgsFit(mm, h, 1, h.Params.Length - 1, target, allowRef);
         }
 
-        int selfCount = t.HasThis ? 1 : 0;
-        int tail = t.Return.IsVoid ? 1 : 2;
-        bool withArgs = h.Params.Length == expect.Count + tail;
-        bool withoutArgs = h.Params.Length == selfCount + tail;
-        if (!withArgs && !withoutArgs)
+        int count = h.Params.Length - (t.Return.IsVoid ? 1 : 2);
+        if (count < (t.HasThis ? 1 : 0) || !h.Return.IsVoid || !ArgsFit(mm, h, 0, count, target, allowRef))
             return false;
-        int checkCount = withArgs ? expect.Count : selfCount;
-        for (int i = 0; i < checkCount; ++i)
-            if (h.Params[i].Describe(mm) != expect[i] && !(i == 0 && t.HasThis && h.Params[0].Describe(mm) == "object"))
+        return h.Params[count].Describe(mm) == "Arc.CallbackInfo&" &&
+               (t.Return.IsVoid || h.Params[count + 1].Describe(mm) == t.Return.Describe(_game) + "&");
+    }
+
+    private static int ArgCount(MethodSig sig)
+    {
+        return sig.Params.Length + (sig.HasThis ? 1 : 0);
+    }
+
+    private bool ArgsFit(Module mod, MethodSig handler, int start, int count, uint target, bool allowRef)
+    {
+        MethodSig t = _game.MethodSignature(target);
+        int self = t.HasThis ? 1 : 0;
+        if (count != 0 && count != self && count != ArgCount(t))
+            return false;
+        for (int i = 0; i < count; ++i)
+        {
+            string taken = handler.Params[start + i].Describe(mod);
+            string passed = i < self
+                ? SelfName(_game.Types[(int)_game.MethodOwner(target) - 1])
+                : t.Params[i - self].Describe(_game);
+            bool untyped = i < self && taken == "object";
+            if (taken != passed && !untyped && !(allowRef && i >= self && taken == passed + "&"))
                 return false;
-        if (h.Params[checkCount].Describe(mm) != "Arc.CallbackInfo&")
-            return false;
-        if (tail == 2 && h.Params[checkCount + 1].Describe(mm) != t.Return.Describe(_game) + "&")
-            return false;
-        return h.Return.IsVoid;
+        }
+
+        return true;
+    }
+
+    public int CheckHandler(Injection hook, string role, List<string> operands, string returned)
+    {
+        Module mod = hook.Mod.Module;
+        MethodSig handler = mod.MethodSignature(hook.Handler);
+        int context = handler.Params.Length - operands.Count;
+        if (context < 0)
+            throw new WeaveException(hook.Where + ": " + role + " handler takes " + handler.Params.Length + " parameters, the call passes " +
+                                     operands.Count);
+        for (int i = 0; i < operands.Count; ++i)
+        {
+            string taken = handler.Params[i].Describe(mod);
+            if (operands[i] != null && taken != operands[i] && !IsGenericPlaceholder(operands[i]))
+                throw new WeaveException(hook.Where + ": " + role + " handler parameter " + (i + 1) + " is " + taken + ", the call passes " +
+                                         operands[i]);
+        }
+
+        if (handler.Return.Describe(mod) != returned && !IsGenericPlaceholder(returned))
+            throw new WeaveException(hook.Where + ": " + role + " handler must return " + returned);
+        if (!ArgsFit(mod, handler, operands.Count, context, hook.TargetMethod, true))
+            throw new WeaveException(hook.Where + ": " + role + " handler takes " + context + " parameters after the call's " +
+                                     operands.Count + "; add the target instance, or the instance and every argument of " +
+                                     _game.MethodKey(hook.TargetMethod));
+        return context;
+    }
+
+    private static bool IsGenericPlaceholder(string type)
+    {
+        return type.IndexOf('!') >= 0;
     }
 
     public uint? ResolveTarget(Injection inj)
@@ -160,9 +201,9 @@ internal sealed class TargetResolver
             chosen.Add(named[0]);
         else
         {
-            for (int i = 0; i < named.Count; ++i)
-                if (HandlerFits(inj, named[i]))
-                    chosen.Add(named[i]);
+            chosen = named.FindAll(row => HandlerFits(inj, row, false));
+            if (chosen.Count == 0)
+                chosen = named.FindAll(row => HandlerFits(inj, row, true));
         }
 
         if (chosen.Count == 0)
@@ -176,9 +217,10 @@ internal sealed class TargetResolver
             throw new WeaveException(type.FullName + "::" + name + " is overloaded; give its parameters, such as \"" +
                                      name + "(int)\"");
         uint target = chosen[0];
-        if (!HandlerFits(inj, target))
+        if (!HandlerFits(inj, target, true))
             throw new WeaveException("handler signature does not fit " + _game.MethodKey(target) +
                                      ExpectedShape(inj, target));
+        inj.ExtendedArguments = !HandlerFits(inj, target, false);
         return target;
     }
 
@@ -186,13 +228,10 @@ internal sealed class TargetResolver
     {
         MethodSig t = _game.MethodSignature(target);
         TypeInfo owner = _game.Types[(int)_game.MethodOwner(target) - 1];
+        if (inj.Kind != InjectionKind.Overwrite && inj.Kind != InjectionKind.Inject)
+            return "; expected static T (T value), optionally followed by the target instance and its arguments";
         StringBuilder sb = new StringBuilder("; expected static ");
-        if (inj.Kind == InjectionKind.Overwrite)
-            sb.Append(t.Return.Describe(_game));
-        else if (inj.Kind == InjectionKind.Redirect)
-            return "";
-        else
-            sb.Append("void");
+        sb.Append(inj.Kind == InjectionKind.Overwrite ? t.Return.Describe(_game) : "void");
         sb.Append(" (");
         bool first = true;
         if (t.HasThis)
@@ -245,66 +284,32 @@ internal sealed class TargetResolver
         return t;
     }
 
-    public void CalleeOf(uint token, out string owner, out string name, out MethodSig sig, out uint ownerToken)
-    {
-        Image image = _game.Image;
-        TableId t = Token.Table(token);
-        if (t == TableId.MethodSpec)
-            token = image.Row(token)[0];
-        t = Token.Table(token);
-        if (t == TableId.MethodDef)
-        {
-            TypeInfo o = _game.Types[(int)_game.MethodOwner(Token.Row(token)) - 1];
-            owner = o.FullName;
-            ownerToken = o.Token;
-            name = _game.MethodName(Token.Row(token));
-            sig = _game.MethodSignature(Token.Row(token));
-            return;
-        }
-
-        if (t == TableId.MemberRef)
-        {
-            uint[] r = image.Row(token);
-            ownerToken = r[0];
-            TableId pt = Token.Table(r[0]);
-            if (pt == TableId.TypeSpec)
-            {
-                BlobReader b = image.Blob(image.Row(r[0])[0]);
-                SigType spec = SigType.Read(ref b);
-                owner = spec.Kind == SigKind.GenericInst ? _game.TypeName(spec.Inner.Token) : spec.Describe(_game);
-            }
-            else
-                owner = _game.TypeName(r[0]);
-
-            name = image.String(r[1]);
-            BlobReader s = image.Blob(r[2]);
-            sig = MethodSig.Read(ref s);
-            return;
-        }
-
-        throw new WeaveException("unexpected call operand");
-    }
-
     public List<Instr> ResolveSites(MethodBody body, Injection inj)
     {
-        if (inj.Target == null)
+        List<Instr> sites;
+        if (inj.Kind == InjectionKind.ModifyConstant)
+            sites = ConstantMatcher.Find(_game, body, inj.Constant);
+        else if (inj.Target == null)
             throw new WeaveException("an Invoke injection needs Target = \"Type::method\"");
-        CallTarget want = ParseCallTarget(inj.Target);
-        List<Instr> sites = new List<Instr>();
-        for (int i = 0; i < body.Code.Count; ++i)
+        else
         {
-            Instr ins = body.Code[i];
-            if (ins.Code != OpCodes.Call && ins.Code != OpCodes.Callvirt && ins.Code != OpCodes.Newobj)
-                continue;
-            CalleeOf(ins.TokenValue, out string owner, out string name, out MethodSig sig, out _);
-            if (!SameTypeName(want.Owner, owner) || want.Name != name)
-                continue;
-            if (want.Params != null && !ParamsMatch(want.Params, _game, sig.Params))
-                continue;
-            sites.Add(ins);
+            CallTarget want = ParseCallTarget(inj.Target);
+            bool fields = inj.Kind == InjectionKind.ModifyValue && want.Params == null;
+            sites = body.Code.FindAll(instruction => IsTarget(instruction, want, fields));
         }
 
         inj.CheckMatches(sites.Count);
         return sites;
+    }
+
+    private bool IsTarget(Instr instruction, CallTarget want, bool fields)
+    {
+        ushort code = instruction.Code;
+        bool call = code == OpCodes.Call || code == OpCodes.Callvirt || code == OpCodes.Newobj;
+        if (!call && !(fields && (code == OpCodes.Ldfld || code == OpCodes.Ldsfld)))
+            return false;
+        GameMember member = GameMember.Read(_game, instruction.TokenValue);
+        return want.Name == member.Name && SameTypeName(want.Owner, member.Owner) &&
+               (want.Params == null || ParamsMatch(want.Params, _game, member.Method.Params));
     }
 }

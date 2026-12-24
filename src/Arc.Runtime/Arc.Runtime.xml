@@ -88,10 +88,10 @@
       <summary>Select a target type for a group of static injection handlers.</summary>
     </member>
     <member name="T:Arc.InjectAttribute">
-      <summary>Invoke a handler at a selected point in the target method. Include parameter types for overloads.</summary>
+      <summary>Invoke a handler at a selected point in the target method. Include parameter types for overloads. Declare a method argument as ref to change it.</summary>
     </member>
     <member name="T:Arc.InjectionGroupAttribute">
-      <summary>Require a total number of selected sites across alternative Inject and Redirect handlers in one mixin class.</summary>
+      <summary>Require a total number of selected sites across alternative handlers in one mixin class.</summary>
     </member>
     <member name="M:Arc.InjectionGroupAttribute.#ctor(System.String)">
       <summary>Group all hooks on this handler with others of the same group name in this mixin. Each individual hook is optional unless it sets MinMatches.</summary>
@@ -109,7 +109,7 @@
       <summary>Zero-based occurrence of the matching site. A negative value selects all matches.</summary>
     </member>
     <member name="T:Arc.RedirectAttribute">
-      <summary>Replace a matching call with a handler accepting the receiver and arguments as appropriate.</summary>
+      <summary>Replace a matching call with a handler accepting the receiver and arguments as appropriate. Optionally add the target instance, or the instance and all method arguments, after the listed parameters.</summary>
     </member>
     <member name="T:Arc.WhenUsedAttribute">
       <summary>Apply a mixin only if another mod references the named member. Use a fully qualified type and double colon before the member.</summary>
@@ -146,6 +146,90 @@
     </member>
     <member name="M:Arc.WhenUsedAttribute.#ctor(System.Type,System.String)">
       <summary>Include this mixin when another mod references a member of this type. Pass nameof for a specific method, property or field.</summary>
+    </member>
+    <member name="T:Arc.ModifyArgumentAttribute">
+      <summary>Change one argument of a call. The handler takes the argument and returns its replacement. Optionally add the target instance, or the instance and all method arguments, after the listed parameters.</summary>
+    </member>
+    <member name="M:Arc.ModifyArgumentAttribute.#ctor(System.String,System.String,System.Int32)">
+      <summary>Select the containing method, the call as Type::method and the zero-based argument. The receiver does not count.</summary>
+    </member>
+    <member name="P:Arc.ModifyArgumentAttribute.Ordinal">
+      <summary>Zero-based position among matching sites. The default selects all matches.</summary>
+    </member>
+    <member name="P:Arc.ModifyArgumentAttribute.MinMatches">
+      <summary>Smallest number of matching instructions required before ordinal selection. Set zero for an optional site.</summary>
+    </member>
+    <member name="P:Arc.ModifyArgumentAttribute.MaxMatches">
+      <summary>Largest number of matching instructions allowed before ordinal selection. An excess prevents loading.</summary>
+    </member>
+    <member name="P:Arc.ModifyArgumentAttribute.ExpectedMatches">
+      <summary>Warn during build checks when the instruction count differs from this value. The default disables the warning.</summary>
+    </member>
+    <member name="T:Arc.ModifyValueAttribute">
+      <summary>Change the result of a call, constructor or field read. The handler takes the value and returns its replacement. Optionally add the target instance, or the instance and all method arguments, after the listed parameters.</summary>
+    </member>
+    <member name="M:Arc.ModifyValueAttribute.#ctor(System.String,System.String)">
+      <summary>Select the containing method and the member as Type::member. Use Type::.ctor for a constructor and Type::get_Name for a property.</summary>
+    </member>
+    <member name="P:Arc.ModifyValueAttribute.Ordinal">
+      <summary>Zero-based position among matching sites. The default selects all matches.</summary>
+    </member>
+    <member name="P:Arc.ModifyValueAttribute.MinMatches">
+      <summary>Smallest number of matching instructions required before ordinal selection. Set zero for an optional site.</summary>
+    </member>
+    <member name="P:Arc.ModifyValueAttribute.MaxMatches">
+      <summary>Largest number of matching instructions allowed before ordinal selection. An excess prevents loading.</summary>
+    </member>
+    <member name="P:Arc.ModifyValueAttribute.ExpectedMatches">
+      <summary>Warn during build checks when the instruction count differs from this value. The default disables the warning.</summary>
+    </member>
+    <member name="T:Arc.ModifyConstantAttribute">
+      <summary>Change a number or string written in the method. The handler takes the constant and returns its replacement. Optionally add the target instance, or the instance and all method arguments, after the listed parameters.</summary>
+    </member>
+    <member name="M:Arc.ModifyConstantAttribute.#ctor(System.String,System.Int32)">
+      <summary>Select every matching constant of this type. Use an int for bool, char, enum and small integer values.</summary>
+    </member>
+    <member name="M:Arc.ModifyConstantAttribute.#ctor(System.String,System.Int64)">
+      <summary>Select every matching constant of this type.</summary>
+    </member>
+    <member name="M:Arc.ModifyConstantAttribute.#ctor(System.String,System.Single)">
+      <summary>Select every matching constant of this type.</summary>
+    </member>
+    <member name="M:Arc.ModifyConstantAttribute.#ctor(System.String,System.Double)">
+      <summary>Select every matching constant of this type.</summary>
+    </member>
+    <member name="M:Arc.ModifyConstantAttribute.#ctor(System.String,System.String)">
+      <summary>Select every matching constant of this type.</summary>
+    </member>
+    <member name="P:Arc.ModifyConstantAttribute.Ordinal">
+      <summary>Zero-based position among matching sites. The default selects all matches.</summary>
+    </member>
+    <member name="P:Arc.ModifyConstantAttribute.MinMatches">
+      <summary>Smallest number of matching instructions required before ordinal selection. Set zero for an optional site.</summary>
+    </member>
+    <member name="P:Arc.ModifyConstantAttribute.MaxMatches">
+      <summary>Largest number of matching instructions allowed before ordinal selection. An excess prevents loading.</summary>
+    </member>
+    <member name="P:Arc.ModifyConstantAttribute.ExpectedMatches">
+      <summary>Warn during build checks when the instruction count differs from this value. The default disables the warning.</summary>
+    </member>
+    <member name="T:Arc.WrapCallAttribute">
+      <summary>Run before a call that other mods may also wrap. The handler takes the receiver, each argument by ref and the result by ref. Return true to make the call or false to skip it and use the result. Optionally add the target instance, or the instance and all method arguments, after the listed parameters.</summary>
+    </member>
+    <member name="M:Arc.WrapCallAttribute.#ctor(System.String,System.String)">
+      <summary>Select the containing method and the call as Type::method.</summary>
+    </member>
+    <member name="P:Arc.WrapCallAttribute.Ordinal">
+      <summary>Zero-based position among matching sites. The default selects all matches.</summary>
+    </member>
+    <member name="P:Arc.WrapCallAttribute.MinMatches">
+      <summary>Smallest number of matching instructions required before ordinal selection. Set zero for an optional site.</summary>
+    </member>
+    <member name="P:Arc.WrapCallAttribute.MaxMatches">
+      <summary>Largest number of matching instructions allowed before ordinal selection. An excess prevents loading.</summary>
+    </member>
+    <member name="P:Arc.WrapCallAttribute.ExpectedMatches">
+      <summary>Warn during build checks when the instruction count differs from this value. The default disables the warning.</summary>
     </member>
   </members>
 </doc>

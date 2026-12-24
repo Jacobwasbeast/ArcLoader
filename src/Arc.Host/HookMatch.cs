@@ -14,7 +14,7 @@ internal sealed record HookMatch(string Mod, string Handler, string Assembly, st
             signature = game.MethodKey(hook.TargetMethod) + " -> " + game.MethodSignature(hook.TargetMethod).Return.Describe(game);
         return new HookMatch(hook.Mod.Id, hook.Mod.Module.MethodKey(hook.Handler), game.AssemblyName,
             hook.TargetType + "::" + hook.Method, signature, hook.Kind.ToString(),
-            hook.Kind == InjectionKind.Inject ? hook.At.ToString() : null, hook.Target, hook.GroupName,
+            hook.Kind == InjectionKind.Inject ? hook.At.ToString() : null, hook.Site, hook.GroupName,
             hook.Priority, hook.Ordinal, hook.After, active, hook.MatchCount, hook.SelectedCount);
     }
 

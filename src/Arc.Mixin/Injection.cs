@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Arc.Mixin;
 
@@ -12,6 +13,8 @@ public sealed class Injection
     public At At { get; internal set; }
     public string Method { get; internal set; }
     public string Target { get; internal set; }
+    public int Argument { get; internal set; }
+    public object Constant { get; internal set; }
     public int Ordinal { get; internal set; }
     internal HookGroup Group { get; set; }
     public string GroupName => Group?.Name;
@@ -27,6 +30,7 @@ public sealed class Injection
     public int ExpectedMatches { get; internal set; } = -1;
     public int MatchCount { get; private set; }
     public bool After { get; internal set; }
+    public bool ExtendedArguments { get; internal set; }
     public int Priority { get; internal set; }
     public string TargetType { get; internal set; }
     public string TargetAssembly { get; internal set; }
@@ -40,12 +44,32 @@ public sealed class Injection
         return Ordinal < 0 || Ordinal == index;
     }
 
+    public string Site
+    {
+        get
+        {
+            if (Kind == InjectionKind.ModifyArgument)
+                return Target + " argument " + Argument;
+            if (Kind != InjectionKind.ModifyConstant)
+                return Target;
+            if (Constant is string text)
+                return "constant \"" + text + "\"";
+            return "constant " + ((System.IFormattable)Constant).ToString(null, CultureInfo.InvariantCulture);
+        }
+    }
+
+    internal bool AtInstruction => Kind == InjectionKind.Inject ? At == At.Invoke : Kind != InjectionKind.Overwrite;
+
     internal void ValidateSelector()
     {
         if (MinMatches < 0 || MaxMatches < MinMatches || ExpectedMatches < -1 || Ordinal < -1)
             throw new WeaveException("invalid match limits for " + (Target ?? Method));
         if (string.IsNullOrWhiteSpace(Method))
             throw new WeaveException("missing target method name");
+        if (Kind == InjectionKind.ModifyArgument && Argument < 0)
+            throw new WeaveException("the argument position starts at zero");
+        if (Kind == InjectionKind.ModifyConstant && Constant == null)
+            throw new WeaveException("a null constant cannot be selected");
     }
 
     internal string Location
@@ -56,6 +80,8 @@ public sealed class Injection
                 return "method body";
             if (Kind == InjectionKind.Redirect)
                 return "redirect " + Target;
+            if (Kind != InjectionKind.Inject)
+                return Site;
             return At switch
             {
                 At.Head => "method entry",

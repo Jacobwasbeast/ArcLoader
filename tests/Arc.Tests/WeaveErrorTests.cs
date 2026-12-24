@@ -39,7 +39,7 @@ public sealed class WeaveErrorTests
         Image again = Image.Read("again", result.Image);
         Arc.Metadata.Module m = new Arc.Metadata.Module(again);
         Assert.NotNull(m.FindType("Arc.Tests.Target.Calculator"));
-        Assert.Equal(17, result.ChangedMethods.Count);
+        Assert.Equal(28, result.ChangedMethods.Count);
     }
 
     [Fact]
@@ -61,6 +61,25 @@ public sealed class WeaveErrorTests
         WeaveResult result = weaver.Weave();
         Assert.False(result.Ok);
         Assert.Contains(result.Errors, e => e.Contains("parameter 1 is long, the call passes int"));
+    }
+
+    [Theory]
+    [InlineData("MissingArgument", "Workshop::Combine takes 3 arguments, argument 3 is out of range")]
+    [InlineData("WrongValue", "value handler parameter 1 is long, the call passes int")]
+    [InlineData("NoValue", "Helper::Note returns no value")]
+    [InlineData("WrongContext", "handler signature does not fit")]
+    [InlineData("MissingResult", "wrap handler takes 4 parameters, the call passes 5")]
+    [InlineData("CopiedStruct", "pass a struct receiver by ref")]
+    [InlineData("AbsentConstant", "constant 65 matched 0, minimum is 1")]
+    public void ModifiersThatDoNotFitNameTheHandlerAndReason(string handler, string reason)
+    {
+        var weaver = new Weaver(Load("Arc.Tests.Target"));
+        weaver.AddMod("example", Load("Arc.Tests.BadRedirect"));
+        weaver.ClaimOnly(hook => hook.Where.Contains("::" + handler + "("));
+        string error = Assert.Single(weaver.Weave().Errors, e => !e.Contains("BrokenAccess"));
+        Assert.Contains("example:", error);
+        Assert.Contains(handler, error);
+        Assert.Contains(reason, error);
     }
 
     [Fact]

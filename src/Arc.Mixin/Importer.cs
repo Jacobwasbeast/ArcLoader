@@ -128,13 +128,7 @@ public sealed class Importer
             SigType spec = SigType.Read(ref r);
             ByteBuffer b = new ByteBuffer();
             spec.Write(b, x => ImportType(source, x));
-            byte[] blob = b.ToArray();
-            string key = System.Convert.ToBase64String(blob);
-            if (_typeSpecs.TryGetValue(key, out uint found))
-                return found;
-            uint added = _image.AddRow(TableId.TypeSpec, new uint[] { _image.AddBlob(blob) });
-            _typeSpecs[key] = added;
-            return added;
+            return TypeSpec(b.ToArray());
         }
 
         string scope = source.ScopeOf(token);
@@ -159,6 +153,25 @@ public sealed class Importer
         }
 
         return TypeRefByName(asmRef, name);
+    }
+
+    public uint TypeSpec(SigType type)
+    {
+        ByteBuffer b = new ByteBuffer();
+        type.Write(b, x => x);
+        return TypeSpec(b.ToArray());
+    }
+
+    private uint TypeSpec(byte[] blob)
+    {
+        string key = System.Convert.ToBase64String(blob);
+        if (!_typeSpecs.TryGetValue(key, out uint token))
+        {
+            token = _image.AddRow(TableId.TypeSpec, new uint[] { _image.AddBlob(blob) });
+            _typeSpecs[key] = token;
+        }
+
+        return token;
     }
 
     public SigType ImportSig(Module source, SigType t)

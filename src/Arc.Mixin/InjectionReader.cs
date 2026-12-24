@@ -81,38 +81,7 @@ internal static class InjectionReader
                         continue;
                     }
 
-                    Injection inj = null;
-                    if (name == "Arc.InjectAttribute")
-                    {
-                        AttributeArgs args = AttributeArgs.Read(m, mattrs[a]);
-                        inj = new Injection
-                        {
-                            Kind = InjectionKind.Inject,
-                            Method = (string)args.Fixed[0],
-                            At = (At)(int)args.Fixed[1]
-                        };
-                        if (args.Named.TryGetValue("Target", out object t))
-                            inj.Target = (string)t;
-                        ReadMatches(inj, args);
-                        inj.After = args.Named.TryGetValue("After", out object af) && (bool)af;
-                    }
-                    else if (name == "Arc.RedirectAttribute")
-                    {
-                        AttributeArgs args = AttributeArgs.Read(m, mattrs[a]);
-                        inj = new Injection
-                        {
-                            Kind = InjectionKind.Redirect,
-                            Method = (string)args.Fixed[0],
-                            Target = (string)args.Fixed[1]
-                        };
-                        ReadMatches(inj, args);
-                    }
-                    else if (name == "Arc.OverwriteAttribute")
-                    {
-                        AttributeArgs args = AttributeArgs.Read(m, mattrs[a]);
-                        inj = new Injection { Kind = InjectionKind.Overwrite, Method = (string)args.Fixed[0] };
-                    }
-
+                    Injection inj = ReadHook(m, mattrs[a], name);
                     if (inj == null)
                         continue;
                     inj.Mod = mod;
@@ -127,7 +96,7 @@ internal static class InjectionReader
                 if (group == null)
                     continue;
                 if (first == injections.Count)
-                    errors.Add(mod.Id + ": " + m.MethodKey(row) + ": an injection group requires Inject or Redirect");
+                    errors.Add(mod.Id + ": " + m.MethodKey(row) + ": an injection group needs a hook");
                 for (int j = first; j < injections.Count; ++j)
                 {
                     if (injections[j].Kind == InjectionKind.Overwrite)
@@ -136,6 +105,41 @@ internal static class InjectionReader
                 }
             }
         }
+    }
+
+    private static Injection ReadHook(Module m, CustomAttr attribute, string name)
+    {
+        InjectionKind kind;
+        switch (name)
+        {
+            case "Arc.InjectAttribute": kind = InjectionKind.Inject; break;
+            case "Arc.RedirectAttribute": kind = InjectionKind.Redirect; break;
+            case "Arc.OverwriteAttribute": kind = InjectionKind.Overwrite; break;
+            case "Arc.ModifyArgumentAttribute": kind = InjectionKind.ModifyArgument; break;
+            case "Arc.ModifyValueAttribute": kind = InjectionKind.ModifyValue; break;
+            case "Arc.ModifyConstantAttribute": kind = InjectionKind.ModifyConstant; break;
+            case "Arc.WrapCallAttribute": kind = InjectionKind.WrapCall; break;
+            default: return null;
+        }
+
+        AttributeArgs args = AttributeArgs.Read(m, attribute);
+        Injection hook = new Injection { Kind = kind, Method = (string)args.Fixed[0] };
+        if (kind == InjectionKind.Overwrite)
+            return hook;
+        ReadMatches(hook, args);
+        if (kind == InjectionKind.Inject)
+        {
+            hook.At = (At)(int)args.Fixed[1];
+            hook.Target = args.Named.TryGetValue("Target", out object target) ? (string)target : null;
+            hook.After = args.Named.TryGetValue("After", out object after) && (bool)after;
+        }
+        else if (kind == InjectionKind.ModifyConstant)
+            hook.Constant = args.Fixed[1];
+        else
+            hook.Target = (string)args.Fixed[1];
+        if (kind == InjectionKind.ModifyArgument)
+            hook.Argument = (int)args.Fixed[2];
+        return hook;
     }
 
     private static void ReadMatches(Injection injection, AttributeArgs args)
