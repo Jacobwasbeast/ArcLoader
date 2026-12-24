@@ -111,6 +111,46 @@ public static class WorkshopMixin
         return counter.Value < 100;
     }
 
+    [Inject("Tally", At.Invoke, Target = "Workshop::Combine")]
+    public static void SeeTotal(Workshop self, List<int> items, ref CallbackInfo ci, ref int result,
+        [Local] ref int total, [Local(Ordinal = 1)] int index, [Local] ref string label)
+    {
+        total += 100;
+        label += index;
+    }
+
+    [ModifyValue("Tally", "Workshop::Combine")]
+    public static int AddTotal(int value, [Local] int total)
+    {
+        return value + (total > 200 ? 1000 : 0);
+    }
+
+    [WrapCall("Tally", "System.Collections.Generic.List`1::get_Count")]
+    public static bool Shorten(List<int> receiver, ref int result, [Local] int total)
+    {
+        result = 1;
+        return total < 300;
+    }
+
+    [ModifyArgument("Store", "Workshop::Made", 0)]
+    public static int StoreMore(int amount)
+    {
+        return amount + 1;
+    }
+
+    [WrapCall("Store", "Workshop::Made")]
+    public static bool KeepLarge(Workshop receiver, ref int amount)
+    {
+        amount *= 2;
+        return amount < 100;
+    }
+
+    [ModifyValue("Stages", "Workshop::Combine", From = "System.Math::Abs(int)", To = "Helper::Value", ExpectedMatches = 1)]
+    public static int SecondStage(int value)
+    {
+        return value + 1;
+    }
+
     [Inject("Clamp", At.Head)]
     public static void RaiseLimit(Workshop self, int value, ref int limit, ref CallbackInfo ci, ref int result)
     {

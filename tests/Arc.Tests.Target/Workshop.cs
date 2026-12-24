@@ -80,6 +80,33 @@ public class Workshop
         return counter.Value;
     }
 
+    public int Tally(List<int> items)
+    {
+        int total = 10;
+        string label = "items";
+        for (int i = 0; i < items.Count; ++i)
+        {
+            total = Combine(0, 0, items[i]) + total;
+            label += items[i];
+        }
+
+        return total + label.Length;
+    }
+
+    public int Store(int amount)
+    {
+        Made = amount;
+        return Made;
+    }
+
+    public int Stages(int x)
+    {
+        int first = Combine(0, 0, x);
+        int second = Combine(0, 0, Math.Abs(x));
+        Helper.Value();
+        return first + second * 10 + Combine(0, 0, x) * 100;
+    }
+
     public int Clamp(int value, int limit)
     {
         return value > limit ? limit : value;

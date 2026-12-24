@@ -12,6 +12,13 @@ public sealed class MethodSig
     public bool HasThis => (Convention & 0x20) != 0;
     public bool IsGeneric => (Convention & 0x10) != 0;
 
+    public MethodSig WithoutLast(int count)
+    {
+        SigType[] kept = new SigType[Params.Length - count];
+        System.Array.Copy(Params, kept, kept.Length);
+        return new MethodSig { Convention = Convention, GenericCount = GenericCount, Return = Return, Params = kept };
+    }
+
     public static MethodSig Read(ref BlobReader r)
     {
         MethodSig s = new MethodSig();

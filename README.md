@@ -169,6 +169,10 @@ another declares for it:
 ArcLoader 0.13 adds `Metadata.Contributors`. `ModContainer.FindPath("data/example/list.txt")`
 returns the full path of a file or folder in a mod, or null when it isn't there.
 
+ArcLoader 0.14 adds `Contact` to each person in `Authors` and `Contributors`, and lets you compare
+versions. `Metadata.Version.Satisfies(">=1.2.0")` takes the same ranges as `depends`, and
+`CompareTo` orders two versions.
+
 ### Accepting add-ons through entrypoints
 
 A mod can offer its own entrypoint key. An add-on that depends on it implements your interface
@@ -184,7 +188,8 @@ Call every add-on from your initializer:
 ArcLoader.Instance.InvokeEntrypoints<IMenuAddon>("example-menu", addon => addon.Register(menu));
 ```
 
-If an add-on throws, the game stops with an error naming that add-on, its version and class.
+Every add-on is called. If any of them throws, the game then stops with an error naming the
+add-on, its version and class.
 Use `GetEntrypointContainers` when you need to know which mod an instance came from. Its
 `Provider` holds the mod and `Entrypoint` the instance.
 
@@ -199,7 +204,8 @@ Dedicated servers use the config folder under their working directory.
 
 ## Finding out what went wrong
 
-Mod messages and startup errors are saved in the game's `logs/latest.log` under the mod ID.
+Mod messages are saved in the game's `logs/latest.log` under the mod ID. When ArcLoader stops
+before the game starts, the reasons are in `logs/arcloader.log`.
 Crash reports have a `Mods` section. It names the mods whose code or changed methods were in
 the stack trace, followed by every loaded mod and its version.
 
@@ -334,10 +340,10 @@ code. Each handler runs once, in priority order. Require `"arcloader": ">=0.10.0
 
 | Attribute | Handler receives | Handler returns |
 |---|---|---|
-| `ModifyArgument` | One argument of a call, counted from zero | The new argument |
+| `ModifyArgument` | One argument of a call, counted from zero, or a value stored in a field | The new argument |
 | `ModifyValue` | The result of a call, constructor or field read | The new value |
 | `ModifyConstant` | A number or string written in the method | The new value |
-| `WrapCall` | The call's arguments and result by `ref` | `true` to make the call |
+| `WrapCall` | The call's arguments and result, or a value stored in a field, by `ref` | `true` to make the call or store the value |
 
 ```csharp
 [Mixin(typeof(FoodData))]
@@ -392,6 +398,50 @@ handlers accept `ref` arguments in the same way.
 public static void HalfExhaustion(FoodData self, ref float exhaustion, ref CallbackInfo ci)
 {
     exhaustion *= 0.5f;
+}
+```
+
+### Using a local variable
+
+With ArcLoader 0.14, a handler can read a local variable of the target method. Mark the parameter
+with `[Local]` and put it after all the others. Use `ref` to change the variable.
+
+```csharp
+[Inject("Tally", At.Invoke, Target = "Workshop::Combine")]
+public static void AddBonus(Workshop self, ref CallbackInfo ci, ref int result, [Local] ref int total)
+{
+    total += 10;
+}
+```
+
+`[Local]` takes the first local of that type. `Ordinal = 1` takes the second one, and `Index` takes
+the local in that slot. When nothing fits, the build error lists the method's locals. Release and
+Debug builds of the game can order them differently, so check the mod against the released game.
+`At.Head` has no locals to read.
+
+### Hooking part of a method
+
+`From` and `To` limit a hook to the code between two calls. Either one can be left out. Match
+counts and `Ordinal` then cover only that part. Require ArcLoader 0.14.
+
+```csharp
+[ModifyValue("Stages", "Workshop::Combine", From = "System.Math::Abs(int)", To = "Helper::Value")]
+public static int SecondStage(int value)
+{
+    return value + 1;
+}
+```
+
+### Changing what is stored in a field
+
+Name the field instead of a call. `ModifyArgument` changes the stored value, and a `WrapCall`
+handler that returns `false` leaves the field alone. Require ArcLoader 0.14.
+
+```csharp
+[ModifyArgument("Store", "Workshop::Made", 0)]
+public static int StoreMore(int amount)
+{
+    return amount + 1;
 }
 ```
 
@@ -454,6 +504,10 @@ references any member of the class. Use `[WhenUsed(typeof(MyEvents), nameof(MyEv
 to limit it to one member. These forms require ArcLoader 0.3. An existing string selector
 such as `[WhenUsed("Example.MyEvents::Tick")]` also works.
 
+`[WhenLoaded("other-mod")]` applies a mixin only when that mod is installed, by its ID or one it
+provides. Add `Absent = true` to apply it only when the mod is missing. Several of these must all
+hold. Require ArcLoader 0.14.
+
 ### Supporting alternative hooks
 
 Use `[InjectionGroup]` when different game builds offer different places for
@@ -514,7 +568,7 @@ an unsupported call.
 These library parts are missing on Wii U and stop the build: `Task` and `async`, `Timer`,
 `ThreadLocal`, `ReaderWriterLockSlim`, `Regex`, `System.Text.Json`, `System.Security.Cryptography`
 and the immutable and concurrent collections. Use the game's tick events for delayed work, a
-`Thread` with `lock` for background work and `Arc.Loader.Json` for data.
+`Thread` with `lock` for background work and `ConsolesForever.Util.Io.Json` for data.
 
 Wii U keeps no enum names. An enum in text shows its number, and calls such as `Enum.TryParse`
 and `Enum.GetNames` do not work. ARC033 points at each place. Use a switch or a table for the

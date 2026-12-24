@@ -16,6 +16,7 @@ internal sealed class CallSite
     }
 
     public Instr Instruction { get; }
+    public bool IsFieldWrite => Instruction.Code == OpCodes.Stfld || Instruction.Code == OpCodes.Stsfld;
     public Instr Anchor { get; private set; }
     public bool Constrained { get; private set; }
     public string Receiver { get; private set; }
@@ -63,6 +64,16 @@ internal sealed class CallSite
         if (member.Method == null)
         {
             SigType field = member.Resolve(member.Field);
+            if (instruction.Code == OpCodes.Stfld || instruction.Code == OpCodes.Stsfld)
+            {
+                CallSite write = new CallSite(instruction, 1);
+                write.Params[0] = field;
+                write.ParamNames[0] = field.Describe(game);
+                if (instruction.Code == OpCodes.Stfld)
+                    write.Receiver = member.OwnerType;
+                return write;
+            }
+
             return new CallSite(instruction, 0) { Value = field, ValueName = field.Describe(game) };
         }
 

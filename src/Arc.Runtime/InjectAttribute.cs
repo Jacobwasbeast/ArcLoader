@@ -18,5 +18,7 @@ public sealed class InjectAttribute : Attribute
     public int MinMatches { get; set; } = 1;
     public int MaxMatches { get; set; } = int.MaxValue;
     public int ExpectedMatches { get; set; } = -1;
+    public string From { get; set; }
+    public string To { get; set; }
     public bool After { get; set; }
 }

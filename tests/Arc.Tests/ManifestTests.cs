@@ -9,10 +9,11 @@ public sealed class ManifestTests
     public void ParsesModMetadata()
     {
         Manifest m = Manifest.Parse(
-            "{\"schemaVersion\":1,\"id\":\"demo\",\"version\":\"1.0.0\",\"assembly\":\"Demo.dll\",\"authors\":[\"Ann\",{\"name\":\"Bob\"}],"
+            "{\"schemaVersion\":1,\"id\":\"demo\",\"version\":\"1.0.0\",\"assembly\":\"Demo.dll\",\"authors\":[\"Ann\",{\"name\":\"Bob\",\"contact\":{\"email\":\"bob@example.test\"}}],"
             + "\"environment\":\"client\",\"entrypoints\":{\"main\":[\"Demo.Main\"],\"client\":[{\"value\":\"Demo.Client\"}]}}",
             "demo");
-        Assert.Equal(new[] { "Ann", "Bob" }, m.Authors);
+        Assert.Equal(new[] { "Ann", "Bob" }, m.Authors.ConvertAll(person => person.Name));
+        Assert.Equal("bob@example.test", m.Authors[1].Contact["email"]);
         Assert.Equal("client", m.Environment);
         Assert.Equal(2, m.Entrypoints.Count);
         Assert.Equal("main", m.Entrypoints[0].Key);

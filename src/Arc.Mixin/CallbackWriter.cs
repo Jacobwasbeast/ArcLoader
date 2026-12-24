@@ -23,14 +23,15 @@ internal sealed class CallbackWriter
         int callback = Local(c);
         code.Add(Instr.Int(OpCodes.Ldloca, callback));
         code.Add(Instr.Tok(OpCodes.Initobj, _callbackType));
-        MethodSig handler = hook.Mod.Module.MethodSignature(hook.Handler);
+        MethodSig handler = hook.Signature;
         int tail = c.Sig.Return.IsVoid ? 1 : 2;
         c.LoadArgs(code, handler, 0, handler.Params.Length - tail);
         code.Add(Instr.Int(OpCodes.Ldloca, callback));
         if (!c.Sig.Return.IsVoid)
             code.Add(Instr.Int(OpCodes.Ldloca, c.ResultLocal));
+        c.LoadLocals(code, hook);
         code.Add(Instr.Tok(OpCodes.Call, _import.ImportMethod(hook.Mod.Module, hook.Handler)));
-        c.NeedStack(c.ArgCount + 2);
+        c.NeedStack(c.ArgCount + 2 + hook.LocalCount);
     }
 
     public void LeaveWhenCancelled(MethodContext c, List<Instr> code)

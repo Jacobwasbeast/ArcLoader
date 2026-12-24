@@ -41,6 +41,7 @@ public sealed class WovenFixture : IDisposable
         byte[] mod = File.ReadAllBytes(Path.Combine(dir, "Arc.Tests.Mod.dll"));
         Weaver weaver = new Weaver(Image.Read("Arc.Tests.Target", target));
         weaver.AddMod("tests", Image.Read("Arc.Tests.Mod", mod));
+        weaver.SetLoaded(new[] { "tests", "partner" });
         Result = weaver.Weave();
         if (!Result.Ok)
             throw new Exception(string.Join("\n", Result.Errors));

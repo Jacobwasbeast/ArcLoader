@@ -73,6 +73,7 @@ public sealed class ArcLoader
         if (invoke == null)
             throw new ArgumentNullException(nameof(invoke));
         List<EntrypointContainer<T>> containers = GetEntrypointContainers<T>(key);
+        ModInitializationException first = null;
         for (int i = 0; i < containers.Count; ++i)
         {
             EntrypointContainer<T> container = containers[i];
@@ -82,9 +83,13 @@ public sealed class ArcLoader
             }
             catch (Exception error)
             {
-                throw ModLoader.Failure(
+                ModInitializationException failure = ModLoader.Failure(
                     "Could not run " + ModLoader.Describe(container.Provider, key, container.Entrypoint), error);
+                first ??= failure;
             }
         }
+
+        if (first != null)
+            throw first;
     }
 }

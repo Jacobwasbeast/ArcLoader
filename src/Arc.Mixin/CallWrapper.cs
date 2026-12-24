@@ -26,7 +26,7 @@ internal sealed class CallWrapper
             if (hook.Kind != InjectionKind.WrapCall)
                 continue;
             Module mod = hook.Mod.Module;
-            MethodSig handler = mod.MethodSignature(hook.Handler);
+            MethodSig handler = hook.Signature;
             List<string> operands = OperandsOf(hook, handler, site);
             int context = _resolver.CheckHandler(hook, "wrap", operands, "bool");
             if (site.Receiver != null && receiver < 0)
@@ -35,9 +35,10 @@ internal sealed class CallWrapper
                 result = c.AddLocal(site.Value ?? _import.ImportSig(mod, handler.Params[operands.Count - 1].Inner));
             LoadOperands(c, site, receiver, result, handlers);
             c.LoadArgs(handlers, handler, operands.Count, context);
+            c.LoadLocals(handlers, hook);
             handlers.Add(Instr.Tok(OpCodes.Call, _import.ImportMethod(mod, hook.Handler)));
             handlers.Add(Instr.Jump(OpCodes.Brfalse, skip));
-            c.NeedStack(operands.Count + context + 1);
+            c.NeedStack(operands.Count + context + hook.LocalCount + 1);
         }
 
         for (int i = site.Params.Length - 1; i >= 0; --i)

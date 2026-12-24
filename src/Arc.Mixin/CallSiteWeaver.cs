@@ -39,7 +39,11 @@ internal sealed class CallSiteWeaver
             sites ??= new List<CallSite>();
             for (int i = 0; i < found.Count; ++i)
                 if (hook.Selects(i))
-                    SiteAt(c, sites, found[i]).Hooks.Add(hook);
+                {
+                    CallSite site = SiteAt(c, sites, found[i]);
+                    site.Hooks.Add(hook);
+                    hook.IsFieldWrite |= site.IsFieldWrite;
+                }
         }
 
         if (sites == null)
@@ -110,10 +114,11 @@ internal sealed class CallSiteWeaver
         operands.AddRange(site.ParamNames);
         int context = _resolver.CheckHandler(hook, "redirect", operands, site.ValueName ?? "void");
         hook.ExtendedArguments = context != 0;
-        c.LoadArgs(code, SignatureOf(hook), operands.Count, context);
+        c.LoadArgs(code, hook.Signature, operands.Count, context);
+        c.LoadLocals(code, hook);
         site.Instruction.Code = OpCodes.Call;
         site.Instruction.Value = _import.ImportMethod(hook.Mod.Module, hook.Handler);
-        c.NeedStack(context + 1);
+        c.NeedStack(context + hook.LocalCount + 1);
     }
 
     private void ModifyArgument(MethodContext c, Injection hook, CallSite site, List<Instr> code)
@@ -139,14 +144,10 @@ internal sealed class CallSiteWeaver
     private void CallModifier(MethodContext c, Injection hook, string role, string type, List<Instr> code)
     {
         int context = _resolver.CheckHandler(hook, role, new List<string> { type }, type);
-        c.LoadArgs(code, SignatureOf(hook), 1, context);
+        c.LoadArgs(code, hook.Signature, 1, context);
+        c.LoadLocals(code, hook);
         code.Add(Instr.Tok(OpCodes.Call, _import.ImportMethod(hook.Mod.Module, hook.Handler)));
-        c.NeedStack(context + 1);
-    }
-
-    private static MethodSig SignatureOf(Injection hook)
-    {
-        return hook.Mod.Module.MethodSignature(hook.Handler);
+        c.NeedStack(context + hook.LocalCount + 1);
     }
 
     private static bool CanLeave(MethodBody body, Instr site)

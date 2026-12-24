@@ -6,7 +6,10 @@ namespace Arc.Mixin;
 
 internal sealed class MethodContext
 {
+    private readonly Module _game;
+    private readonly int _declaredLocals;
     private int _resultLocal = -1;
+    private bool _readsLocals;
 
     public MethodContext(Module game, uint target)
     {
@@ -14,6 +17,8 @@ internal sealed class MethodContext
         Body = MethodBody.Read(game.Image, game.Image.Row(TableId.MethodDef, target)[0]);
         Locals = LocalSig.Read(game.Image, Body.LocalSig);
         Sig = game.MethodSignature(target);
+        _game = game;
+        _declaredLocals = Locals.Count;
     }
 
     public uint Target { get; }
@@ -23,6 +28,7 @@ internal sealed class MethodContext
     public int SelfCount => Sig.HasThis ? 1 : 0;
     public int ArgCount => Sig.Params.Length + SelfCount;
     public int ExtraStack { get; private set; }
+    public bool ChangedLocals => _readsLocals || Locals.Count != _declaredLocals;
     public List<Instr> Epilogue { get; private set; }
 
     public int ResultLocal
@@ -59,6 +65,24 @@ internal sealed class MethodContext
             bool address = i >= SelfCount && handler.Params[start + i].Kind == SigKind.ByRef &&
                            Sig.Params[i - SelfCount].Kind != SigKind.ByRef;
             code.Add(Instr.Int(address ? OpCodes.Ldarga : OpCodes.Ldarg, i));
+        }
+    }
+
+    public void LoadLocals(List<Instr> code, Injection hook)
+    {
+        if (hook.Locals == null)
+            return;
+        _readsLocals = true;
+        foreach (LocalArgument local in hook.Locals)
+        {
+            try
+            {
+                code.Add(local.Load(_game, Locals, _declaredLocals));
+            }
+            catch (WeaveException error)
+            {
+                throw new WeaveException(hook.Where + ": " + error.Message);
+            }
         }
     }
 

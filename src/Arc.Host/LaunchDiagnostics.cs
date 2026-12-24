@@ -11,6 +11,7 @@ namespace Arc.Host;
 internal sealed class LaunchDiagnostics
 {
     private readonly List<LaunchDiagnostic> _issues = new();
+    private readonly List<string> _lines = new();
     private readonly string _path;
     private string _gameBuild;
     private string _loaderVersion = ArcVersion.Value;
@@ -78,9 +79,29 @@ internal sealed class LaunchDiagnostics
 
     private void Write(string severity, string code, string message, string remedy, string source = "ArcLoader")
     {
-        Console.Error.WriteLine(source + " : " + severity + " " + code + ": " + message.TrimEnd('.') + ". " + remedy);
+        Print(source + " : " + severity + " " + code + ": " + message.TrimEnd('.') + ". " + remedy);
         if (_path != null)
             _issues.Add(new LaunchDiagnostic(severity, code, source, message, remedy));
+    }
+
+    public void Print(string line)
+    {
+        Console.Error.WriteLine(line);
+        _lines.Add(line);
+    }
+
+    public void SaveLog(string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllLines(path, _lines);
+            Console.Error.WriteLine("Saved to " + path);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine("ArcLoader : warning ARC018: Cannot write " + path + ". " + error.Message);
+        }
     }
 
     public int Finish(int exitCode, bool server)

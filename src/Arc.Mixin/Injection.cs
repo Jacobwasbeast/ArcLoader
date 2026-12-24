@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using Arc.Metadata;
 
 namespace Arc.Mixin;
 
@@ -16,6 +17,13 @@ public sealed class Injection
     public int Argument { get; internal set; }
     public object Constant { get; internal set; }
     public int Ordinal { get; internal set; }
+    public string From { get; internal set; }
+    public string To { get; internal set; }
+    internal List<LocalArgument> Locals { get; set; }
+    public bool IsConditional => Conditions != null;
+    public bool IsFieldWrite { get; internal set; }
+    public int LocalCount => Locals?.Count ?? 0;
+    internal MethodSig Signature { get; set; }
     internal HookGroup Group { get; set; }
     public string GroupName => Group?.Name;
     internal bool OptionalTarget => Group != null && MinMatches == 0;
@@ -37,6 +45,7 @@ public sealed class Injection
     public string TargetAssembly { get; internal set; }
     public uint TargetMethod { get; internal set; }
     public List<string> WhenUsed { get; internal set; }
+    internal List<ModCondition> Conditions { get; set; }
 
     public int SelectedCount => Ordinal < 0 || MatchCount == 0 ? MatchCount : 1;
 
@@ -67,6 +76,10 @@ public sealed class Injection
             throw new WeaveException("invalid match limits for " + (Target ?? Method));
         if (string.IsNullOrWhiteSpace(Method))
             throw new WeaveException("missing target method name");
+        if ((From != null || To != null) && !AtInstruction)
+            throw new WeaveException("From and To need a hook on a call, value or constant");
+        if (Locals != null && (Kind == InjectionKind.Overwrite || Kind == InjectionKind.Inject && At == At.Head))
+            throw new WeaveException("no local has a value at the start of a method");
         if (Kind == InjectionKind.ModifyArgument && Argument < 0)
             throw new WeaveException("the argument position starts at zero");
         if (Kind == InjectionKind.ModifyConstant && Constant == null)

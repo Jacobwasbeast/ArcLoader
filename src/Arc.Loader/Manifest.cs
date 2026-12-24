@@ -13,8 +13,8 @@ public sealed class Manifest
     public string Environment { get; init; } = "*";
     public string License { get; init; }
     public string Custom { get; init; }
-    public List<string> Authors { get; } = new List<string>();
-    public List<string> Contributors { get; } = new List<string>();
+    public List<Person> Authors { get; } = new List<Person>();
+    public List<Person> Contributors { get; } = new List<Person>();
     public List<KeyValuePair<string, string>> Contact { get; } = new List<KeyValuePair<string, string>>();
     public List<KeyValuePair<string, string>> Entrypoints { get; } = new List<KeyValuePair<string, string>>();
     public List<ModDependency> Depends { get; } = new List<ModDependency>();
@@ -130,7 +130,7 @@ public sealed class Manifest
         }
     }
 
-    private static void ReadPeople(Dictionary<string, object> obj, string key, string where, List<string> people)
+    private static void ReadPeople(Dictionary<string, object> obj, string key, string where, List<Person> people)
     {
         if (!Take(obj, key, where, out object value))
             return;
@@ -138,13 +138,19 @@ public sealed class Manifest
             throw new LoadException(where + ": " + key + " must be a list");
         for (int i = 0; i < list.Count; ++i)
         {
-            if (list[i] is string name && name.Trim().Length != 0)
-                people.Add(name);
-            else if (list[i] is Dictionary<string, object> person && person.TryGetValue("name", out object n) &&
-                     n is string personName && personName.Trim().Length != 0)
-                people.Add(personName);
-            else
-                throw new LoadException(where + ": " + key + "[" + i + "] must be a name or an object with a name");
+            string entry = where + ": " + key + "[" + i + "]";
+            Dictionary<string, string> contact = null;
+            object name = list[i];
+            if (name is Dictionary<string, object> person)
+            {
+                person.TryGetValue("name", out name);
+                if (person.TryGetValue("contact", out object links))
+                    contact = ReadContact(links, entry);
+            }
+
+            if (!(name is string text) || !SingleLine(text))
+                throw new LoadException(entry + " must be a name or an object with a name");
+            people.Add(new Person(text, contact));
         }
     }
 
@@ -152,14 +158,23 @@ public sealed class Manifest
     {
         if (!Take(obj, "contact", where, out object value))
             return;
+        foreach (KeyValuePair<string, string> link in ReadContact(value, where + ":"))
+            m.Contact.Add(link);
+    }
+
+    private static Dictionary<string, string> ReadContact(object value, string where)
+    {
         if (!(value is Dictionary<string, object> links))
-            throw new LoadException(where + ": contact must map names such as \"homepage\" to text");
+            throw new LoadException(where + " contact must map names such as \"homepage\" to text");
+        Dictionary<string, string> contact = new Dictionary<string, string>();
         foreach (KeyValuePair<string, object> link in links)
         {
             if (!SingleLine(link.Key) || !(link.Value is string text) || !SingleLine(text))
-                throw new LoadException(where + ": contact." + link.Key + " must be one line of text");
-            m.Contact.Add(new KeyValuePair<string, string>(link.Key, text));
+                throw new LoadException(where + " contact." + link.Key + " must be one line of text");
+            contact.Add(link.Key, text);
         }
+
+        return contact;
     }
 
     private static bool SingleLine(string text)

@@ -1,8 +1,8 @@
 using System.Globalization;
 
-namespace Arc.Loader;
+namespace Arc;
 
-public readonly struct SemVer
+internal readonly struct SemVer
 {
     private SemVer(int major, int minor, int patch, string pre, int precision)
     {

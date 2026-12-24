@@ -81,6 +81,25 @@ public sealed class ModifyTests
     }
 
     [Fact]
+    public void HandlersReadAndChangeLocals()
+    {
+        Assert.Equal(1213 + "items0112".Length, mW.Call(mShop, "Tally", new List<int> { 1, 2 }));
+    }
+
+    [Fact]
+    public void FieldWritesAreModifiedAndWrapped()
+    {
+        Assert.Equal(11, mW.Call(mShop, "Store", 5));
+        Assert.Equal(11, mW.Call(mShop, "Store", 80));
+    }
+
+    [Fact]
+    public void HooksStayBetweenTheCallsTheyName()
+    {
+        Assert.Equal(5 + 50 + 400, mW.Call(mShop, "Stages", 4));
+    }
+
+    [Fact]
     public void HooksCanChangeAnArgumentByReference()
     {
         Assert.Equal(15, mW.Call(mShop, "Clamp", 40, 5));

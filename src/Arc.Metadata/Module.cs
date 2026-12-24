@@ -263,17 +263,22 @@ public sealed class Module
 
     public string ParamName(uint methodRow, int index)
     {
+        uint token = ParamToken(methodRow, index);
+        return token == 0 ? null : Image.String(Image.Row(token)[2]);
+    }
+
+    public uint ParamToken(uint methodRow, int index)
+    {
         uint start = Token.Row(Image.Row(TableId.MethodDef, methodRow)[5]);
         uint end = methodRow < Image.RowCount(TableId.MethodDef)
             ? Token.Row(Image.Row(TableId.MethodDef, methodRow + 1)[5])
             : (uint)Image.RowCount(TableId.Param) + 1;
         for (uint p = start; p < end; ++p)
         {
-            uint[] r = Image.Row(TableId.Param, p);
-            if (r[1] == index + 1)
-                return Image.String(r[2]);
+            if (Image.Row(TableId.Param, p)[1] == index + 1)
+                return Token.Make(TableId.Param, p);
         }
 
-        return null;
+        return 0;
     }
 }

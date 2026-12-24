@@ -34,6 +34,7 @@ internal static class InjectionReader
             string targetAssembly = null;
             int priority = 1000;
             List<string> whenUsed = null;
+            List<ModCondition> conditions = null;
             for (int a = 0; a < attrs.Count; ++a)
             {
                 string attrName = m.AttributeTypeName(attrs[a]);
@@ -45,6 +46,15 @@ internal static class InjectionReader
                     if (usage.Fixed.Count == 2)
                         selector = CleanTypeName(selector) + "::" + ((string)usage.Fixed[1] ?? "*");
                     whenUsed.Add(selector);
+                    continue;
+                }
+
+                if (attrName == "Arc.WhenLoadedAttribute")
+                {
+                    conditions ??= new List<ModCondition>();
+                    AttributeArgs loaded = AttributeArgs.Read(m, attrs[a]);
+                    conditions.Add(new ModCondition((string)loaded.Fixed[0],
+                        loaded.Named.TryGetValue("Absent", out object absent) && (bool)absent));
                     continue;
                 }
 
@@ -90,6 +100,18 @@ internal static class InjectionReader
                     inj.TargetType = target;
                     inj.TargetAssembly = targetAssembly;
                     inj.WhenUsed = whenUsed;
+                    inj.Conditions = conditions;
+                    try
+                    {
+                        inj.Locals = LocalArgument.ReadAll(m, row);
+                    }
+                    catch (WeaveException error)
+                    {
+                        errors.Add(inj.Where + ": " + error.Message);
+                        continue;
+                    }
+
+                    inj.Signature = m.MethodSignature(row).WithoutLast(inj.LocalCount);
                     injections.Add(inj);
                 }
 
@@ -145,6 +167,8 @@ internal static class InjectionReader
     private static void ReadMatches(Injection injection, AttributeArgs args)
     {
         injection.Ordinal = args.Named.TryGetValue("Ordinal", out object ordinal) ? (int)ordinal : -1;
+        injection.From = args.Named.TryGetValue("From", out object from) ? (string)from : null;
+        injection.To = args.Named.TryGetValue("To", out object to) ? (string)to : null;
         if (args.Named.TryGetValue("MinMatches", out object minimum))
             injection.MinMatches = (int)minimum;
         if (args.Named.TryGetValue("MaxMatches", out object maximum))

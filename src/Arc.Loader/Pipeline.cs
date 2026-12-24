@@ -9,6 +9,7 @@ public static class Pipeline
     public static WeaveResult Weave(string gameName, byte[] game, LoadPlan plan)
     {
         Weaver weaver = new Weaver(Image.Read(gameName, game));
+        weaver.SetLoaded(plan.LoadedIds());
         for (int i = 0; i < plan.Mods.Count; ++i)
         {
             ModEntry e = plan.Mods[i];
@@ -34,8 +35,13 @@ public static class Pipeline
         IEnumerable<Module> libraries, System.Action<Module, WeaveResult> inspect)
     {
         Weaver[] weavers = new Weaver[games.Length];
+        HashSet<string> loaded = plan.LoadedIds();
         for (int g = 0; g < games.Length; ++g)
+        {
             weavers[g] = new Weaver(Image.Read(names[g], games[g]));
+            weavers[g].SetLoaded(loaded);
+        }
+
         for (int i = 0; i < plan.Mods.Count; ++i)
         {
             ModEntry e = plan.Mods[i];
@@ -147,6 +153,7 @@ public static class Pipeline
         List<ModEntry> wovenMods, string gameDir = null, string configDir = null)
     {
         Weaver weaver = new Weaver(Image.Read(gameName, game));
+        weaver.SetLoaded(plan.LoadedIds());
         var owners = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
         owners[weaver.Game.AssemblyName] = gameName;
         for (int i = 0; i < aliases.Length; ++i)
@@ -214,9 +221,9 @@ public static class Pipeline
                 Version = e.Manifest.Version,
                 Description = e.Manifest.Description,
                 Folder = e.Folder,
-                Authors = string.Join("\n", e.Manifest.Authors),
+                Authors = Person.Encode(e.Manifest.Authors),
                 Icon = e.Manifest.Icon,
-                Contributors = string.Join("\n", e.Manifest.Contributors),
+                Contributors = Person.Encode(e.Manifest.Contributors),
                 Parent = e.Parent == null ? null : e.Parent.Manifest.Id,
                 License = e.Manifest.License,
                 Contact = e.Manifest.ContactText(),

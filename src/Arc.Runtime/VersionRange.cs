@@ -1,8 +1,8 @@
 using System;
 
-namespace Arc.Loader;
+namespace Arc;
 
-public static class VersionRange
+internal static class VersionRange
 {
     private static readonly string[] s_operators = { ">=", "<=", ">", "<", "=", "^", "~" };
 

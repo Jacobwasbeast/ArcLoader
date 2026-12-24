@@ -12,6 +12,8 @@ internal sealed class DesktopLaunch
     private const string ServerAssembly = "ConsolesForeverServer";
     private const string CommonAssembly = "ConsolesForever.Common";
 
+    private const string StartupLog = "logs/arcloader.log";
+
     public string GameDir { get; init; }
     public string ModsDir { get; init; }
     public List<string> Mods { get; init; }
@@ -36,11 +38,21 @@ internal sealed class DesktopLaunch
 
     public int Run(LaunchDiagnostics diagnostics)
     {
-        GameContext context;
-        int code;
+        int code = TryPrepare(diagnostics, out GameContext context);
+        if (Check)
+            return code;
+        if (code == 0)
+            return StartGame(context);
+        diagnostics.SaveLog(Path.GetFullPath(StartupLog));
+        return code;
+    }
+
+    private int TryPrepare(LaunchDiagnostics diagnostics, out GameContext context)
+    {
+        context = null;
         try
         {
-            code = Prepare(diagnostics, out context);
+            return Prepare(diagnostics, out context);
         }
         catch (Arc.Metadata.MetadataException error)
         {
@@ -52,10 +64,6 @@ internal sealed class DesktopLaunch
             diagnostics.Error("ARC004", error.Message, "Check the game and mod paths and their permissions.");
             return 2;
         }
-
-        if (Check || code != 0)
-            return code;
-        return StartGame(context);
     }
 
     private int Prepare(LaunchDiagnostics diagnostics, out GameContext context)
@@ -214,9 +222,9 @@ internal sealed class DesktopLaunch
         {
             ModEntry e = plan.Mods[i];
             Manifest m = e.Manifest;
-            ModLoader.Register(m.Id, m.Name, m.Version, m.Description, e.Folder, string.Join("\n", m.Authors), m.Icon,
+            ModLoader.Register(m.Id, m.Name, m.Version, m.Description, e.Folder, Person.Encode(m.Authors), m.Icon,
                 ModDependency.Encode(m.Depends));
-            ModLoader.SetDetails(m.Id, string.Join("\n", m.Contributors), e.Parent?.Manifest.Id, m.License, m.ContactText(), m.Custom);
+            ModLoader.SetDetails(m.Id, Person.Encode(m.Contributors), e.Parent?.Manifest.Id, m.License, m.ContactText(), m.Custom);
             for (int p = 0; p < m.Provides.Count; ++p)
                 ModLoader.Provide(m.Id, m.Provides[p]);
         }
@@ -253,7 +261,7 @@ internal sealed class DesktopLaunch
                                       className + "): " + error.GetBaseException().Message,
                                       NativeLibraries.Remedy(error) ?? "Check the entrypoint class, interface and constructor.", manifest.Id);
                     if (!Check)
-                        Console.Error.WriteLine(error);
+                        diagnostics.Print(error.ToString());
                     return 5;
                 }
             }

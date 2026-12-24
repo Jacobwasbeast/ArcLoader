@@ -94,6 +94,14 @@ internal static class WiiUTarget
 
     private static (string Feature, string Version) RequirementOf(Injection hook)
     {
+        if (hook.LocalCount != 0)
+            return ("a [Local] parameter", "0.14.0");
+        if (hook.From != null || hook.To != null)
+            return ("From and To", "0.14.0");
+        if (hook.IsFieldWrite)
+            return ("a hook on a field write", "0.14.0");
+        if (hook.IsConditional)
+            return ("WhenLoaded", "0.14.0");
         if (hook.Kind > InjectionKind.Overwrite)
             return (hook.Kind.ToString(), "0.10.0");
         if (hook.ExtendedArguments)

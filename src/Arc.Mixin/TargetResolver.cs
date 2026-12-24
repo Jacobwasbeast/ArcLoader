@@ -84,7 +84,7 @@ internal sealed class TargetResolver
     private bool HandlerFits(Injection inj, uint target, bool allowRef)
     {
         Module mm = inj.Mod.Module;
-        MethodSig h = mm.MethodSignature(inj.Handler);
+        MethodSig h = inj.Signature;
         MethodSig t = _game.MethodSignature(target);
         switch (inj.Kind)
         {
@@ -136,7 +136,7 @@ internal sealed class TargetResolver
     public int CheckHandler(Injection hook, string role, List<string> operands, string returned)
     {
         Module mod = hook.Mod.Module;
-        MethodSig handler = mod.MethodSignature(hook.Handler);
+        MethodSig handler = hook.Signature;
         int context = handler.Params.Length - operands.Count;
         if (context < 0)
             throw new WeaveException(hook.Where + ": " + role + " handler takes " + handler.Params.Length + " parameters, the call passes " +
@@ -294,20 +294,80 @@ internal sealed class TargetResolver
         else
         {
             CallTarget want = ParseCallTarget(inj.Target);
-            bool fields = inj.Kind == InjectionKind.ModifyValue && want.Params == null;
-            sites = body.Code.FindAll(instruction => IsTarget(instruction, want, fields));
+            sites = body.Code.FindAll(instruction => IsTarget(instruction, want, inj.Kind));
         }
 
+        if (inj.From != null || inj.To != null)
+            sites = Between(body, inj, sites);
+        if (sites.Count == 0 && inj.MinMatches > 0 && inj.Target != null)
+            throw new WeaveException(inj.Where + ": " + inj.Location + " matched 0, minimum is " + inj.MinMatches +
+                                     SameNameElsewhere(body, inj.Target));
         inj.CheckMatches(sites.Count);
         return sites;
     }
 
-    private bool IsTarget(Instr instruction, CallTarget want, bool fields)
+    private string SameNameElsewhere(MethodBody body, string target)
     {
-        ushort code = instruction.Code;
-        bool call = code == OpCodes.Call || code == OpCodes.Callvirt || code == OpCodes.Newobj;
-        if (!call && !(fields && (code == OpCodes.Ldfld || code == OpCodes.Ldsfld)))
-            return false;
+        string name = ParseCallTarget(target).Name;
+        List<string> found = new List<string>();
+        foreach (Instr instruction in body.Code)
+        {
+            if (!IsCall(instruction) && !IsField(instruction, InjectionKind.ModifyValue) &&
+                !IsField(instruction, InjectionKind.WrapCall))
+                continue;
+            GameMember member = GameMember.Read(_game, instruction.TokenValue);
+            string text = member.Owner + "::" + member.Name;
+            if (member.Name == name && !found.Contains(text))
+                found.Add(text);
+        }
+
+        return found.Count == 0 ? "" : "; the method uses " + string.Join(", ", found);
+    }
+
+    private List<Instr> Between(MethodBody body, Injection inj, List<Instr> sites)
+    {
+        int start = inj.From == null ? -1 : Boundary(body, inj, inj.From, 0);
+        int end = inj.To == null ? body.Code.Count : Boundary(body, inj, inj.To, start + 1);
+        return sites.FindAll(site =>
+        {
+            int at = body.Code.IndexOf(site);
+            return at > start && at < end;
+        });
+    }
+
+    private int Boundary(MethodBody body, Injection inj, string target, int start)
+    {
+        CallTarget want = ParseCallTarget(target);
+        for (int i = start; i < body.Code.Count; ++i)
+            if (IsCall(body.Code[i]) && Names(body.Code[i], want))
+                return i;
+        throw new WeaveException(inj.Where + ": no call to " + target + " to search from or to");
+    }
+
+    private static bool IsCall(Instr instruction)
+    {
+        return instruction.Code == OpCodes.Call || instruction.Code == OpCodes.Callvirt ||
+               instruction.Code == OpCodes.Newobj;
+    }
+
+    private static bool IsField(Instr instruction, InjectionKind kind)
+    {
+        return kind switch
+        {
+            InjectionKind.ModifyValue => instruction.Code == OpCodes.Ldfld || instruction.Code == OpCodes.Ldsfld,
+            InjectionKind.ModifyArgument or InjectionKind.WrapCall =>
+                instruction.Code == OpCodes.Stfld || instruction.Code == OpCodes.Stsfld,
+            _ => false
+        };
+    }
+
+    private bool IsTarget(Instr instruction, CallTarget want, InjectionKind kind)
+    {
+        return (IsCall(instruction) || want.Params == null && IsField(instruction, kind)) && Names(instruction, want);
+    }
+
+    private bool Names(Instr instruction, CallTarget want)
+    {
         GameMember member = GameMember.Read(_game, instruction.TokenValue);
         return want.Name == member.Name && SameTypeName(want.Owner, member.Owner) &&
                (want.Params == null || ParamsMatch(want.Params, _game, member.Method.Params));

@@ -13,6 +13,7 @@ public sealed class Weaver
     private readonly List<string> _errors = new List<string>();
     private BootstrapWriter _bootstrap;
     private System.Func<Injection, bool> _claims;
+    private ICollection<string> _loaded = new List<string>();
 
     public Weaver(Image game)
     {
@@ -62,6 +63,11 @@ public sealed class Weaver
         _claims = claims;
     }
 
+    public void SetLoaded(ICollection<string> modIds)
+    {
+        _loaded = modIds;
+    }
+
     public WeaveResult Weave()
     {
         WeaveResult result = new WeaveResult();
@@ -77,7 +83,8 @@ public sealed class Weaver
                 continue;
             try
             {
-                if (inj.WhenUsed != null && !HasConsumer(inj))
+                if (inj.WhenUsed != null && !HasConsumer(inj) ||
+                    inj.Conditions != null && !inj.Conditions.TrueForAll(condition => condition.Holds(_loaded)))
                 {
                     result.Unused.Add(inj);
                     continue;

@@ -23,7 +23,6 @@ internal sealed class MethodWeaver
         if (_game.Image.Row(TableId.MethodDef, target)[0] == 0)
             throw new WeaveException("method has no body");
         MethodContext c = new MethodContext(_game, target);
-        int originalLocals = c.Locals.Count;
         Injection overwrite = FindOverwrite(hooks);
         if (overwrite != null)
         {
@@ -47,7 +46,7 @@ internal sealed class MethodWeaver
             return false;
         c.Body.Code.InsertRange(0, head);
         AppendEpilogue(c);
-        if (c.Locals.Count != originalLocals)
+        if (c.ChangedLocals)
         {
             c.Body.LocalSig = _import.StandAloneSig(LocalSig.Write(c.Locals, x => x));
             c.Body.InitLocals = true;

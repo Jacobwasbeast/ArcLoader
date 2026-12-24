@@ -39,7 +39,7 @@ public sealed class WeaveErrorTests
         Image again = Image.Read("again", result.Image);
         Arc.Metadata.Module m = new Arc.Metadata.Module(again);
         Assert.NotNull(m.FindType("Arc.Tests.Target.Calculator"));
-        Assert.Equal(28, result.ChangedMethods.Count);
+        Assert.Equal(31, result.ChangedMethods.Count);
     }
 
     [Fact]
@@ -70,6 +70,10 @@ public sealed class WeaveErrorTests
     [InlineData("WrongContext", "handler signature does not fit")]
     [InlineData("MissingResult", "wrap handler takes 4 parameters, the call passes 5")]
     [InlineData("CopiedStruct", "pass a struct receiver by ref")]
+    [InlineData("AbsentLocal", "there is no double local with ordinal 0; the method has 0 int, 1 string")]
+    [InlineData("WrongIndex", "local 0 is not a string; the method has 0 int, 1 string")]
+    [InlineData("NoBoundary", "no call to Helper::Note to search from or to")]
+    [InlineData("WrongOwner", "matched 0, minimum is 1; the method uses Arc.Tests.Target.Counter::Increment")]
     [InlineData("AbsentConstant", "constant 65 matched 0, minimum is 1")]
     public void ModifiersThatDoNotFitNameTheHandlerAndReason(string handler, string reason)
     {
@@ -120,8 +124,8 @@ public sealed class WeaveErrorTests
         Assert.Throws<LoadException>(() => Manifest.Parse("{\"id\":\"ok\",\"version\":\"one\"}", "x"));
         Manifest m = Manifest.Parse("{\"id\":\"ok\",\"version\":\"1.2.3\",\"depends\":{\"arc\":\">=0.1.0 <1.0.0\"}}", "x");
         Assert.Single(m.Depends);
-        Assert.True(VersionRange.Satisfies("0.5.0", m.Depends[0].Range));
-        Assert.False(VersionRange.Satisfies("1.0.0", m.Depends[0].Range));
+        Assert.True(new Version("0.5.0").Satisfies(m.Depends[0].Range));
+        Assert.False(new Version("1.0.0").Satisfies(m.Depends[0].Range));
     }
 
     [Fact]

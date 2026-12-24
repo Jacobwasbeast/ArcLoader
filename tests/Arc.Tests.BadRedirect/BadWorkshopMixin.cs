@@ -42,6 +42,29 @@ public static class BadWorkshopMixin
         return true;
     }
 
+    [ModifyValue("Tally", "Workshop::Combine")]
+    public static int AbsentLocal(int value, [Local] double weight)
+    {
+        return value;
+    }
+
+    [ModifyValue("Tally", "Workshop::Combine")]
+    public static int WrongIndex(int value, [Local(Index = 0)] string label)
+    {
+        return value;
+    }
+
+    [ModifyValue("Stages", "Workshop::Combine", From = "Helper::Note")]
+    public static int NoBoundary(int value)
+    {
+        return value;
+    }
+
+    [Inject("Count", At.Invoke, Target = "Workshop::Increment")]
+    public static void WrongOwner(Workshop self, Counter counter, ref CallbackInfo ci, ref int result)
+    {
+    }
+
     [ModifyConstant("Constants", 65)]
     public static int AbsentConstant(int value)
     {

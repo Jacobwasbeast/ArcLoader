@@ -37,7 +37,7 @@
       <summary>Collect the same instances together with the mod that declared each one.</summary>
     </member>
     <member name="M:Arc.ArcLoader.InvokeEntrypoints``1(System.String,System.Action{``0})">
-      <summary>Call every instance registered for a key. A failure stops the calls and names the mod that declared the instance.</summary>
+      <summary>Call every instance registered for a key. Every instance is called. The first failure is then thrown and names the mod that declared the instance.</summary>
     </member>
     <member name="T:Arc.EntrypointContainer`1">
       <summary>An entrypoint instance and the mod that declared it.</summary>
@@ -163,7 +163,7 @@
       <summary>Include this mixin when another mod references a member of this type. Pass nameof for a specific method, property or field.</summary>
     </member>
     <member name="T:Arc.ModifyArgumentAttribute">
-      <summary>Change one argument of a call. The handler takes the argument and returns its replacement. Optionally add the target instance, or the instance and all method arguments, after the listed parameters.</summary>
+      <summary>Change one argument of a call or the value stored in a field. The handler takes the argument and returns its replacement. Optionally add the target instance, or the instance and all method arguments, after the listed parameters.</summary>
     </member>
     <member name="M:Arc.ModifyArgumentAttribute.#ctor(System.String,System.String,System.Int32)">
       <summary>Select the containing method, the call as Type::method and the zero-based argument. The receiver does not count.</summary>
@@ -229,7 +229,7 @@
       <summary>Warn during build checks when the instruction count differs from this value. The default disables the warning.</summary>
     </member>
     <member name="T:Arc.WrapCallAttribute">
-      <summary>Run before a call that other mods may also wrap. The handler takes the receiver, each argument by ref and the result by ref. Return true to make the call or false to skip it and use the result. Optionally add the target instance, or the instance and all method arguments, after the listed parameters.</summary>
+      <summary>Run before a call or field write that other mods may also wrap. The handler takes the receiver, each argument by ref and the result by ref. Return true to make the call or false to skip it and use the result. Optionally add the target instance, or the instance and all method arguments, after the listed parameters.</summary>
     </member>
     <member name="M:Arc.WrapCallAttribute.#ctor(System.String,System.String)">
       <summary>Select the containing method and the call as Type::method.</summary>
@@ -245,6 +245,66 @@
     </member>
     <member name="P:Arc.WrapCallAttribute.ExpectedMatches">
       <summary>Warn during build checks when the instruction count differs from this value. The default disables the warning.</summary>
+    </member>
+    <member name="T:Arc.LocalAttribute">
+      <summary>Pass a local variable of the target method to a handler. Put these parameters after all others and use ref to change the variable.</summary>
+    </member>
+    <member name="P:Arc.LocalAttribute.Ordinal">
+      <summary>Zero-based position among the method's locals of this type.</summary>
+    </member>
+    <member name="P:Arc.LocalAttribute.Index">
+      <summary>Slot of the local in the compiled method. Overrides Ordinal.</summary>
+    </member>
+    <member name="T:Arc.WhenLoadedAttribute">
+      <summary>Apply a mixin only if a mod is installed, by its own ID or one it provides.</summary>
+    </member>
+    <member name="P:Arc.WhenLoadedAttribute.Absent">
+      <summary>Apply the mixin only if the mod is not installed.</summary>
+    </member>
+    <member name="M:Arc.Version.Satisfies(System.String)">
+      <summary>Check this version against a range written as in a manifest, such as &gt;=1.2.0.</summary>
+    </member>
+    <member name="M:Arc.Version.CompareTo(Arc.Version)">
+      <summary>Order two versions. A prerelease comes before its release.</summary>
+    </member>
+    <member name="P:Arc.Person.Contact">
+      <summary>Links from the person's manifest entry. Returns a snapshot.</summary>
+    </member>
+    <member name="P:Arc.InjectAttribute.From">
+      <summary>Match only after the first call to this Type::method.</summary>
+    </member>
+    <member name="P:Arc.InjectAttribute.To">
+      <summary>Match only before the next call to this Type::method.</summary>
+    </member>
+    <member name="P:Arc.RedirectAttribute.From">
+      <summary>Match only after the first call to this Type::method.</summary>
+    </member>
+    <member name="P:Arc.RedirectAttribute.To">
+      <summary>Match only before the next call to this Type::method.</summary>
+    </member>
+    <member name="P:Arc.WrapCallAttribute.From">
+      <summary>Match only after the first call to this Type::method.</summary>
+    </member>
+    <member name="P:Arc.WrapCallAttribute.To">
+      <summary>Match only before the next call to this Type::method.</summary>
+    </member>
+    <member name="P:Arc.ModifyValueAttribute.From">
+      <summary>Match only after the first call to this Type::method.</summary>
+    </member>
+    <member name="P:Arc.ModifyValueAttribute.To">
+      <summary>Match only before the next call to this Type::method.</summary>
+    </member>
+    <member name="P:Arc.ModifyArgumentAttribute.From">
+      <summary>Match only after the first call to this Type::method.</summary>
+    </member>
+    <member name="P:Arc.ModifyArgumentAttribute.To">
+      <summary>Match only before the next call to this Type::method.</summary>
+    </member>
+    <member name="P:Arc.ModifyConstantAttribute.From">
+      <summary>Match only after the first call to this Type::method.</summary>
+    </member>
+    <member name="P:Arc.ModifyConstantAttribute.To">
+      <summary>Match only before the next call to this Type::method.</summary>
     </member>
   </members>
 </doc>
