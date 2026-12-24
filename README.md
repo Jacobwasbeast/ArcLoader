@@ -511,6 +511,10 @@ virtual call can stop compilation. The diagnostic includes the method chain, inc
 inside library methods such as LINQ projections. Use a normal loop when the projection needs
 an unsupported call.
 
+These library parts are missing on Wii U and stop the build: `Task` and `async`, `Regex`,
+`System.Text.Json` and the concurrent collections. Use the game's tick events for delayed
+work, a `Thread` for background work and `Arc.Loader.Json` for data.
+
 Wii U keeps no enum names. An enum in text shows its number, and calls such as `Enum.TryParse`
 and `Enum.GetNames` do not work. ARC033 points at each place. Use a switch or a table for the
 names. `HasFlag`, comparisons and enum dictionary keys work.
