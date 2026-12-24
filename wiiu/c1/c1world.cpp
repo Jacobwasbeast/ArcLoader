@@ -146,7 +146,8 @@ static Type* defType(Assembly* a, uint32_t row, Type** args, uint32_t argCount)
     const char* bns;
     const char* bname;
     baseName(a, row, &bns, &bname);
-    bool isValue = sameText(bname, "ValueType") || sameText(bname, "Enum");
+    bool isSystemEnum = sameText(a->str(a->col(tTypeDef, row, 2)), "System") && sameText(a->str(a->col(tTypeDef, row, 1)), "Enum");
+    bool isValue = (sameText(bname, "ValueType") && !isSystemEnum) || sameText(bname, "Enum");
     Type* t = newType(isValue ? kValue : kClass, key.intern());
     t->asmb = a;
     t->row = row;
