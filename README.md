@@ -511,13 +511,17 @@ virtual call can stop compilation. The diagnostic includes the method chain, inc
 inside library methods such as LINQ projections. Use a normal loop when the projection needs
 an unsupported call.
 
-These library parts are missing on Wii U and stop the build: `Task` and `async`, `Regex`,
-`System.Text.Json` and the concurrent collections. Use the game's tick events for delayed
-work, a `Thread` for background work and `Arc.Loader.Json` for data.
+These library parts are missing on Wii U and stop the build: `Task` and `async`, `Timer`,
+`ThreadLocal`, `ReaderWriterLockSlim`, `Regex`, `System.Text.Json`, `System.Security.Cryptography`
+and the immutable and concurrent collections. Use the game's tick events for delayed work, a
+`Thread` with `lock` for background work and `Arc.Loader.Json` for data.
 
 Wii U keeps no enum names. An enum in text shows its number, and calls such as `Enum.TryParse`
 and `Enum.GetNames` do not work. ARC033 points at each place. Use a switch or a table for the
 names. `HasFlag`, comparisons and enum dictionary keys work.
+
+Name the byte order when you turn a `Guid` into bytes or back: `uuid.ToByteArray(true)` and
+`new Guid(bytes, true)`. The forms without it give different bytes on Wii U and PC.
 
 ARC001 identifies a call that can stop the game if executed. Keep the matching portable PDB beside your DLL or embed it to get the C# file, line and column in build output. The call path identifies the mod method even without symbols. Shared target dependencies also have a path from game code. ARC002 means compilation failed. ARC003 means the target or tooling could not be used. Test the result in strict Cemu, including the first use of each feature.
 
