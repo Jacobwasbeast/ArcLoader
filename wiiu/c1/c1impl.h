@@ -35,8 +35,8 @@ struct FinallyInfo
 {
     uint32_t clause;
     uint32_t stateSlot;
-    Vec<uint32_t> ids;
-    Vec<int32_t> labels;
+    ScratchVec<uint32_t> ids;
+    ScratchVec<int32_t> labels;
 };
 
 struct LabelFix
@@ -57,14 +57,14 @@ struct G
     MethodBody body;
     bool emit;
 
-    Vec<uint32_t> words;
-    Vec<Fix> fixes;
-    Vec<int32_t> labelPos;
-    Vec<LabelFix> labelFixes;
+    ScratchVec<uint32_t> words;
+    ScratchVec<Fix> fixes;
+    ScratchVec<int32_t> labelPos;
+    ScratchVec<LabelFix> labelFixes;
     int32_t* ilLabel;
     State* states;
 
-    Vec<SType> stack;
+    ScratchVec<SType> stack;
     bool dead;
 
     Type** argTypes;
@@ -90,8 +90,8 @@ struct G
     Type* retType;
     int32_t epilogue;
 
-    Vec<TryRegion> trys;
-    Vec<FinallyInfo> finallys;
+    ScratchVec<TryRegion> trys;
+    ScratchVec<FinallyInfo> finallys;
     uint32_t nextFinId;
     Type* constrained;
     bool isVolatile;

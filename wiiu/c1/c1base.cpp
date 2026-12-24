@@ -7,26 +7,33 @@ namespace c1
 Arena* gArena;
 static Map sInterned;
 
+static void notePeak(Arena& a)
+{
+    if (a.used + a.scratch > a.peak)
+        a.peak = a.used + a.scratch;
+}
+
 void* arenaAlloc(Arena& a, uint32_t size, uint32_t align)
 {
     uint32_t at = (a.used + align - 1) & ~(align - 1);
-    if (at + size > a.size || at + size < at)
+    if (at + size > a.size - a.scratch || at + size < at)
         failf("compiler memory exhausted, wanted", size);
     a.used = at + size;
-    if (a.used > a.peak)
-        a.peak = a.used;
+    notePeak(a);
     zeroBytes(a.base + at, size);
     return a.base + at;
 }
 
-uint32_t arenaMark(Arena& a)
+void* arenaScratch(Arena& a, uint32_t size, uint32_t align)
 {
-    return a.used;
-}
-
-void arenaReset(Arena& a, uint32_t mark)
-{
-    a.used = mark;
+    uint32_t end = a.size - a.scratch;
+    uint32_t at = (end - size) & ~(align - 1);
+    if (size > end || at < a.used)
+        failf("compiler memory exhausted, wanted", size);
+    a.scratch = a.size - at;
+    notePeak(a);
+    zeroBytes(a.base + at, size);
+    return a.base + at;
 }
 
 void copyBytes(void* out, const void* in, uint32_t n)

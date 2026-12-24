@@ -10,6 +10,7 @@ struct Arena
     uint8_t* base;
     uint32_t size;
     uint32_t used;
+    uint32_t scratch;
     uint32_t peak;
 };
 
@@ -17,8 +18,7 @@ struct Arena
 [[noreturn]] void failf(const char* what, uint32_t value);
 
 void* arenaAlloc(Arena& a, uint32_t size, uint32_t align = 8);
-uint32_t arenaMark(Arena& a);
-void arenaReset(Arena& a, uint32_t mark);
+void* arenaScratch(Arena& a, uint32_t size, uint32_t align = 8);
 
 extern Arena* gArena;
 
@@ -33,6 +33,17 @@ T* allocArray(uint32_t count)
     return (T*)alloc(count * (uint32_t)sizeof(T), alignof(T) < 4 ? 4 : (uint32_t)alignof(T));
 }
 
+template <class T>
+T* scratchArray(uint32_t count)
+{
+    return (T*)arenaScratch(*gArena, count * (uint32_t)sizeof(T), alignof(T) < 4 ? 4 : (uint32_t)alignof(T));
+}
+
+inline void clearScratch()
+{
+    gArena->scratch = 0;
+}
+
 void copyBytes(void* out, const void* in, uint32_t n);
 void zeroBytes(void* out, uint32_t n);
 bool sameBytes(const void* a, const void* b, uint32_t n);
@@ -42,7 +53,7 @@ uint32_t hashBytes(const void* data, uint32_t n);
 const char* internText(const char* s, uint32_t n);
 const char* internText(const char* s);
 
-template <class T>
+template <class T, T* (*Allocate)(uint32_t) = allocArray<T>>
 struct Vec
 {
     T* items = 0;
@@ -56,7 +67,7 @@ struct Vec
         uint32_t c = capacity ? capacity * 2 : 8;
         while (c < n)
             c *= 2;
-        T* fresh = allocArray<T>(c);
+        T* fresh = Allocate(c);
         if (count)
             copyBytes(fresh, items, count * (uint32_t)sizeof(T));
         items = fresh;
@@ -77,6 +88,9 @@ struct Vec
     T pop() { return items[--count]; }
     void clear() { count = 0; }
 };
+
+template <class T>
+using ScratchVec = Vec<T, scratchArray<T>>;
 
 struct Text
 {

@@ -1070,7 +1070,7 @@ void emitCall(G& g, Method* target, bool isNew, bool isVirt)
     {
         Method* ctor = stringCtor(target);
         uint32_t d = g.stack.count - argc;
-        ArgSrc* src = allocArray<ArgSrc>(argc + 1);
+        ArgSrc* src = scratchArray<ArgSrc>(argc + 1);
         for (uint32_t i = 0; i < argc; ++i)
             src[i] = ArgSrc{g.stack[d + i], slotAt(g, d + i), ctor->params[i]};
         marshal(g, src, argc, false, 0);
@@ -1134,7 +1134,7 @@ void emitCall(G& g, Method* target, bool isNew, bool isVirt)
             uint32_t ptr = temp(g, 4);
             addi(g, 3, 1, (int32_t)tmp);
             stw(g, 3, (int32_t)ptr);
-            ArgSrc* src = allocArray<ArgSrc>(argc + 2);
+            ArgSrc* src = scratchArray<ArgSrc>(argc + 2);
             src[0] = ArgSrc{SType{skPtr, byRefOf(owner)}, ptr, 0};
             for (uint32_t i = 0; i < argc; ++i)
                 src[i + 1] = ArgSrc{g.stack[d + i], slotAt(g, d + i), target->params[i]};
@@ -1156,7 +1156,7 @@ void emitCall(G& g, Method* target, bool isNew, bool isVirt)
         stw(g, 3, (int32_t)obj);
         if (!owner->isObject)
         {
-            ArgSrc* src = allocArray<ArgSrc>(argc + 2);
+            ArgSrc* src = scratchArray<ArgSrc>(argc + 2);
             src[0] = ArgSrc{SType{skRef, owner}, obj, 0};
             for (uint32_t i = 0; i < argc; ++i)
                 src[i + 1] = ArgSrc{g.stack[d + i], slotAt(g, d + i), target->params[i]};
@@ -1172,7 +1172,7 @@ void emitCall(G& g, Method* target, bool isNew, bool isVirt)
     }
     bool hidden = target->ret->kind == kValue && valueSize(target->ret) > 8;
     uint32_t retTemp = hidden ? temp(g, valueSize(target->ret)) : 0;
-    ArgSrc* src = allocArray<ArgSrc>(argc + 1);
+    ArgSrc* src = scratchArray<ArgSrc>(argc + 1);
     uint32_t skip = target->isStatic ? 0 : 1;
     for (uint32_t i = 0; i < argc; ++i)
     {
@@ -1240,8 +1240,8 @@ void emitDelegateInvoke(G& g)
     Compiler& c = *g.c;
     g.emit = true;
     g.argCount = m->paramCount + 1;
-    g.argTypes = allocArray<Type*>(g.argCount + 1);
-    g.argOff = allocArray<uint32_t>(g.argCount + 1);
+    g.argTypes = scratchArray<Type*>(g.argCount + 1);
+    g.argOff = scratchArray<uint32_t>(g.argCount + 1);
     g.argTypes[0] = m->owner;
     for (uint32_t i = 0; i < m->paramCount; ++i)
         g.argTypes[i + 1] = m->params[i];
@@ -1358,7 +1358,7 @@ void emitDelegateInvoke(G& g)
         }
     }
     bool hasRet = !(m->ret->kind == kPrim && m->ret->prim == pVoid);
-    ArgSrc* src = allocArray<ArgSrc>(g.argCount + 1);
+    ArgSrc* src = scratchArray<ArgSrc>(g.argCount + 1);
     for (uint32_t i = 0; i < g.argCount; ++i)
         src[i] = ArgSrc{stOf(g.argTypes[i]), g.argOff[i], i == 0 ? 0 : g.argTypes[i]};
     int32_t multicast = newLabel(g);

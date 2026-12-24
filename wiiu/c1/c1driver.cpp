@@ -1415,6 +1415,7 @@ static int run(const C1Input& in, C1Output& out)
         {
             sCompiling = c->queue[done++];
             compileMethod(*c, sCompiling);
+            clearScratch();
         }
         sCompiling = 0;
         finishTypes(*c);
@@ -1522,6 +1523,7 @@ int c1Compile(const C1Input& in, C1Output& out)
     arena.base = (uint8_t*)in.memory;
     arena.size = in.memorySize;
     arena.used = 0;
+    arena.scratch = 0;
     arena.peak = 0;
     gArena = &arena;
     resetInterned();

@@ -1436,7 +1436,7 @@ static void mergeState(G& g, uint32_t target)
     {
         s.known = true;
         s.depth = g.stack.count;
-        s.items = allocArray<SType>(s.depth + 1);
+        s.items = scratchArray<SType>(s.depth + 1);
         for (uint32_t i = 0; i < s.depth; ++i)
             s.items[i] = g.stack[i];
         return;
@@ -1781,7 +1781,7 @@ static void scanEndianResidue(G& g)
             continue;
         if (!g.endianSwap)
         {
-            g.endianSwap = allocArray<uint8_t>(n + 1);
+            g.endianSwap = scratchArray<uint8_t>(n + 1);
             zeroBytes(g.endianSwap, n + 1);
         }
         g.endianSwap[pos[3]] = (uint8_t)p;
@@ -2134,7 +2134,7 @@ static void stepOp(G& g, uint32_t at, uint32_t op, uint32_t operandAt, uint32_t 
             else if ((b0 & 0xC0) == 0x80) { len = ((b0 & 0x3F) << 8) | us[1]; hdr = 2; }
             else { len = ((b0 & 0x1F) << 24) | ((uint32_t)us[1] << 16) | ((uint32_t)us[2] << 8) | us[3]; hdr = 4; }
             uint32_t chars = len / 2;
-            uint16_t* buf = allocArray<uint16_t>(chars + 1);
+            uint16_t* buf = scratchArray<uint16_t>(chars + 1);
             for (uint32_t i = 0; i < chars; ++i)
                 buf[i] = (uint16_t)le16(us + hdr + i * 2);
             uint32_t addr = g.c->stringLiteral(buf, chars);
@@ -2609,8 +2609,8 @@ static void collectRegions(G& g)
             FinallyInfo fi;
             fi.clause = i;
             fi.stateSlot = 0;
-            fi.ids = Vec<uint32_t>();
-            fi.labels = Vec<int32_t>();
+            fi.ids = ScratchVec<uint32_t>();
+            fi.labels = ScratchVec<int32_t>();
             g.finallys.push(fi);
         }
     }
@@ -2640,10 +2640,10 @@ static void run(G& g)
     g.nextFinId = 0;
     g.constrained = 0;
     uint32_t n = g.body.ilSize;
-    g.ilLabel = allocArray<int32_t>(n + 1);
+    g.ilLabel = scratchArray<int32_t>(n + 1);
     for (uint32_t i = 0; i <= n; ++i)
         g.ilLabel[i] = newLabel(g);
-    g.states = allocArray<State>(n + 1);
+    g.states = scratchArray<State>(n + 1);
     zeroBytes(g.states, (n + 1) * (uint32_t)sizeof(State));
     scanEndianResidue(g);
     for (uint32_t i = 0; i < g.body.clauseCount; ++i)
@@ -2654,7 +2654,7 @@ static void run(G& g)
         if (cl.flags == 0 || (cl.flags & 1))
         {
             h.depth = 1;
-            h.items = allocArray<SType>(1);
+            h.items = scratchArray<SType>(1);
             h.items[0] = SType{skRef, g.c->w->object};
         }
         if (cl.flags & 1)
@@ -2662,7 +2662,7 @@ static void run(G& g)
             State& f = g.states[cl.filterStart];
             f.known = true;
             f.depth = 1;
-            f.items = allocArray<SType>(1);
+            f.items = scratchArray<SType>(1);
             f.items[0] = SType{skRef, g.c->w->object};
         }
     }
@@ -2698,7 +2698,7 @@ static void run(G& g)
         {
             s.known = true;
             s.depth = g.stack.count;
-            s.items = allocArray<SType>(s.depth + 1);
+            s.items = scratchArray<SType>(s.depth + 1);
             for (uint32_t i = 0; i < s.depth; ++i)
                 s.items[i] = g.stack[i];
         }
@@ -2875,8 +2875,8 @@ void compileMethod(Compiler& c, Method* m)
     g.retType = m->ret;
     g.hiddenRet = m->ret->kind == kValue && valueSize(m->ret) > 8;
     g.argCount = m->paramCount + (m->hasThis ? 1 : 0);
-    g.argTypes = allocArray<Type*>(g.argCount + 1);
-    g.argOff = allocArray<uint32_t>(g.argCount + 1);
+    g.argTypes = scratchArray<Type*>(g.argCount + 1);
+    g.argOff = scratchArray<uint32_t>(g.argCount + 1);
     uint32_t ai = 0;
     if (m->hasThis)
         g.argTypes[ai++] = m->owner->kind == kValue ? byRefOf(m->owner) : m->owner;
@@ -2889,8 +2889,8 @@ void compileMethod(Compiler& c, Method* m)
         if (r.byte() != 0x07)
             fail("bad local signature in", m->key);
         g.localCount = r.compressed();
-        g.localTypes = allocArray<Type*>(g.localCount + 1);
-        g.localOff = allocArray<uint32_t>(g.localCount + 1);
+        g.localTypes = scratchArray<Type*>(g.localCount + 1);
+        g.localOff = scratchArray<uint32_t>(g.localCount + 1);
         for (uint32_t i = 0; i < g.localCount; ++i)
         {
             while (r.peek() == 0x45 || r.peek() == 0x1F || r.peek() == 0x20)
