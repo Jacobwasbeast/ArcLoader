@@ -29,9 +29,9 @@ public static unsafe class Prepare
 
     private sealed class Sink : ILogSink
     {
-        public void Write(string line)
+        public void Write(string level, string source, string message)
         {
-            Say(0, line);
+            Say(0, "[" + level + "] [" + source + "] " + message);
         }
     }
 

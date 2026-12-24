@@ -25,8 +25,6 @@ internal static class ModLoader
     internal static string InstallationId { get; set; }
     internal static string ConfigDir { get; private set; } = "config";
 
-    public static bool HasLog => s_log != null;
-
     public static void SetLog(ILogSink sink)
     {
         s_log = sink;
@@ -174,6 +172,6 @@ internal static class ModLoader
     internal static void Write(string level, string source, string message)
     {
         if (s_log != null)
-            s_log.Write("[" + level + "] [" + source + "] " + message);
+            s_log.Write(level, source, message);
     }
 }

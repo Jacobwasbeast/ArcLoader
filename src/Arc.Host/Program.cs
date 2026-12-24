@@ -41,9 +41,9 @@ public static class Program
 
     private sealed class ConsoleSink : ILogSink
     {
-        public void Write(string line)
+        public void Write(string level, string source, string message)
         {
-            Console.WriteLine(line);
+            Console.WriteLine("[" + level + "] [" + source + "] " + message);
         }
     }
 

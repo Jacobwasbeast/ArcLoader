@@ -6,8 +6,7 @@ public static class LoaderHooks
     [Inject("MinecraftWorldRunStaticCtors", At.Tail)]
     public static void AfterStaticCtors(ref CallbackInfo ci)
     {
-        if (!ModLoader.HasLog)
-            ModLoader.SetLog(new GameLogSink());
+        ModLoader.SetLog(new GameLogSink());
         ModLoader.InitializeAll();
     }
 }
