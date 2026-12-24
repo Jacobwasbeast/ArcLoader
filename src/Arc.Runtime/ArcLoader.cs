@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Arc;
@@ -38,16 +39,52 @@ public sealed class ArcLoader
 
     public List<T> GetEntrypoints<T>(string key) where T : class
     {
-        List<T> found = new List<T>();
+        List<EntrypointContainer<T>> containers = GetEntrypointContainers<T>(key);
+        List<T> found = new List<T>(containers.Count);
+        for (int i = 0; i < containers.Count; ++i)
+            found.Add(containers[i].Entrypoint);
+        return found;
+    }
+
+    public List<EntrypointContainer<T>> GetEntrypointContainers<T>(string key) where T : class
+    {
+        List<EntrypointContainer<T>> found = new List<EntrypointContainer<T>>();
         List<ModContainer> mods = ModLoader.Mods;
         for (int i = 0; i < mods.Count; ++i)
         {
             List<KeyValuePair<string, object>> entries = mods[i].Entrypoints;
             for (int e = 0; e < entries.Count; ++e)
-                if (entries[e].Key == key && entries[e].Value is T typed)
-                    found.Add(typed);
+            {
+                if (entries[e].Key != key)
+                    continue;
+                if (entries[e].Value is T typed)
+                    found.Add(new EntrypointContainer<T>(mods[i], typed));
+                else
+                    Log.Warn("arcloader", ModLoader.Describe(mods[i], key, entries[e].Value) +
+                                          " does not implement " + typeof(T).FullName);
+            }
         }
 
         return found;
+    }
+
+    public void InvokeEntrypoints<T>(string key, Action<T> invoke) where T : class
+    {
+        if (invoke == null)
+            throw new ArgumentNullException(nameof(invoke));
+        List<EntrypointContainer<T>> containers = GetEntrypointContainers<T>(key);
+        for (int i = 0; i < containers.Count; ++i)
+        {
+            EntrypointContainer<T> container = containers[i];
+            try
+            {
+                invoke(container.Entrypoint);
+            }
+            catch (Exception error)
+            {
+                throw ModLoader.Failure(
+                    "Could not run " + ModLoader.Describe(container.Provider, key, container.Entrypoint), error);
+            }
+        }
     }
 }

@@ -87,6 +87,11 @@ internal static class ModLoader
         return metadata.Id + " " + metadata.Version + " (" + side + ", " + key + " entrypoint " + typeName + ")";
     }
 
+    internal static string Describe(ModContainer mod, string key, object instance)
+    {
+        return Describe(mod, key, instance.GetType().FullName);
+    }
+
     public static void AddEntrypoint(string id, string key, object instance)
     {
         ModContainer mod = Find(id);
@@ -143,7 +148,7 @@ internal static class ModLoader
         Run(Environment == EnvType.Server ? "server" : "client");
     }
 
-    private static ModInitializationException Failure(string operation, Exception error)
+    internal static ModInitializationException Failure(string operation, Exception error)
     {
         var failure = new ModInitializationException(operation, error);
         Log.Error("arcloader", failure.Message);
@@ -172,7 +177,7 @@ internal static class ModLoader
                 }
                 catch (Exception error)
                 {
-                    string entry = Describe(mod, key, instance.GetType().FullName);
+                    string entry = Describe(mod, key, instance);
                     throw Failure("Could not initialize " + entry, error);
                 }
 

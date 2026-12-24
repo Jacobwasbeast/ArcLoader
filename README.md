@@ -118,6 +118,25 @@ another declares for it:
 }
 ```
 
+### Accepting add-ons through entrypoints
+
+A mod can offer its own entrypoint key. An add-on that depends on it implements your interface
+and declares the class in its manifest:
+
+```json
+"entrypoints": { "example-menu": ["Addon.MenuAddon"] }
+```
+
+Call every add-on from your initializer:
+
+```csharp
+ArcLoader.Instance.InvokeEntrypoints<IMenuAddon>("example-menu", addon => addon.Register(menu));
+```
+
+If an add-on throws, the game stops with an error naming that add-on, its version and class.
+Use `GetEntrypointContainers` when you need to know which mod an instance came from. Its
+`Provider` holds the mod and `Entrypoint` the instance.
+
 Use `ArcLoader.Instance.InstallationConfigDir` with ArcLoader 0.8 or later for
 settings specific to the selected installation. Keep files in a subdirectory
 named after your mod ID. `ConfigDir` remains shared within one game data folder.

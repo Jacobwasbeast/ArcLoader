@@ -31,7 +31,22 @@
       <summary>Find the installed mod by its own ID or one it provides. Returns null when absent.</summary>
     </member>
     <member name="M:Arc.ArcLoader.GetEntrypoints``1(System.String)">
-      <summary>Collect instances registered for a key that implement the requested contract, in load order.</summary>
+      <summary>Collect instances registered for a key that implement the requested contract, in load order. Others are skipped with a warning.</summary>
+    </member>
+    <member name="M:Arc.ArcLoader.GetEntrypointContainers``1(System.String)">
+      <summary>Collect the same instances together with the mod that declared each one.</summary>
+    </member>
+    <member name="M:Arc.ArcLoader.InvokeEntrypoints``1(System.String,System.Action{``0})">
+      <summary>Call every instance registered for a key. A failure stops the calls and names the mod that declared the instance.</summary>
+    </member>
+    <member name="T:Arc.EntrypointContainer`1">
+      <summary>An entrypoint instance and the mod that declared it.</summary>
+    </member>
+    <member name="P:Arc.EntrypointContainer`1.Provider">
+      <summary>The mod whose manifest declares this entrypoint.</summary>
+    </member>
+    <member name="P:Arc.EntrypointContainer`1.Entrypoint">
+      <summary>The instance created from the declared class.</summary>
     </member>
     <member name="T:Arc.IModInitializer">
       <summary>Implement this interface for a main entrypoint. Declare the full class name under main in arc.mod.json.</summary>
