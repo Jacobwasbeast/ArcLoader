@@ -1343,7 +1343,11 @@ static Method* memberMethod(Assembly* a, uint32_t row, const GenCtx* ctx, Type**
         }
         return methodFromDef(owner, found, margs, margCount);
     }
-    fail("method not found:", fullName(start));
+    Text missing;
+    missing.add(fullName(start));
+    missing.add("::");
+    missing.add(name);
+    fail("method not found:", missing.intern());
 }
 
 Method* methodFromToken(Assembly* a, uint32_t token, const GenCtx* ctx)
