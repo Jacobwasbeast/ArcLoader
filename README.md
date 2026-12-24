@@ -511,6 +511,10 @@ virtual call can stop compilation. The diagnostic includes the method chain, inc
 inside library methods such as LINQ projections. Use a normal loop when the projection needs
 an unsupported call.
 
+Wii U keeps no enum names. An enum in text shows its number, and calls such as `Enum.TryParse`
+and `Enum.GetNames` do not work. ARC033 points at each place. Use a switch or a table for the
+names. `HasFlag`, comparisons and enum dictionary keys work.
+
 ARC001 identifies a call that can stop the game if executed. Keep the matching portable PDB beside your DLL or embed it to get the C# file, line and column in build output. The call path identifies the mod method even without symbols. Shared target dependencies also have a path from game code. ARC002 means compilation failed. ARC003 means the target or tooling could not be used. Test the result in strict Cemu, including the first use of each feature.
 
 ## Manifest rules

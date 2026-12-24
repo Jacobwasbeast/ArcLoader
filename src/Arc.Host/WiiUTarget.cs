@@ -168,7 +168,13 @@ internal static class WiiUTarget
         if (!woven.Ok)
             return 4;
         if (explicitMods != null)
+        {
             diagnostics.ReportMatches(woven.Injections);
+            var names = new Arc.Metadata.Module(Arc.Metadata.Image.Read(gamePath, game));
+            foreach (ModEntry mod in wovenMods)
+                new EnumNames(mod, names, diagnostics).Report();
+        }
+
         Console.WriteLine("wove " + woven.Injections.Count + " injections into " + woven.ChangedMethods.Count +
                           " methods for " + plan.Mods.Count + " mods, "
                           + woven.Unused.Count + " unused hooks left out");
