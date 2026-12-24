@@ -120,6 +120,14 @@ internal sealed class ModAssemblies
         return true;
     }
 
+    public string Owner(string assemblyName)
+    {
+        return _mods.TryGetValue(assemblyName, out ModAssembly mod) ||
+               _libraries.TryGetValue(assemblyName, out mod)
+            ? mod.Owner
+            : null;
+    }
+
     public AssemblyName Identity(string owner)
     {
         return _byModId[owner].Identity;

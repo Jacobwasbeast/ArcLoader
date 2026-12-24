@@ -180,6 +180,8 @@ internal sealed class DesktopLaunch
         Log.Info("arcloader", "wove " + woven.Injections.Count + " injections into " + woven.ChangedMethodCount +
                               " methods in " + ms.ToString("0") + " ms, "
                               + woven.Unused.Count + " unused hooks left out");
+        if (!Check)
+            CrashSection.Add(context, plan, assemblies, woven.Injections);
         return RegisterMods(plan, assemblies, context, diagnostics, references);
     }
 

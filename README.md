@@ -83,6 +83,12 @@ launches, set this environment variable to a stable ID of up to 64 lowercase
 letters, digits, underscores or dashes. The default is the shared config folder.
 Dedicated servers use the config folder under their working directory.
 
+## Finding out what went wrong
+
+Mod messages and startup errors are saved in the game's `logs/latest.log` under the mod ID.
+Crash reports have a `Mods` section. It names the mods whose code or changed methods were in
+the stack trace, followed by every loaded mod and its version.
+
 ## Checking an installation
 
 Run the desktop checker against a complete Mods folder before launching. Add `--server`
