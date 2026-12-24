@@ -3,6 +3,7 @@ using System.IO;
 
 namespace Arc.Host.Tests;
 
+[Collection("console")]
 public sealed class ContentCheckTests : IDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("arc-content-");

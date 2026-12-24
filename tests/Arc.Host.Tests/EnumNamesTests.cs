@@ -6,6 +6,7 @@ using Arc.Metadata;
 
 namespace Arc.Host.Tests;
 
+[Collection("console")]
 public sealed class EnumNamesTests
 {
     private enum Tier
