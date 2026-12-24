@@ -921,6 +921,84 @@ static uint32_t gameTableSize(Compiler& c, Type* iface)
     return size;
 }
 
+struct GameIfaces
+{
+    uint32_t rt;
+    uint32_t known;
+    uint32_t listed;
+    Vec<uint32_t> ifaces;
+    Vec<uint32_t> tables;
+    Vec<uint32_t> all;
+};
+
+static Vec<GameIfaces*> sGameIfaces;
+static IntMap sGameIfacesByRt;
+
+static GameIfaces& gameIfacesOf(uint32_t rt)
+{
+    GameIfaces* g = (GameIfaces*)sGameIfacesByRt.get(rt);
+    if (g)
+        return *g;
+    g = (GameIfaces*)alloc(sizeof(GameIfaces));
+    *g = GameIfaces();
+    g->rt = rt;
+    g->known = gameWord(rt + kRtNifaces);
+    g->listed = gameWord(rt + kRtNall);
+    uint32_t maps = g->known ? gameWord(rt + kRtIfaces) : 0;
+    uint32_t all = g->listed ? gameWord(rt + kRtAll) : 0;
+    for (uint32_t i = 0; i < g->known; ++i)
+    {
+        g->ifaces.push(gameWord(maps + i * 8));
+        g->tables.push(gameWord(maps + i * 8 + 4));
+    }
+    for (uint32_t i = 0; i < g->listed; ++i)
+        g->all.push(gameWord(all + i * 4));
+    sGameIfaces.push(g);
+    sGameIfacesByRt.put(rt, g);
+    return *g;
+}
+
+static int32_t indexOf(const Vec<uint32_t>& values, uint32_t value)
+{
+    for (uint32_t i = 0; i < values.count; ++i)
+        if (values[i] == value)
+            return (int32_t)i;
+    return -1;
+}
+
+static void patchGameIfaces(Compiler& c)
+{
+    for (uint32_t i = 0; i < sGameIfaces.count; ++i)
+    {
+        const GameIfaces& g = *sGameIfaces[i];
+        if (g.ifaces.count == g.known)
+        {
+            uint32_t maps = g.known ? gameWord(g.rt + kRtIfaces) : 0;
+            for (uint32_t k = 0; k < g.known; ++k)
+                if (g.tables[k] != gameWord(maps + k * 8 + 4))
+                    c.out.patches.push(Patch{maps + k * 8 + 4, g.tables[k], 0, false, true});
+        }
+        else
+        {
+            uint32_t at = c.dataAlloc(g.ifaces.count * 8, 4);
+            for (uint32_t k = 0; k < g.ifaces.count; ++k)
+            {
+                c.dataAddr(at + k * 8, g.ifaces[k], 0);
+                c.dataAddr(at + k * 8 + 4, g.tables[k], 0);
+            }
+            c.out.patches.push(Patch{g.rt + kRtNifaces, g.ifaces.count, 0, false, false});
+            c.out.patches.push(Patch{g.rt + kRtIfaces, c.out.dataBase + at, 0, false, true});
+        }
+        if (g.all.count == g.listed)
+            continue;
+        uint32_t allAt = c.dataAlloc(g.all.count * 4, 4);
+        for (uint32_t k = 0; k < g.all.count; ++k)
+            c.dataAddr(allAt + k * 4, g.all[k], 0);
+        c.out.patches.push(Patch{g.rt + kRtNall, g.all.count, 0, false, false});
+        c.out.patches.push(Patch{g.rt + kRtAll, c.out.dataBase + allAt, 0, false, true});
+    }
+}
+
 static void fillGameIface(Compiler& c, Type* iface, uint32_t slot)
 {
     Vec<Type*>& inst = gameInstantiated();
@@ -943,16 +1021,11 @@ static void fillGameIface(Compiler& c, Type* iface, uint32_t slot)
             fillTableSlot(c, sTables[*existing], slot);
             continue;
         }
-        uint32_t rt = s->known->rt;
-        uint32_t n = gameWord(rt + kRtNifaces);
-        uint32_t maps = n ? gameWord(rt + kRtIfaces) : 0;
+        GameIfaces& g = gameIfacesOf(s->known->rt);
         uint32_t ifaceRt = c.rtOf(iface);
-        int32_t found = -1;
-        for (uint32_t k = 0; k < n && found < 0; ++k)
-            if (gameWord(maps + k * 8) == ifaceRt)
-                found = (int32_t)k;
+        int32_t found = indexOf(g.ifaces, ifaceRt);
         uint32_t oldSize = found >= 0 ? gameTableSize(c, iface) : 0;
-        uint32_t oldTable = found >= 0 ? gameWord(maps + (uint32_t)found * 8 + 4) : 0;
+        uint32_t oldTable = found >= 0 ? g.tables[(uint32_t)found] : 0;
         if (found >= 0 && slot < oldSize && gameWord(oldTable + slot * 4))
             continue;
         uint32_t size = ifaceMethodCount(iface);
@@ -971,33 +1044,13 @@ static void fillGameIface(Compiler& c, Type* iface, uint32_t slot)
         uint32_t table = c.out.dataBase + at;
         if (found >= 0)
         {
-            c.out.patches.push(Patch{maps + (uint32_t)found * 8 + 4, table, 0, false, true});
+            g.tables[(uint32_t)found] = table;
             continue;
         }
-        uint32_t newAt = c.dataAlloc((n + 1) * 8, 4);
-        for (uint32_t k = 0; k < n; ++k)
-        {
-            c.dataAddr(newAt + k * 8, gameWord(maps + k * 8), 0);
-            c.dataAddr(newAt + k * 8 + 4, gameWord(maps + k * 8 + 4), 0);
-        }
-        c.dataAddr(newAt + n * 8, ifaceRt, 0);
-        c.dataAddr(newAt + n * 8 + 4, table, 0);
-        c.out.patches.push(Patch{rt + kRtNifaces, n + 1, 0, false, false});
-        c.out.patches.push(Patch{rt + kRtIfaces, c.out.dataBase + newAt, 0, false, true});
-        uint32_t nall = gameWord(rt + kRtNall);
-        uint32_t all = nall ? gameWord(rt + kRtAll) : 0;
-        bool listed = false;
-        for (uint32_t k = 0; k < nall && !listed; ++k)
-            listed = gameWord(all + k * 4) == ifaceRt;
-        if (!listed)
-        {
-            uint32_t allAt = c.dataAlloc((nall + 1) * 4, 4);
-            for (uint32_t k = 0; k < nall; ++k)
-                c.dataAddr(allAt + k * 4, gameWord(all + k * 4), 0);
-            c.dataAddr(allAt + nall * 4, ifaceRt, 0);
-            c.out.patches.push(Patch{rt + kRtNall, nall + 1, 0, false, false});
-            c.out.patches.push(Patch{rt + kRtAll, c.out.dataBase + allAt, 0, false, true});
-        }
+        g.ifaces.push(ifaceRt);
+        g.tables.push(table);
+        if (indexOf(g.all, ifaceRt) < 0)
+            g.all.push(ifaceRt);
     }
 }
 
@@ -1204,6 +1257,8 @@ static int run(const C1Input& in, C1Output& out)
     sTables = Vec<TableRef>();
     sFilled = IntMap();
     sGameTables = Map();
+    sGameIfaces = Vec<GameIfaces*>();
+    sGameIfacesByRt = IntMap();
     sSlotsSeen = sIfacesSeen = sOwnedSeen = sInstSeen = 0;
 
     Compiler* c = (Compiler*)alloc(sizeof(Compiler));
@@ -1263,6 +1318,7 @@ static int run(const C1Input& in, C1Output& out)
         if (done == c->queue.count)
             break;
     }
+    patchGameIfaces(*c);
 
     for (uint32_t i = 0; i < work.count; ++i)
     {
