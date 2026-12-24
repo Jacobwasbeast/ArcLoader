@@ -171,6 +171,8 @@ uint32_t Compiler::rtOf(Type* t)
         fail("runtime type of a byref");
     if (t->rtAddr)
         return t->rtAddr;
+    if (t->isInterface && isVariantIface(t))
+        usedIfaces.push(t);
     if (t->kind == kArray)
     {
         uint32_t* known = (uint32_t*)w->map.arrays.get(t->elem->key);
@@ -595,6 +597,26 @@ static Vec<Type*>& gameInstantiated()
     return *sGameInstantiated;
 }
 
+static Vec<Type*>* sGameArrays;
+
+static Vec<Type*>& gameArrays()
+{
+    if (sGameArrays)
+        return *sGameArrays;
+    sGameArrays = (Vec<Type*>*)alloc(sizeof(Vec<Type*>));
+    *sGameArrays = Vec<Type*>();
+    Map& arrays = gWorld->map.arrays;
+    for (uint32_t i = 0; i < arrays.capacity; ++i)
+    {
+        Map::Slot& s = arrays.slots[i];
+        if (!s.key || !*(uint32_t*)s.value)
+            continue;
+        const char* p = s.key;
+        sGameArrays->push(arrayOf(typeFromKey(p)));
+    }
+    return *sGameArrays;
+}
+
 static Map sThunks;
 
 static uint32_t thunkFor(Compiler& c, Method* m, bool* viaC1, Method** target)
@@ -650,6 +672,7 @@ struct TableRef
 {
     Type* type;
     Type* iface;
+    Type* source;
     uint32_t at;
     uint32_t size;
 };
@@ -705,6 +728,13 @@ static uint32_t ifaceMethodCount(Type* iface)
     return a->typeMethodEnd(iface->row) - a->typeMethodStart(iface->row);
 }
 
+static Method* arrayImpl(Type* array, Type* iface, Method* decl)
+{
+    Type* elem = iface->argCount ? iface->args[0] : array->elem;
+    Type* helper = findGeneric("ConsolesForever.Core", "T3SzArray`1", &elem, 1);
+    return findMethodByName(helper, decl->name, decl->paramCount + 1);
+}
+
 static void fillTableSlot(Compiler& c, const TableRef& r, uint32_t slot)
 {
     if (slot >= r.size)
@@ -712,15 +742,16 @@ static void fillTableSlot(Compiler& c, const TableRef& r, uint32_t slot)
     uint32_t off = r.at + slot * 4;
     if (!claim(off))
         return;
-    Assembly* a = r.iface->asmb;
-    uint32_t row = a->typeMethodStart(r.iface->row) + slot;
+    Assembly* a = r.source->asmb;
+    uint32_t row = a->typeMethodStart(r.source->row) + slot;
     if (a->col(tMethodDef, row, 2) & 0x10)
         return;
     Blob b = a->blob(a->col(tMethodDef, row, 4));
     SigReader sr{b.at, b.at + b.size};
     if (sr.byte() & 0x10)
         return;
-    Method* impl = findInterfaceImpl(r.type, methodFromDef(r.iface, row, 0, 0));
+    Method* decl = methodFromDef(r.source, row, 0, 0);
+    Method* impl = r.type->kind == kArray ? arrayImpl(r.type, r.iface, decl) : findInterfaceImpl(r.type, decl);
     if (impl && !impl->isAbstract)
         fillWord(c, off, impl);
 }
@@ -738,11 +769,11 @@ static uint32_t buildVtable(Compiler& c, Type* t)
     return at;
 }
 
-static uint32_t buildIfaceTable(Compiler& c, Type* t, Type* iface)
+static uint32_t buildIfaceTable(Compiler& c, Type* t, Type* iface, Type* source)
 {
     uint32_t n = ifaceMethodCount(iface);
     uint32_t at = c.dataAlloc((n ? n : 1) * 4, 4);
-    sTables.push(TableRef{t, iface, at, n});
+    sTables.push(TableRef{t, iface, source, at, n});
     TableRef r = sTables.back();
     for (uint32_t s = 0; s < n; ++s)
         if (ifaceLive(c, iface, s))
@@ -768,26 +799,99 @@ static void collectRefs(Type* t, uint32_t base, Vec<uint32_t>& refs)
     }
 }
 
-static void buildIfaceMaps(Compiler& c, Type* t, uint32_t* nifaces, uint32_t* ifacesAddr, uint32_t* nall, uint32_t* allAddr)
+struct IfaceHolder
 {
-    Vec<Type*>& ifaces = interfacesOf(t);
-    *nifaces = ifaces.count;
-    *nall = ifaces.count;
-    *ifacesAddr = 0;
-    *allAddr = 0;
-    if (!ifaces.count)
+    Type* type;
+    Vec<Type*> ifaces;
+    Vec<uint32_t> tables;
+};
+
+static Vec<IfaceHolder*> sHolders;
+static Vec<Type*> sVariantIfaces;
+
+static void addIface(Compiler& c, IfaceHolder& h, Type* iface)
+{
+    for (uint32_t i = 0; i < h.ifaces.count; ++i)
+        if (h.ifaces[i] == iface)
+            return;
+    Type* source = ifaceSource(h.type, iface);
+    if (!source)
         return;
-    uint32_t mapAt = c.dataAlloc(ifaces.count * 8, 4);
-    uint32_t allAt = c.dataAlloc(ifaces.count * 4, 4);
-    for (uint32_t i = 0; i < ifaces.count; ++i)
+    c.rtOf(iface);
+    h.ifaces.push(iface);
+    h.tables.push(buildIfaceTable(c, h.type, iface, source));
+}
+
+static void addHolder(Compiler& c, Type* t)
+{
+    IfaceHolder* h = (IfaceHolder*)alloc(sizeof(IfaceHolder));
+    *h = IfaceHolder();
+    h->type = t;
+    sHolders.push(h);
+    Vec<Type*>& declared = interfacesOf(t);
+    for (uint32_t i = 0; i < declared.count; ++i)
+        addIface(c, *h, declared[i]);
+    for (uint32_t i = 0; i < sVariantIfaces.count; ++i)
+        addIface(c, *h, sVariantIfaces[i]);
+}
+
+static void addVariantIface(Compiler& c, Type* iface)
+{
+    sVariantIfaces.push(iface);
+    for (uint32_t i = 0; i < sHolders.count; ++i)
+        addIface(c, *sHolders[i], iface);
+}
+
+static void useGameIfaces(Compiler& c)
+{
+    Map& called = c.w->map.calledIface;
+    for (uint32_t i = 0; i < called.capacity; ++i)
     {
-        uint32_t table = buildIfaceTable(c, t, ifaces[i]);
-        c.dataAddr(mapAt + i * 8, c.rtOf(ifaces[i]), 0);
-        c.dataAddr(mapAt + i * 8 + 4, c.out.dataBase + table, 0);
-        c.dataAddr(allAt + i * 4, c.rtOf(ifaces[i]), 0);
+        if (!called.slots[i].key)
+            continue;
+        const char* p = called.slots[i].key;
+        Type* t = typeFromKey(p);
+        if (isVariantIface(t))
+            c.rtOf(t);
     }
-    *ifacesAddr = c.out.dataBase + mapAt;
-    *allAddr = c.out.dataBase + allAt;
+}
+
+static void emitHolder(Compiler& c, const IfaceHolder& h)
+{
+    uint32_t count = h.ifaces.count;
+    uint32_t maps = 0, all = 0;
+    if (count)
+    {
+        uint32_t mapAt = c.dataAlloc(count * 8, 4);
+        uint32_t allAt = c.dataAlloc(count * 4, 4);
+        for (uint32_t i = 0; i < count; ++i)
+        {
+            uint32_t rt = c.rtOf(h.ifaces[i]);
+            c.dataAddr(mapAt + i * 8, rt, 0);
+            c.dataAddr(mapAt + i * 8 + 4, c.out.dataBase + h.tables[i], 0);
+            c.dataAddr(allAt + i * 4, rt, 0);
+        }
+        maps = c.out.dataBase + mapAt;
+        all = c.out.dataBase + allAt;
+    }
+    if (h.type->rtData >= 0)
+    {
+        uint32_t at = (uint32_t)h.type->rtData;
+        c.dataWord(at + kRtNifaces, count);
+        c.dataWord(at + kRtNall, count);
+        if (!count)
+            return;
+        c.dataAddr(at + kRtIfaces, maps, 0);
+        c.dataAddr(at + kRtAll, all, 0);
+        return;
+    }
+    uint32_t rt = h.type->rtAddr;
+    c.out.patches.push(Patch{rt + kRtNifaces, count, 0, false, false});
+    c.out.patches.push(Patch{rt + kRtNall, count, 0, false, false});
+    if (!count)
+        return;
+    c.out.patches.push(Patch{rt + kRtIfaces, maps, 0, false, true});
+    c.out.patches.push(Patch{rt + kRtAll, all, 0, false, true});
 }
 
 static void fillOwnedRt(Compiler& c, Type* t)
@@ -819,6 +923,7 @@ static void fillOwnedRt(Compiler& c, Type* t)
             flags |= 1;
         c.dataWord(at + kRtFlags, flags);
         c.dataAddr(at + kRtName, c.dataText(t->key), 0);
+        addHolder(c, t);
         return;
     }
     requireLayout(t);
@@ -857,28 +962,11 @@ static void completeInstantiated(Compiler& c, Type* t)
     c.rtOf(t);
     owned = t->rtData >= 0;
     uint32_t vt = buildVtable(c, t);
-    uint32_t nifaces, ifaces, nall, all;
-    buildIfaceMaps(c, t, &nifaces, &ifaces, &nall, &all);
+    addHolder(c, t);
     if (owned)
-    {
-        uint32_t at = (uint32_t)t->rtData;
-        c.dataAddr(at + kRtVtable, c.out.dataBase + vt, 0);
-        c.dataWord(at + kRtNifaces, nifaces);
-        if (ifaces)
-            c.dataAddr(at + kRtIfaces, ifaces, 0);
-        c.dataWord(at + kRtNall, nall);
-        if (all)
-            c.dataAddr(at + kRtAll, all, 0);
-        return;
-    }
-    uint32_t rt = t->rtAddr;
-    c.out.patches.push(Patch{rt + kRtVtable, c.out.dataBase + vt, 0, false, true});
-    c.out.patches.push(Patch{rt + kRtNifaces, nifaces, 0, false, false});
-    if (ifaces)
-        c.out.patches.push(Patch{rt + kRtIfaces, ifaces, 0, false, true});
-    c.out.patches.push(Patch{rt + kRtNall, nall, 0, false, false});
-    if (all)
-        c.out.patches.push(Patch{rt + kRtAll, all, 0, false, true});
+        c.dataAddr((uint32_t)t->rtData + kRtVtable, c.out.dataBase + vt, 0);
+    else
+        c.out.patches.push(Patch{t->rtAddr + kRtVtable, c.out.dataBase + vt, 0, false, true});
 }
 
 static Map sSlotDone;
@@ -999,17 +1087,13 @@ static void patchGameIfaces(Compiler& c)
     }
 }
 
-static void fillGameIface(Compiler& c, Type* iface, uint32_t slot)
+static void fillGameIface(Compiler& c, const Vec<Type*>& inst, Type* iface, uint32_t slot)
 {
-    Vec<Type*>& inst = gameInstantiated();
     for (uint32_t i = 0; i < inst.count; ++i)
     {
         Type* s = inst[i];
-        Vec<Type*>& ifs = interfacesOf(s);
-        bool has = false;
-        for (uint32_t k = 0; k < ifs.count && !has; ++k)
-            has = ifs[k] == iface;
-        if (!has)
+        Type* source = ifaceSource(s, iface);
+        if (!source)
             continue;
         Text key;
         key.add(s->key);
@@ -1021,7 +1105,7 @@ static void fillGameIface(Compiler& c, Type* iface, uint32_t slot)
             fillTableSlot(c, sTables[*existing], slot);
             continue;
         }
-        GameIfaces& g = gameIfacesOf(s->known->rt);
+        GameIfaces& g = gameIfacesOf(c.rtOf(s));
         uint32_t ifaceRt = c.rtOf(iface);
         int32_t found = indexOf(g.ifaces, ifaceRt);
         uint32_t oldSize = found >= 0 ? gameTableSize(c, iface) : 0;
@@ -1038,7 +1122,7 @@ static void fillGameIface(Compiler& c, Type* iface, uint32_t slot)
         }
         uint32_t* index = (uint32_t*)alloc(4, 4);
         *index = sTables.count;
-        sTables.push(TableRef{s, iface, at, size});
+        sTables.push(TableRef{s, iface, source, at, size});
         sGameTables.put(key.intern(), index);
         fillTableSlot(c, sTables[*index], slot);
         uint32_t table = c.out.dataBase + at;
@@ -1054,7 +1138,7 @@ static void fillGameIface(Compiler& c, Type* iface, uint32_t slot)
     }
 }
 
-static uint32_t sSlotsSeen, sIfacesSeen, sOwnedSeen, sInstSeen;
+static uint32_t sSlotsSeen, sIfacesSeen, sOwnedSeen, sInstSeen, sUsedSeen;
 
 void finishTypes(Compiler& c)
 {
@@ -1081,12 +1165,19 @@ void finishTypes(Compiler& c)
             for (uint32_t i = 0; i < sTables.count; ++i)
                 if (sTables[i].iface == h->owner)
                     fillTableSlot(c, sTables[i], h->codeOffset);
-            fillGameIface(c, h->owner, h->codeOffset);
+            fillGameIface(c, gameInstantiated(), h->owner, h->codeOffset);
+            if (isVariantIface(h->owner))
+                fillGameIface(c, gameArrays(), h->owner, h->codeOffset);
             changed = true;
         }
         while (sOwnedSeen < c.ownedTypes.count)
         {
             fillOwnedRt(c, c.ownedTypes[sOwnedSeen++]);
+            changed = true;
+        }
+        while (sUsedSeen < c.usedIfaces.count)
+        {
+            addVariantIface(c, c.usedIfaces[sUsedSeen++]);
             changed = true;
         }
         if (!changed)
@@ -1259,7 +1350,10 @@ static int run(const C1Input& in, C1Output& out)
     sGameTables = Map();
     sGameIfaces = Vec<GameIfaces*>();
     sGameIfacesByRt = IntMap();
-    sSlotsSeen = sIfacesSeen = sOwnedSeen = sInstSeen = 0;
+    sHolders = Vec<IfaceHolder*>();
+    sVariantIfaces = Vec<Type*>();
+    sGameArrays = 0;
+    sSlotsSeen = sIfacesSeen = sOwnedSeen = sInstSeen = sUsedSeen = 0;
 
     Compiler* c = (Compiler*)alloc(sizeof(Compiler));
     zeroBytes(c, sizeof(Compiler));
@@ -1269,6 +1363,7 @@ static int run(const C1Input& in, C1Output& out)
     c->out.dataBase = rplArcDataBase(*rpl);
     initRuntime(*c);
     c->dataAlloc(16, 16);
+    useGameIfaces(*c);
 
     Vec<Method*> work;
     for (uint32_t i = 0; i < in.changedCount; ++i)
@@ -1318,6 +1413,8 @@ static int run(const C1Input& in, C1Output& out)
         if (done == c->queue.count)
             break;
     }
+    for (uint32_t i = 0; i < sHolders.count; ++i)
+        emitHolder(*c, *sHolders[i]);
     patchGameIfaces(*c);
 
     for (uint32_t i = 0; i < work.count; ++i)

@@ -232,6 +232,18 @@ Type* findCore(const char* ns, const char* name)
     return defType(e->asmb, e->row, 0, 0);
 }
 
+Type* findGeneric(const char* ns, const char* name, Type** args, uint32_t argCount)
+{
+    Text key;
+    key.add(ns);
+    key.addChar('.');
+    key.add(name);
+    IndexEntry* e = (IndexEntry*)gWorld->index.get(key.data);
+    if (!e)
+        fail("type not found in the game or the framework:", key.intern());
+    return typeFromDef(e->asmb, e->row, args, argCount);
+}
+
 static Type* resolveNamed(const char* ns, const char* name)
 {
     int prim = systemPrim(ns, name);
@@ -1520,6 +1532,97 @@ Vec<Type*>& interfacesOf(Type* t)
             t->ifaces.push(it);
     }
     return t->ifaces;
+}
+
+enum Variance : uint8_t { vaNone = 0, vaCovariant = 1, vaContravariant = 2 };
+
+static const uint8_t* varianceOf(Type* t)
+{
+    if (t->variance)
+        return t->variance;
+    t->variance = allocArray<uint8_t>(t->argCount);
+    zeroBytes(t->variance, t->argCount);
+    Assembly* a = t->asmb;
+    for (uint32_t i = 1; i <= a->rows[tGenericParam]; ++i)
+        if (a->col(tGenericParam, i, 2) == (t->row << 1))
+            t->variance[a->col(tGenericParam, i, 0)] = a->col(tGenericParam, i, 1) & 3;
+    return t->variance;
+}
+
+static bool isArrayIface(Type* iface)
+{
+    if (iface->kind != kClass || iface->asmb != gWorld->core)
+        return false;
+    if (!iface->argCount)
+        return sameText(iface->fullName, "System.Collections.IEnumerable");
+    static const char* const kNames[] = {"IEnumerable`1", "ICollection`1", "IList`1", "IReadOnlyCollection`1", "IReadOnlyList`1"};
+    if (!sameText(iface->ns, "System.Collections.Generic"))
+        return false;
+    for (const char* name : kNames)
+        if (sameText(iface->name, name))
+            return true;
+    return false;
+}
+
+static bool assignable(Type* from, Type* to)
+{
+    if (from == to)
+        return true;
+    if (!isRef(from) || !isRef(to))
+        return false;
+    if (to->isObject)
+        return true;
+    if (to->kind == kArray)
+        return from->kind == kArray && assignable(from->elem, to->elem);
+    if (to->isInterface)
+        return ifaceSource(from, to) != 0;
+    return derivesFrom(from->kind == kArray ? gWorld->array : from, to);
+}
+
+static bool variantMatch(Type* have, Type* wanted)
+{
+    if (have->row != wanted->row || have->asmb != wanted->asmb || !have->argCount)
+        return false;
+    const uint8_t* variance = varianceOf(have);
+    for (uint32_t i = 0; i < have->argCount; ++i)
+    {
+        Type* h = have->args[i];
+        Type* w = wanted->args[i];
+        if (h == w || (variance[i] == vaCovariant && assignable(h, w)) || (variance[i] == vaContravariant && assignable(w, h)))
+            continue;
+        return false;
+    }
+    return true;
+}
+
+bool isVariantIface(Type* iface)
+{
+    if (isArrayIface(iface))
+        return true;
+    if (iface->kind != kClass || !iface->isInterface)
+        return false;
+    for (uint32_t i = 0; i < iface->argCount; ++i)
+        if (varianceOf(iface)[i] != vaNone)
+            return true;
+    return false;
+}
+
+Type* ifaceSource(Type* t, Type* iface)
+{
+    if (t == iface)
+        return iface;
+    if (t->kind == kArray)
+        return isArrayIface(iface) && (!iface->argCount || assignable(t->elem, iface->args[0])) ? iface : 0;
+    Vec<Type*>& ifaces = interfacesOf(t);
+    for (uint32_t i = 0; i < ifaces.count; ++i)
+        if (ifaces[i] == iface)
+            return iface;
+    if (t->isInterface && variantMatch(t, iface))
+        return t;
+    for (uint32_t i = 0; i < ifaces.count; ++i)
+        if (variantMatch(ifaces[i], iface))
+            return ifaces[i];
+    return 0;
 }
 
 uint32_t interfaceSlot(Method* m)

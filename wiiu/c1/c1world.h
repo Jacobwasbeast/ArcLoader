@@ -54,6 +54,7 @@ struct Type
     Vec<SlotInfo> slots;
     bool ifacesDone;
     Vec<Type*> ifaces;
+    uint8_t* variance;
 
     const MapType* known;
     bool instantiated;
@@ -151,6 +152,7 @@ Type* typeFromToken(Assembly* a, uint32_t token, const GenCtx* ctx);
 Type* typeFromRef(Assembly* a, uint32_t row);
 Type* typeFromSig(SigReader& r, Assembly* a, const GenCtx* ctx);
 Type* findCore(const char* ns, const char* name);
+Type* findGeneric(const char* ns, const char* name, Type** args, uint32_t argCount);
 Type* arrayOf(Type* elem);
 Type* mdArrayOf(Type* elem, uint32_t rank);
 Type* byRefOf(Type* inner);
@@ -169,6 +171,8 @@ Type* holderOf(Prim p);
 Prim primOfHolder(Type* t);
 Vec<SlotInfo>& slotsOf(Type* t);
 Vec<Type*>& interfacesOf(Type* t);
+bool isVariantIface(Type* iface);
+Type* ifaceSource(Type* t, Type* iface);
 int slotOf(Type* t, Method* m);
 uint32_t interfaceSlot(Method* m);
 Method* findInterfaceImpl(Type* t, Method* decl);

@@ -130,6 +130,7 @@ struct Compiler
     Map slotWanted;
     Map ifaceWanted;
     Vec<Method*> ifaceCalls;
+    Vec<Type*> usedIfaces;
     uint32_t staticsStart;
     uint32_t methodsCompiled;
     uint32_t ilBytes;
