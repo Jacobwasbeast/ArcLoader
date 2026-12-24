@@ -29,6 +29,7 @@ public sealed class Injection
     public int MaxMatches { get; internal set; } = int.MaxValue;
     public int ExpectedMatches { get; internal set; } = -1;
     public int MatchCount { get; private set; }
+    public int SkippedReturns { get; internal set; }
     public bool After { get; internal set; }
     public bool ExtendedArguments { get; internal set; }
     public int Priority { get; internal set; }

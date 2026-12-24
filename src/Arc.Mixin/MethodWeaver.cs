@@ -93,7 +93,16 @@ internal sealed class MethodWeaver
         {
             if (hook.Kind != InjectionKind.Inject || (hook.At != At.Return && hook.At != At.Tail))
                 continue;
-            hook.CheckMatches(hook.At == At.Tail && returns.Count > 0 ? 1 : returns.Count);
+            if (hook.At == At.Tail && returns.Count > 0)
+            {
+                hook.SkippedReturns = returns.Count - 1;
+                hook.CheckMatches(1);
+            }
+            else
+            {
+                hook.CheckMatches(returns.Count);
+            }
+
             handlers ??= new List<Injection>();
             handlers.Add(hook);
         }

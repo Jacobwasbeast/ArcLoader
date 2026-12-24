@@ -39,6 +39,10 @@ internal sealed class LaunchDiagnostics
     {
         foreach (Injection injection in injections)
         {
+            if (injection.SkippedReturns != 0 && injection.ExpectedMatches < 0)
+                Warning("ARC028", injection.Where + " uses At.Tail, which misses " + injection.SkippedReturns +
+                    " of the " + (injection.SkippedReturns + 1) + " returns in " + injection.TargetType + "::" +
+                    injection.Method, "Use At.Return, or set ExpectedMatches = 1 if only the last return is meant.");
             if (injection.ExpectedMatches < 0 || injection.ExpectedMatches == injection.MatchCount)
                 continue;
             Warning("ARC013", injection.Where + " targeting " + injection.TargetType + "::" +

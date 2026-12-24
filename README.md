@@ -382,8 +382,12 @@ calls. Two produce build warning ARC013. Zero or three prevent loading. The defa
 least one match. Set `MinMatches = 0` for an optional call within a required method.
 
 For a specific exit, use `At.Return` with a zero-based `Ordinal` and require
-ArcLoader 0.8.1 or later. The order follows the compiled method. Use `At.Tail`
-for its final return. Recheck the selection after changing game builds.
+ArcLoader 0.8.1 or later. The order follows the compiled method. Recheck the selection
+after changing game builds.
+
+Use `At.Return` to run whenever a method ends. `At.Tail` runs only at the last compiled return.
+C# often compiles a method that ends in `if` and `else` into several returns, so `At.Tail` can miss
+the common path. ARC028 warns about it. Set `ExpectedMatches = 1` when you want just that return.
 
 For library hooks use `[WhenUsed(typeof(MyEvents))]` to activate a mixin when a different mod
 references any member of the class. Use `[WhenUsed(typeof(MyEvents), nameof(MyEvents.Tick))]`
