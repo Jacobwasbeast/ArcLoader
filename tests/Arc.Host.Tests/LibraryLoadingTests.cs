@@ -48,8 +48,10 @@ public sealed class LibraryLoadingTests : IDisposable
         Assert.Equal(0, uses.GetMethod("Touch").Invoke(null, null));
     }
 
-    [Fact]
-    public void PreflightNamesTheConsumerOfARemovedField()
+    [Theory]
+    [InlineData("Hub", "Wanted")]
+    [InlineData("Shelf`1", "Kept")]
+    public void PreflightNamesTheConsumerOfARemovedField(string owner, string field)
     {
         ModEntry consumer = Entry("consumer", "Arc.Tests.Consumer.dll", s_fixtures);
         ModAssemblies assemblies = Resolve(consumer);
@@ -59,9 +61,9 @@ public sealed class LibraryLoadingTests : IDisposable
         const string name = "Arc.Tests.Mod";
         Image target = Image.Read(name, File.ReadAllBytes(Path.Combine(s_fixtures, name + ".dll")));
         Module module = new(target);
-        TypeInfo hub = module.FindType("Arc.Tests.Mod.Hub");
-        for (uint row = hub.FieldStart; row < hub.FieldEnd; ++row)
-            if (module.FieldName(row) == "Wanted")
+        TypeInfo declaring = module.FindType("Arc.Tests.Mod." + owner);
+        for (uint row = declaring.FieldStart; row < declaring.FieldEnd; ++row)
+            if (module.FieldName(row) == field)
                 target.Row(TableId.Field, row)[1] = target.AddString("Renamed");
         context.AddImage(name, target.Write());
 
@@ -72,7 +74,7 @@ public sealed class LibraryLoadingTests : IDisposable
         string result = File.ReadAllText(report);
         Assert.Contains("ARC022", result);
         Assert.Contains("consumer", result);
-        Assert.Contains("Hub::Wanted", result);
+        Assert.Contains("::" + field + " from Arc.Tests.Mod", result);
     }
 
     [Theory]

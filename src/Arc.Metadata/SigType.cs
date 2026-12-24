@@ -33,6 +33,9 @@ public sealed class SigType
         ? Element == 0x0E || Element == 0x1C
         : !IsNative && !IsStruct && Kind != SigKind.ByRef;
 
+    public bool IsOpen => Kind == SigKind.Var || Kind == SigKind.MVar || Inner?.IsOpen == true ||
+                          Args != null && System.Array.Exists(Args, arg => arg.IsOpen);
+
     public static SigType Prim(byte element)
     {
         return new SigType { Kind = SigKind.Prim, Element = element };

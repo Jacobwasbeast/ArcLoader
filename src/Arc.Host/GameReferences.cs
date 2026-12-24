@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
+using Arc.Metadata;
 
 namespace Arc.Host;
 
@@ -27,13 +28,14 @@ internal static class GameReferences
                     selected.Add(handle, name);
             }
 
-            Module module = null;
+            System.Reflection.Module module = null;
             foreach (MemberReferenceHandle handle in metadata.MemberReferences)
             {
                 MemberReference member = metadata.GetMemberReference(handle);
-                if (member.Parent.Kind != HandleKind.TypeReference)
+                EntityHandle parent = DeclaringType(metadata, member.Parent);
+                if (parent.Kind != HandleKind.TypeReference)
                     continue;
-                TypeReference type = metadata.GetTypeReference((TypeReferenceHandle)member.Parent);
+                TypeReference type = metadata.GetTypeReference((TypeReferenceHandle)parent);
                 AssemblyReferenceHandle scope = DeclaringAssembly(metadata, type);
                 if (!selected.TryGetValue(scope, out string assembly))
                     continue;
@@ -58,6 +60,19 @@ internal static class GameReferences
             diagnostics.Error("ARC017", source + ": " + error.Message, "Check the mod assembly and its dependencies.", source.Owner);
             return false;
         }
+    }
+
+    private static EntityHandle DeclaringType(MetadataReader metadata, EntityHandle parent)
+    {
+        if (parent.Kind != HandleKind.TypeSpecification)
+            return parent;
+        BlobHandle signature = metadata.GetTypeSpecification((TypeSpecificationHandle)parent).Signature;
+        byte[] bytes = metadata.GetBlobBytes(signature);
+        var reader = new Arc.Metadata.BlobReader(bytes, 0, bytes.Length);
+        SigType type = SigType.Read(ref reader);
+        return type.Kind == SigKind.GenericInst && !type.IsOpen
+            ? MetadataTokens.EntityHandle((int)type.Inner.Token)
+            : default;
     }
 
     private static AssemblyReferenceHandle DeclaringAssembly(MetadataReader metadata, TypeReference type)
