@@ -423,6 +423,14 @@ internal sealed class MethodWeaver
         return i < 0 ? body.Code.Count : i;
     }
 
+    private static Instr FirstPrefix(MethodBody body, Instr site)
+    {
+        int index = body.Code.IndexOf(site);
+        while (index > 0 && OpCodes.IsPrefix(body.Code[index - 1].Code))
+            --index;
+        return body.Code[index];
+    }
+
     private void InjectAtCall(MethodContext c, Injection inj, Instr site)
     {
         bool canLeave = !InHandlerThatCannotLeave(c.Body, site);
@@ -437,7 +445,7 @@ internal sealed class MethodWeaver
         code.Add(resume);
         if (!inj.After)
         {
-            InsertBefore(c.Body, site, code, true);
+            InsertBefore(c.Body, FirstPrefix(c.Body, site), code, true);
             return;
         }
 

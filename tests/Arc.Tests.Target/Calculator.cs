@@ -71,6 +71,11 @@ public class Calculator
         return o.ToString();
     }
 
+    public string Name(DayOfWeek day)
+    {
+        return day.ToString();
+    }
+
     public int Secret()
     {
         return 1;

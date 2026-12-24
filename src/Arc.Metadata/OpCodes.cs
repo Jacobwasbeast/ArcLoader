@@ -62,6 +62,10 @@ public static class OpCodes
         Ldftn = 0xFE06,
         Ldvirtftn = 0xFE07,
         Endfilter = 0xFE11,
+        Unaligned = 0xFE12,
+        Volatile = 0xFE13,
+        Tail = 0xFE14,
+        Readonly = 0xFE1E,
         Rethrow = 0xFE1A;
 
     private static readonly Operand[] s_one = BuildOne();
@@ -170,6 +174,11 @@ public static class OpCodes
         if (code == LeaveS)
             return Leave;
         return code;
+    }
+
+    public static bool IsPrefix(ushort code)
+    {
+        return code == Unaligned || code == Volatile || code == Tail || code == Constrained || code == Readonly;
     }
 
     public static bool EndsBlock(ushort code)

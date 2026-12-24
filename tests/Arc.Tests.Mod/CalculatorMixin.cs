@@ -129,6 +129,12 @@ public static class CalculatorMixin
         return "redirected " + o;
     }
 
+    [Inject("Name", At.Invoke, Target = "System.Object::ToString")]
+    public static void NameInvoke(Calculator self, ref CallbackInfo ci, ref string result)
+    {
+        Record.Events.Add("name");
+    }
+
     [Overwrite("Secret")]
     public static int SecretOverwrite(Calculator self)
     {

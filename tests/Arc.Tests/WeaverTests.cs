@@ -126,6 +126,13 @@ public sealed class WeaverTests
     }
 
     [Fact]
+    public void InvokeBeforeAConstrainedCallKeepsItsPrefix()
+    {
+        Assert.Equal("Friday", mW.Call(mW.New("Calculator"), "Name", DayOfWeek.Friday));
+        Assert.Equal(new[] { "name" }, mW.Events.ToArray());
+    }
+
+    [Fact]
     public void OverwriteReplacesTheBody()
     {
         object calc = mW.New("Calculator");
