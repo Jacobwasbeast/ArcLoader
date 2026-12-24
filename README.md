@@ -243,6 +243,14 @@ means the recorded selections match. ARC023 exits with 4 and prints removed
 and added bindings. ARC018 exits with 2 for incompatible reports. Repeat the
 gameplay test after updating, even if the hook counts match.
 
+### Looking at patched code
+
+Add `--dump <folder>` to a check or a launch to write the game assemblies as they run with
+your mods. Open one in a decompiler such as ILSpy next to the original to see where each
+handler was called. Do not share the dumped files, they contain the game.
+
+Handlers keep their own names, so a .NET profiler shows the time spent under each mod's assembly.
+
 ## Separating client and server code
 
 Use the client entrypoint for rendering and input. Keep references to client types in that class
