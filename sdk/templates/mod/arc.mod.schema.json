@@ -53,7 +53,12 @@
     "suggests": { "$ref": "#/$defs/dependencies", "description": "Warn when installed and incompatible." },
     "conflicts": { "$ref": "#/$defs/dependencies", "description": "Warn when installed and matching." },
     "breaks": { "$ref": "#/$defs/dependencies", "description": "Stop loading when installed and matching." },
-    "custom": { "type": "object", "description": "Extension metadata keyed by mod ID." }
+    "license": { "$ref": "#/$defs/text", "description": "License name such as MIT. Requires ArcLoader 0.12." },
+    "contact": {
+      "description": "Links such as homepage, sources and issues. Requires ArcLoader 0.12.",
+      "type": "object", "additionalProperties": { "$ref": "#/$defs/text" }
+    },
+    "custom": { "type": "object", "description": "Data for other mods to read, keyed by mod ID." }
   },
   "if": {
     "required": [ "entrypoints" ],

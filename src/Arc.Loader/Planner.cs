@@ -7,7 +7,7 @@ public static class Planner
     public static LoadPlan Plan(List<ModEntry> builtIn, List<ModEntry> found, string platform, List<string> scanErrors,
         bool dedicatedServer = false, string gameBuild = null)
     {
-        LoadPlan plan = new LoadPlan();
+        LoadPlan plan = new LoadPlan { Platform = platform };
         plan.Errors.AddRange(scanErrors);
         Dictionary<string, ModEntry> byId = new Dictionary<string, ModEntry>();
         List<ModEntry> all = new List<ModEntry>();

@@ -24,6 +24,10 @@ public sealed class ArcLoader
 
     public EnvType EnvironmentType => ModLoader.Environment;
 
+    public string Platform => ModLoader.Platform;
+
+    public bool IsDevelopment => ModLoader.IsDevelopment;
+
     public string GameDir => ModLoader.GameDir;
 
     public string ConfigDir => ModLoader.ConfigDir;

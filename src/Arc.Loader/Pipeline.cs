@@ -217,6 +217,9 @@ public static class Pipeline
                 Folder = e.Folder,
                 Authors = string.Join("\n", e.Manifest.Authors),
                 Icon = e.Manifest.Icon,
+                License = e.Manifest.License,
+                Contact = e.Manifest.ContactText(),
+                Custom = e.Manifest.Custom,
                 Provides = e.Manifest.Provides,
                 Depends = ModDependency.Encode(e.Manifest.Depends),
                 Entrypoints = e.Manifest.Entrypoints,
@@ -224,7 +227,7 @@ public static class Pipeline
             });
         }
 
-        weaver.Bootstrap(boot, gameDir, configDir);
+        weaver.Bootstrap(boot, gameDir, configDir, plan.Platform);
         return weaver.Weave();
     }
 

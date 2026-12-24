@@ -96,6 +96,22 @@ Look up metadata with `GetModContainer(id)` or iterate `AllMods` in load order. 
 returned for mods, authors, dependencies and entrypoints are snapshots. Write messages
 through `Log.Info`, `Log.Warn` and `Log.Error` with your mod ID as the source.
 
+ArcLoader 0.12 adds `ArcLoader.Instance.Platform`, which holds the same ID as the manifest's
+`platforms` list, such as `pc` or `wiiu`. `IsDevelopment` is true when the game was started
+from a mod project.
+
+`Metadata.License` and `Metadata.Contact` return the manifest's `license` and `contact`
+entries. `Metadata.CustomJson` returns its `custom` object as JSON, so one mod can read what
+another declares for it:
+
+```json
+{
+  "license": "MIT",
+  "contact": { "homepage": "https://example.com", "issues": "https://example.com/issues" },
+  "custom": { "example-menu": { "title": "Copper Tools" } }
+}
+```
+
 Use `ArcLoader.Instance.InstallationConfigDir` with ArcLoader 0.8 or later for
 settings specific to the selected installation. Keep files in a subdirectory
 named after your mod ID. `ConfigDir` remains shared within one game data folder.

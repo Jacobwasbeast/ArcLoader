@@ -95,6 +95,8 @@ internal sealed class DesktopLaunch
         ModLoader.InstallationId = installation;
         string runDir = Directory.GetCurrentDirectory();
         ModLoader.SetEnvironment(Server ? EnvType.Server : EnvType.Client);
+        ModLoader.SetPlatform("pc");
+        ModLoader.IsDevelopment = Mods.Count != 0;
         ModLoader.SetPaths(runDir.Replace('\\', '/'), Path.Combine(runDir, "config").Replace('\\', '/'));
 
         string loaderPath = Path.Combine(AppContext.BaseDirectory, "builtin", "Arc.Game.dll");
@@ -213,6 +215,7 @@ internal sealed class DesktopLaunch
             Manifest m = e.Manifest;
             ModLoader.Register(m.Id, m.Name, m.Version, m.Description, e.Folder, string.Join("\n", m.Authors), m.Icon,
                 ModDependency.Encode(m.Depends));
+            ModLoader.SetDetails(m.Id, m.License, m.ContactText(), m.Custom);
             for (int p = 0; p < m.Provides.Count; ++p)
                 ModLoader.Provide(m.Id, m.Provides[p]);
         }

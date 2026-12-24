@@ -11,9 +11,10 @@ internal sealed class BootstrapWriter
     private readonly List<BootEntry> _entries;
     private readonly string _gameDir;
     private readonly string _configDir;
+    private readonly string _platform;
 
     public BootstrapWriter(Module game, Importer importer, List<ModSource> mods, List<BootEntry> entries,
-        string gameDir, string configDir)
+        string gameDir, string configDir, string platform)
     {
         _game = game;
         _import = importer;
@@ -21,6 +22,7 @@ internal sealed class BootstrapWriter
         _entries = entries;
         _gameDir = gameDir;
         _configDir = configDir;
+        _platform = platform;
     }
 
     public void Write(List<uint> changed)
@@ -35,6 +37,8 @@ internal sealed class BootstrapWriter
         uint addEntrypoint = 0;
         uint setPaths = 0;
         uint constructing = 0;
+        uint setPlatform = 0;
+        uint setDetails = 0;
         for (uint row = loader.MethodStart; row < loader.MethodEnd; ++row)
         {
             string name = _game.MethodName(row);
@@ -53,6 +57,10 @@ internal sealed class BootstrapWriter
                 constructing = row;
             else if (name == "SetPaths" && count == 2)
                 setPaths = row;
+            else if (name == "SetPlatform" && count == 1)
+                setPlatform = row;
+            else if (name == "SetDetails" && count == 4)
+                setDetails = row;
         }
 
         if (boot == 0 || bootEntrypoints == 0 || register == 0 || addEntrypoint == 0 || setPaths == 0)
@@ -67,6 +75,12 @@ internal sealed class BootstrapWriter
             body.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, setPaths)));
         }
 
+        if (_platform != null && setPlatform != 0)
+        {
+            body.Code.Add(Text(_platform));
+            body.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, setPlatform)));
+        }
+
         for (int i = 0; i < _entries.Count; ++i)
         {
             BootEntry e = _entries[i];
@@ -79,6 +93,15 @@ internal sealed class BootstrapWriter
             body.Code.Add(Text(e.Icon ?? ""));
             body.Code.Add(Text(e.Depends ?? ""));
             body.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, register)));
+            if (setDetails != 0 && (e.License != null || e.Contact != null || e.Custom != null))
+            {
+                body.Code.Add(Text(e.Id));
+                body.Code.Add(Text(e.License ?? ""));
+                body.Code.Add(Text(e.Contact ?? ""));
+                body.Code.Add(Text(e.Custom ?? ""));
+                body.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, setDetails)));
+            }
+
             if (provide == 0 && e.Provides.Count != 0)
                 throw new WeaveException(e.Id + " provides additional IDs and needs an ArcLoader 0.6 or newer target");
             for (int p = 0; p < e.Provides.Count; ++p)

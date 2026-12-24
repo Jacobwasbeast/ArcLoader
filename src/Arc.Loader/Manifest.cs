@@ -11,7 +11,10 @@ public sealed class Manifest
     public string Assembly { get; init; }
     public string Icon { get; init; }
     public string Environment { get; init; } = "*";
+    public string License { get; init; }
+    public string Custom { get; init; }
     public List<string> Authors { get; } = new List<string>();
+    public List<KeyValuePair<string, string>> Contact { get; } = new List<KeyValuePair<string, string>>();
     public List<KeyValuePair<string, string>> Entrypoints { get; } = new List<KeyValuePair<string, string>>();
     public List<ModDependency> Depends { get; } = new List<ModDependency>();
     public List<string> Provides { get; } = new List<string>();
@@ -44,7 +47,9 @@ public sealed class Manifest
             Description = Text(obj, "description", where, false) ?? "",
             Assembly = Text(obj, "assembly", where, false),
             Icon = Text(obj, "icon", where, false),
-            Environment = Text(obj, "environment", where, false) ?? "*"
+            Environment = Text(obj, "environment", where, false) ?? "*",
+            License = Text(obj, "license", where, false),
+            Custom = custom == null ? null : Json.Write(custom)
         };
         if (m.Assembly != null && !ValidPath(m.Assembly, ".dll"))
             throw new LoadException(where + ": assembly must be a .dll path inside the mod folder");
@@ -55,6 +60,7 @@ public sealed class Manifest
         if (m.Environment != "*" && m.Environment != "client" && m.Environment != "server")
             throw new LoadException(where + ": environment must be \"*\", \"client\" or \"server\"");
         AddAuthors(m, obj, where);
+        AddContact(m, obj, where);
         AddEntrypoints(m, obj, where);
         if (!ValidId(m.Id))
             throw new LoadException(where + ": id \"" + m.Id + "\" must be lower case letters, digits, '-' or '_'");
@@ -75,6 +81,16 @@ public sealed class Manifest
         if (m.Entrypoints.Count != 0 && m.Assembly == null)
             throw new LoadException(where + ": entrypoints need an assembly");
         return m;
+    }
+
+    public string ContactText()
+    {
+        if (Contact.Count == 0)
+            return null;
+        List<string> lines = new List<string>();
+        for (int i = 0; i < Contact.Count; ++i)
+            lines.Add(Contact[i].Key + "\t" + Contact[i].Value);
+        return string.Join("\n", lines);
     }
 
     public bool SupportsPlatform(string platform)
@@ -128,6 +144,30 @@ public sealed class Manifest
             else
                 throw new LoadException(where + ": authors[" + i + "] must be a name or an object with a name");
         }
+    }
+
+    private static void AddContact(Manifest m, Dictionary<string, object> obj, string where)
+    {
+        if (!Take(obj, "contact", where, out object value))
+            return;
+        if (!(value is Dictionary<string, object> links))
+            throw new LoadException(where + ": contact must map names such as \"homepage\" to text");
+        foreach (KeyValuePair<string, object> link in links)
+        {
+            if (!SingleLine(link.Key) || !(link.Value is string text) || !SingleLine(text))
+                throw new LoadException(where + ": contact." + link.Key + " must be one line of text");
+            m.Contact.Add(new KeyValuePair<string, string>(link.Key, text));
+        }
+    }
+
+    private static bool SingleLine(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
+        for (int i = 0; i < text.Length; ++i)
+            if (char.IsControl(text[i]))
+                return false;
+        return true;
     }
 
     private static void AddEntrypoints(Manifest m, Dictionary<string, object> obj, string where)

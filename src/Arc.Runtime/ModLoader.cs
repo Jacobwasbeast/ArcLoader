@@ -23,6 +23,8 @@ internal static class ModLoader
     internal static EnvType Environment { get; private set; } = EnvType.Client;
     internal static string GameDir { get; private set; } = "";
     internal static string InstallationId { get; set; }
+    internal static string Platform { get; private set; } = "";
+    internal static bool IsDevelopment { get; set; }
     internal static string ConfigDir { get; private set; } = "config";
 
     public static void SetLog(ILogSink sink)
@@ -33,6 +35,11 @@ internal static class ModLoader
     public static void SetEnvironment(EnvType environment)
     {
         Environment = environment;
+    }
+
+    public static void SetPlatform(string platform)
+    {
+        Platform = platform ?? "";
     }
 
     public static void SetPaths(string gameDir, string configDir)
@@ -60,6 +67,11 @@ internal static class ModLoader
     public static void Provide(string id, string alias)
     {
         Find(id).Metadata.Provide(alias);
+    }
+
+    public static void SetDetails(string id, string license, string contact, string custom)
+    {
+        Find(id).Metadata.SetDetails(license, contact, custom);
     }
 
     public static void ConstructingEntrypoint(string id, string key, string typeName)

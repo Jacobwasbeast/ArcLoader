@@ -18,6 +18,70 @@ public static class Json
         return value;
     }
 
+    public static string Write(object value)
+    {
+        StringBuilder text = new StringBuilder();
+        WriteValue(text, value);
+        return text.ToString();
+    }
+
+    private static void WriteValue(StringBuilder text, object value)
+    {
+        if (value is string s)
+            WriteString(text, s);
+        else if (value is bool flag)
+            text.Append(flag ? "true" : "false");
+        else if (value is double number)
+            text.Append(number.ToString("R", CultureInfo.InvariantCulture));
+        else if (value is List<object> list)
+        {
+            text.Append('[');
+            for (int i = 0; i < list.Count; ++i)
+            {
+                if (i != 0)
+                    text.Append(',');
+                WriteValue(text, list[i]);
+            }
+
+            text.Append(']');
+        }
+        else if (value is Dictionary<string, object> members)
+        {
+            text.Append('{');
+            bool first = true;
+            foreach (KeyValuePair<string, object> member in members)
+            {
+                if (!first)
+                    text.Append(',');
+                first = false;
+                WriteString(text, member.Key);
+                text.Append(':');
+                WriteValue(text, member.Value);
+            }
+
+            text.Append('}');
+        }
+        else
+            text.Append("null");
+    }
+
+    private static void WriteString(StringBuilder text, string value)
+    {
+        text.Append('"');
+        for (int i = 0; i < value.Length; ++i)
+        {
+            char c = value[i];
+            if (c == '"' || c == '\\')
+                text.Append('\\').Append(c);
+            else if (c < ' ')
+                text.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+            else
+                text.Append(c);
+        }
+
+        text.Append('"');
+    }
+
     private static string Where(string text, int at)
     {
         int line = 1;

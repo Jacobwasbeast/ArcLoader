@@ -22,9 +22,10 @@ public sealed class Weaver
 
     public Module Game => _game;
 
-    public void Bootstrap(List<BootEntry> entries, string gameDir = null, string configDir = null)
+    public void Bootstrap(List<BootEntry> entries, string gameDir = null, string configDir = null,
+        string platform = null)
     {
-        _bootstrap = new BootstrapWriter(_game, _import, _mods, entries, gameDir, configDir);
+        _bootstrap = new BootstrapWriter(_game, _import, _mods, entries, gameDir, configDir, platform);
     }
 
     public void AliasGame(string assembly)

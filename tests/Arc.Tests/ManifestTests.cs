@@ -24,6 +24,20 @@ public sealed class ManifestTests
     }
 
     [Fact]
+    public void KeepsDetailsOtherModsCanRead()
+    {
+        Manifest m = Manifest.Parse(
+            "{\"id\":\"demo\",\"version\":\"1.0.0\",\"license\":\"MIT\",\"contact\":{\"homepage\":\"https://example.test\","
+            + "\"issues\":\"https://example.test/issues\"},"
+            + "\"custom\":{\"menu\":{\"title\":\"A \\\"big\\\"\\none\",\"sizes\":[1,2.5,-300000],\"on\":true}}}", "demo");
+        Assert.Equal("MIT", m.License);
+        Assert.Equal("homepage\thttps://example.test\nissues\thttps://example.test/issues", m.ContactText());
+        Assert.Equal("{\"menu\":{\"title\":\"A \\\"big\\\"\\u000aone\",\"sizes\":[1,2.5,-300000],\"on\":true}}", m.Custom);
+        Assert.Throws<LoadException>(() =>
+            Manifest.Parse("{\"id\":\"a\",\"version\":\"1.0.0\",\"contact\":{\"homepage\":\"two\\nlines\"}}", "x"));
+    }
+
+    [Fact]
     public void RejectsInvalidMetadata()
     {
         Assert.Throws<LoadException>(() =>
