@@ -11,6 +11,8 @@
     <ArcPackageDir Condition="'$(ArcPackageDir)' == ''">$(MSBuildProjectDirectory)/release</ArcPackageDir>
     <PathMap Condition="'$(Configuration)' == 'Release' and '$(PathMap)' == ''">$(MSBuildProjectDirectory)=/$(MSBuildProjectName)</PathMap>
     <ArcGeneratedDir Condition="'$(ArcGeneratedDir)' == ''">$(MSBuildProjectDirectory)/generated</ArcGeneratedDir>
+    <ArcTestPort Condition="'$(ArcTestPort)' == ''">25598</ArcTestPort>
+    <ArcTestSeed Condition="'$(ArcTestSeed)' == ''">1</ArcTestSeed>
     <ArcServerDir Condition="'$(ArcServerDir)' == ''">$(ArcGameDir)</ArcServerDir>
     <DefaultItemExcludes>$(DefaultItemExcludes);run/**;release/**;generated/**</DefaultItemExcludes>
   </PropertyGroup>

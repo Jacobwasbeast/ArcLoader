@@ -94,6 +94,11 @@ dotnet run -- --world my-world
 With Arc API 0.56, `dotnet build -t:ArcGenerate` runs your mod's `datagen` entrypoint and writes
 its files to `generated/`. The next build includes them. See the API guide for the entrypoint.
 
+### Testing in the game
+
+With Arc API 0.60, `dotnet build -t:ArcTest` starts a server with your mod and runs the tests of its
+`gametest` entrypoint. The build fails when a test does. See the API guide for writing them.
+
 ### Making a release
 
 `dotnet build -c Release -t:ArcPackage` checks the mod and writes `release/<id>-<version>.zip`.

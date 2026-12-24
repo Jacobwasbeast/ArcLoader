@@ -29,6 +29,21 @@
     <Message Importance="high" Text="Generated files are in $(ArcGeneratedDir). Build again to include them." />
   </Target>
 
+  <Target Name="ArcTest" DependsOnTargets="Build;ArcCollectRunMods">
+    <PropertyGroup>
+      <_ArcTestDir>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)test</_ArcTestDir>
+      <_ArcJavaFiles Condition="'$(ArcJavaDir)' != ''">--java-dir &quot;$(ArcJavaDir)/.&quot;</_ArcJavaFiles>
+    </PropertyGroup>
+    <Error Condition="'$(ArcUseApi)' != 'true'" Text="Game tests need the Arc API. Remove ArcUseApi=false." />
+    <RemoveDir Directories="$(_ArcTestDir)/saves" />
+    <MakeDir Directories="$(_ArcTestDir)/mods;$(_ArcTestDir)/saves" />
+    <WriteLinesToFile File="$(_ArcTestDir)/saves/server.properties" Lines="port=$(ArcTestPort);level-seed=$(ArcTestSeed);lan-visible=false;autosave-minutes=0" />
+    <Exec IgnoreExitCode="true" WorkingDirectory="$(_ArcTestDir)" EnvironmentVariables="ARC_GAMETEST_MOD=$(TargetDir)" Command="dotnet &quot;$(ArcHostDir)/ArcLoader.dll&quot; --game &quot;$(ArcServerDir)/.&quot; --server --mods &quot;$(_ArcTestDir)/mods&quot; @(_ArcRunMods->'--mod &quot;%(FullPath)/.&quot;', ' ') -- --save-dir &quot;$(_ArcTestDir)/saves&quot; $(_ArcJavaFiles)">
+      <Output TaskParameter="ExitCode" PropertyName="_ArcTestResult" />
+    </Exec>
+    <Error Condition="'$(_ArcTestResult)' != '0'" Text="Some game tests did not pass. See the messages above." />
+  </Target>
+
   <Target Name="ArcSetRunCommand" DependsOnTargets="ArcCollectRunMods" BeforeTargets="ComputeRunArguments">
     <PropertyGroup>
       <_ArcRunFlags Condition="'$(ArcSide)' == 'server'">--server</_ArcRunFlags>
