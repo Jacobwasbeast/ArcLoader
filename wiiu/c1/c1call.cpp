@@ -1089,7 +1089,7 @@ void emitCall(G& g, Method* target, bool isNew, bool isVirt)
     if (target->margCount > 0 && target->isVirtual && !constrained)
         fail("generic virtual methods are not supported in", g.m->key);
     uint32_t d = g.stack.count - argc;
-    if (constrained && target->isStatic)
+    if (constrained && target->isStatic && target->owner->isInterface)
     {
         Type* holder = constrained->kind == kPrim ? holderOf(constrained->prim) : constrained;
         target = findInterfaceImpl(holder, target);
