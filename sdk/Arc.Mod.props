@@ -10,7 +10,9 @@
     <ArcRunDir Condition="'$(ArcRunDir)' == ''">$(MSBuildProjectDirectory)/run</ArcRunDir>
     <ArcPackageDir Condition="'$(ArcPackageDir)' == ''">$(MSBuildProjectDirectory)/release</ArcPackageDir>
     <PathMap Condition="'$(Configuration)' == 'Release' and '$(PathMap)' == ''">$(MSBuildProjectDirectory)=/$(MSBuildProjectName)</PathMap>
-    <DefaultItemExcludes>$(DefaultItemExcludes);run/**;release/**</DefaultItemExcludes>
+    <ArcGeneratedDir Condition="'$(ArcGeneratedDir)' == ''">$(MSBuildProjectDirectory)/generated</ArcGeneratedDir>
+    <ArcServerDir Condition="'$(ArcServerDir)' == ''">$(ArcGameDir)</ArcServerDir>
+    <DefaultItemExcludes>$(DefaultItemExcludes);run/**;release/**;generated/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="Arc.Runtime" HintPath="$(ArcHostDir)/Arc.Runtime.dll" Private="false" />
@@ -21,6 +23,7 @@
     <Reference Include="ConsolesForever" Condition="'$(ArcSide)' == 'client'" HintPath="$(ArcGameDir)/ConsolesForever.dll" Private="false" />
     <Reference Include="ConsolesForeverServer" Condition="'$(ArcSide)' == 'server'" HintPath="$(ArcGameDir)/ConsolesForeverServer.dll" Private="false" />
     <None Update="arc.mod.json;assets/**/*;data/**/*;runtimes/*/native/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ArcGeneratedDir)/**/*" Link="%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Import Project="$(MSBuildThisFileDirectory)Arc.Mod.targets" />
 </Project>
