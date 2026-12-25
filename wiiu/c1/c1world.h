@@ -11,6 +11,7 @@ enum Prim : uint8_t { pVoid, pBool, pChar, pI1, pU1, pI2, pU2, pI4, pU4, pI8, pU
 struct Method;
 struct Field;
 struct Type;
+struct Target;
 
 struct SlotInfo
 {
@@ -110,7 +111,7 @@ struct Method
     uint32_t genericParams;
 
     const MapMethod* known;
-    const char* cafeEntry;
+    uint32_t nativeAddr;
     const char* rtNative;
     bool replace;
     int32_t compileIndex;
@@ -141,7 +142,7 @@ struct World
     Type* string;
     Type* valueType;
     Type* array;
-    bool bigEndian;
+    const Target* target;
 };
 
 extern World* gWorld;

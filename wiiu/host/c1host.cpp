@@ -69,15 +69,15 @@ static uint64_t ticksNow()
 int main(int argc, char** argv)
 {
     bool check = argc > 1 && strcmp(argv[1], "--check") == 0;
-    if ((check && argc != 4) || (!check && argc < 5))
+    if ((check && argc != 5) || (!check && argc < 5))
     {
-        fprintf(stderr, "usage: c1host <arc dir> <game.rpl> <woven.dll> <out.rpl>\n"
-                        "       c1host --check <arc dir> <woven.dll>\n");
+        fprintf(stderr, "usage: c1host <arc dir> <game program> <woven.dll> <out program>\n"
+                        "       c1host --check <arc dir> <game program> <woven.dll>\n");
         return 2;
     }
     std::string arc = argv[check ? 2 : 1];
-    std::vector<uint8_t> rpl = readFile(check ? arc + "/game.rpl" : argv[2]);
-    std::string woven = argv[3];
+    std::vector<uint8_t> program = readFile(argv[check ? 3 : 2]);
+    std::string woven = argv[check ? 4 : 3];
     std::vector<uint8_t> game = readFile(woven);
     std::vector<uint8_t> map = readFile(arc + "/game.arcmap");
     std::vector<uint8_t> core = readFile(arc + "/System.Private.CoreLib.dll");
@@ -190,8 +190,8 @@ int main(int argc, char** argv)
     in.changedCount = (uint32_t)changed.size();
     in.map = (const char*)map.data();
     in.mapSize = (uint32_t)map.size();
-    in.rpl = rpl.data();
-    in.rplSize = (uint32_t)rpl.size();
+    in.program = program.data();
+    in.programSize = (uint32_t)program.size();
     in.inflate = inflateSection;
     in.memory = memory;
     in.memorySize = memorySize;
@@ -221,7 +221,7 @@ int main(int argc, char** argv)
         if (!check)
             remove(argv[4]);
         const char* source =
-            out.errorMod >= 0 && static_cast<size_t>(out.errorMod) < ids.size() ? ids[out.errorMod].c_str() : "Wii U";
+            out.errorMod >= 0 && static_cast<size_t>(out.errorMod) < ids.size() ? ids[out.errorMod].c_str() : CallDiagnostics::console();
         fprintf(stderr, "%s : error ARC002: %s\n", source, out.error);
         fprintf(stderr, "peak memory %u\n", out.peakMemory);
         return 1;
@@ -231,6 +231,6 @@ int main(int argc, char** argv)
            out.ilBytes, out.codeBytes, out.dataBytes, out.patches);
     printf("setup %.1f ms, compile %.1f ms, write %.1f ms, peak memory %u KiB\n", out.ticksSetup / 1e6, out.ticksCompile / 1e6,
            out.ticksWrite / 1e6, out.peakMemory >> 10);
-    printf("arena after setup %u KiB, after compile %u KiB, output %u KiB\n", out.memorySetup >> 10, out.memoryCompile >> 10, out.rplSize >> 10);
+    printf("arena after setup %u KiB, after compile %u KiB, output %u KiB\n", out.memorySetup >> 10, out.memoryCompile >> 10, out.programSize >> 10);
     return 0;
 }

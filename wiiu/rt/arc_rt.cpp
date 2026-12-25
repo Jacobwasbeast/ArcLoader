@@ -204,7 +204,7 @@ int32_t arc_obj_hash(void* obj)
     return obj ? rt_obj_hash(obj) : 0;
 }
 
-void* arc_type_for(int32_t handle)
+void* arc_type_for(RtNative handle)
 {
     return k_type_for(handle);
 }
@@ -218,7 +218,7 @@ void* arc_localloc(uint32_t size)
 {
     if ((int32_t)size < 0)
         rt_throw("overflow");
-    return (char*)rt_newarr(&RTA_u1, (int32_t)size, 1) + 8;
+    return RT_ARR_DATA(rt_newarr(&RTA_u1, (int32_t)size, 1));
 }
 
 extern void* const arc_helpers[];

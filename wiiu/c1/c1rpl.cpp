@@ -1,15 +1,68 @@
-#include "c1patch.h"
+#include "c1image.h"
+#include "c1target.h"
 
 namespace c1
 {
 
-static const uint32_t kShtNull = 0, kShtProgbits = 1, kShtSymtab = 2, kShtRela = 4, kShtNobits = 8;
-static const uint32_t kShtRplExports = 0x80000001u, kShtRplImports = 0x80000002u, kShtRplCrcs = 0x80000003u, kShtRplFileinfo = 0x80000004u;
-static const uint32_t kShfWrite = 1, kShfAlloc = 2, kShfExec = 4, kShfZlib = 0x08000000u;
-static const uint32_t kCodeBase = 0x02000000u, kDataBase = 0x10000000u, kLoadBase = 0xC0000000u;
+namespace
+{
 
-static uint32_t crcTable[256];
-static bool crcReady;
+struct RplSection
+{
+    uint32_t name;
+    uint32_t type;
+    uint32_t flags;
+    uint32_t addr;
+    uint32_t offset;
+    uint32_t size;
+    uint32_t link;
+    uint32_t info;
+    uint32_t align;
+    uint32_t entsize;
+    uint32_t memSize;
+    const uint8_t* raw;
+    uint32_t rawSize;
+    uint8_t* data;
+    uint32_t dataSize;
+    bool loaded;
+    bool dirty;
+};
+
+struct RplReloc
+{
+    uint32_t offset;
+    uint32_t info;
+    int32_t addend;
+};
+
+struct Rpl
+{
+    const uint8_t* file;
+    uint32_t fileSize;
+    InflateFn inflate;
+    Vec<RplSection> sections;
+    uint32_t text;
+    uint32_t symtab;
+    uint32_t fileinfo;
+    uint32_t crcs;
+    uint32_t textSymbol;
+    uint32_t dataSymbol;
+    uint32_t dataSymbolAddr;
+    uint32_t codeEnd;
+    uint32_t dataEnd;
+    uint32_t textSize;
+    uint32_t dataSize;
+};
+
+enum { kRelAddr32 = 1, kRelLo = 4, kRelHa = 6, kRelRel24 = 10 };
+
+const uint32_t kShtNull = 0, kShtProgbits = 1, kShtSymtab = 2, kShtRela = 4, kShtNobits = 8;
+const uint32_t kShtRplExports = 0x80000001u, kShtRplImports = 0x80000002u, kShtRplCrcs = 0x80000003u, kShtRplFileinfo = 0x80000004u;
+const uint32_t kShfWrite = 1, kShfAlloc = 2, kShfExec = 4, kShfZlib = 0x08000000u;
+const uint32_t kCodeBase = 0x02000000u, kDataBase = 0x10000000u, kLoadBase = 0xC0000000u;
+
+uint32_t crcTable[256];
+bool crcReady;
 
 uint32_t crc32Of(const uint8_t* p, uint32_t n)
 {
@@ -30,10 +83,12 @@ uint32_t crc32Of(const uint8_t* p, uint32_t n)
     return c ^ 0xFFFFFFFFu;
 }
 
-static uint32_t alignUp(uint32_t v, uint32_t a)
+uint32_t alignUp(uint32_t v, uint32_t a)
 {
     return a > 1 ? (v + a - 1) & ~(a - 1) : v;
 }
+
+uint8_t* rplSectionData(Rpl& r, uint32_t index);
 
 void rplParse(Rpl& r, const uint8_t* file, uint32_t size, InflateFn inflate)
 {
@@ -157,7 +212,7 @@ uint8_t* rplSectionData(Rpl& r, uint32_t index)
     return s.data;
 }
 
-static int sectionAt(Rpl& r, uint32_t addr)
+int sectionAt(Rpl& r, uint32_t addr)
 {
     for (uint32_t i = 0; i < r.sections.count; ++i)
     {
@@ -205,7 +260,7 @@ uint32_t rplArcDataBase(const Rpl& r)
     return alignUp(end, 64);
 }
 
-static int relaFor(Rpl& r, uint32_t target)
+int relaFor(Rpl& r, uint32_t target)
 {
     for (uint32_t i = 0; i < r.sections.count; ++i)
         if (r.sections[i].type == kShtRela && r.sections[i].info == target)
@@ -213,7 +268,7 @@ static int relaFor(Rpl& r, uint32_t target)
     return -1;
 }
 
-static RplReloc makeReloc(Rpl& r, uint32_t at, uint8_t type, uint32_t target)
+RplReloc makeReloc(Rpl& r, uint32_t at, uint8_t type, uint32_t target)
 {
     RplReloc x;
     x.offset = at;
@@ -239,7 +294,7 @@ struct RelaEdit
     Vec<RplReloc> add;
 };
 
-static RelaEdit* editFor(Vec<RelaEdit*>& edits, int section)
+RelaEdit* editFor(Vec<RelaEdit*>& edits, int section)
 {
     for (uint32_t i = 0; i < edits.count; ++i)
         if (edits[i]->section == section)
@@ -252,13 +307,7 @@ static RelaEdit* editFor(Vec<RelaEdit*>& edits, int section)
     return e;
 }
 
-static int compareU32(const void* a, const void* b)
-{
-    uint32_t x = *(const uint32_t*)a, y = *(const uint32_t*)b;
-    return x < y ? -1 : x > y ? 1 : 0;
-}
-
-static void sortU32(uint32_t* v, uint32_t n)
+void sortU32(uint32_t* v, uint32_t n)
 {
     for (uint32_t gap = n / 2; gap; gap /= 2)
         for (uint32_t i = gap; i < n; ++i)
@@ -272,10 +321,9 @@ static void sortU32(uint32_t* v, uint32_t n)
             }
             v[j] = x;
         }
-    (void)compareU32;
 }
 
-static bool hasU32(const uint32_t* v, uint32_t n, uint32_t x)
+bool hasU32(const uint32_t* v, uint32_t n, uint32_t x)
 {
     uint32_t lo = 0, hi = n;
     while (lo < hi)
@@ -291,7 +339,7 @@ static bool hasU32(const uint32_t* v, uint32_t n, uint32_t x)
     return false;
 }
 
-static void applyRelaEdit(Rpl& r, RelaEdit* e)
+void applyRelaEdit(Rpl& r, RelaEdit* e)
 {
     RplSection& s = r.sections[(uint32_t)e->section];
     uint8_t* d = rplSectionData(r, (uint32_t)e->section);
@@ -329,7 +377,7 @@ static void applyRelaEdit(Rpl& r, RelaEdit* e)
     s.dirty = true;
 }
 
-static uint32_t countRel24(const uint8_t* d, uint32_t size)
+uint32_t countRel24(const uint8_t* d, uint32_t size)
 {
     uint32_t n = 0;
     for (uint32_t i = 0; i + 12 <= size; i += 12)
@@ -338,7 +386,7 @@ static uint32_t countRel24(const uint8_t* d, uint32_t size)
     return n;
 }
 
-static uint32_t fileClass(const RplSection& s)
+uint32_t fileClass(const RplSection& s)
 {
     if (s.type == kShtRplCrcs)
         return 0;
@@ -356,7 +404,7 @@ static uint32_t fileClass(const RplSection& s)
     return 5;
 }
 
-static uint32_t existingName(Rpl& r, const char* name)
+uint32_t existingName(Rpl& r, const char* name)
 {
     uint32_t idx = ((uint32_t)r.file[0x32] << 8) | r.file[0x33];
     if (idx >= r.sections.count)
@@ -370,12 +418,12 @@ static uint32_t existingName(Rpl& r, const char* name)
     fail("game.rpl's section name table lacks", name);
 }
 
-uint32_t rplWrite(Rpl& r, const RplEdit& e, WriteFn write, void* ctx)
+uint32_t rplWrite(Rpl& r, uint32_t textBase, uint32_t dataBase, const ImageEdit& e, WriteFn write, void* ctx)
 {
     Vec<RelaEdit*> edits;
     for (uint32_t i = 0; i < e.patchCount; ++i)
     {
-        const WordPatch& p = e.patches[i];
+        const ImagePatch& p = e.patches[i];
         int si = sectionAt(r, p.addr);
         if (si < 0)
             fail("patch outside the game image");
@@ -391,10 +439,10 @@ uint32_t rplWrite(Rpl& r, const RplEdit& e, WriteFn write, void* ctx)
             RelaEdit* ed = editFor(edits, rs);
             ed->remove.push(p.addr);
             ed->remove.push(p.addr + 2);
-            if (p.reloc)
-                ed->add.push(makeReloc(r, p.addr, kRelAddr32, p.target));
+            if (p.pointer)
+                ed->add.push(makeReloc(r, p.addr, kRelAddr32, p.value));
         }
-        else if (p.reloc)
+        else if (p.pointer)
             fail("patched data has no relocation section");
     }
     for (uint32_t i = 0; i < edits.count; ++i)
@@ -414,7 +462,7 @@ uint32_t rplWrite(Rpl& r, const RplEdit& e, WriteFn write, void* ctx)
     t.name = existingName(r, ".text");
     t.type = kShtProgbits;
     t.flags = kShfAlloc | kShfExec;
-    t.addr = e.textBase;
+    t.addr = textBase;
     t.align = 32;
     t.data = (uint8_t*)e.text;
     t.dataSize = e.textSize;
@@ -428,7 +476,7 @@ uint32_t rplWrite(Rpl& r, const RplEdit& e, WriteFn write, void* ctx)
     dsec.name = existingName(r, ".data");
     dsec.type = kShtProgbits;
     dsec.flags = kShfAlloc | kShfWrite;
-    dsec.addr = e.dataBase;
+    dsec.addr = dataBase;
     dsec.align = 64;
     dsec.data = (uint8_t*)e.data;
     dsec.dataSize = e.dataSize ? e.dataSize : 4;
@@ -441,8 +489,8 @@ uint32_t rplWrite(Rpl& r, const RplEdit& e, WriteFn write, void* ctx)
 
     for (uint32_t pass = 0; pass < 2; ++pass)
     {
-        const NewReloc* list = pass == 0 ? e.textRelocs : e.dataRelocs;
-        uint32_t n = pass == 0 ? e.textRelocCount : e.dataRelocCount;
+        const Link* list = pass == 0 ? e.textLinks : e.dataLinks;
+        uint32_t n = pass == 0 ? e.textLinkCount : e.dataLinkCount;
         RplSection rs{};
         rs.name = existingName(r, pass == 0 ? ".rela.text" : ".rela.data");
         rs.type = kShtRela;
@@ -454,7 +502,10 @@ uint32_t rplWrite(Rpl& r, const RplEdit& e, WriteFn write, void* ctx)
         rs.data = allocArray<uint8_t>(n * 12 + 4);
         for (uint32_t i = 0; i < n; ++i)
         {
-            RplReloc x = makeReloc(r, list[i].at, list[i].type, list[i].target);
+            const Link& l = list[i];
+            bool half = l.kind == fxAddrHigh || l.kind == fxAddrLow;
+            uint8_t type = l.kind == fxAddrHigh ? kRelHa : l.kind == fxAddrLow ? kRelLo : kRelAddr32;
+            RplReloc x = makeReloc(r, half ? l.at + 2 : l.at, type, l.target);
             putBe32(rs.data + i * 12, x.offset);
             putBe32(rs.data + i * 12 + 4, x.info);
             putBe32(rs.data + i * 12 + 8, (uint32_t)x.addend);
@@ -480,9 +531,9 @@ uint32_t rplWrite(Rpl& r, const RplEdit& e, WriteFn write, void* ctx)
             branches += countRel24(d, s.dataSize);
         }
     }
-    uint32_t codeEnd = e.textBase + e.textSize;
+    uint32_t codeEnd = textBase + e.textSize;
     uint32_t textEnd = alignUp(codeEnd, 16) + 16 * branches;
-    uint32_t dataEnd = e.dataBase + dsec.dataSize;
+    uint32_t dataEnd = dataBase + dsec.dataSize;
     if (r.dataEnd > dataEnd)
         dataEnd = r.dataEnd;
     uint8_t* newFi = allocArray<uint8_t>(fiSize + 4);
@@ -621,6 +672,33 @@ uint32_t rplWrite(Rpl& r, const RplEdit& e, WriteFn write, void* ctx)
         written += pad;
     }
     return size;
+}
+
+struct RplImage : Image
+{
+    Rpl rpl;
+
+    const Target& target() const { return wiiuTarget(); }
+    bool readInt(uint32_t addr, uint32_t* value) { return rplWordAt(rpl, addr, value); }
+    bool readPointer(uint32_t addr, uint32_t* value) { return rplWordAt(rpl, addr, value); }
+    void setTextSize(uint32_t) {}
+    uint32_t place(uint32_t addr) const { return addr; }
+
+    uint32_t write(const ImageEdit& e, WriteFn write, void* ctx)
+    {
+        return rplWrite(rpl, textBase, dataBase, e, write, ctx);
+    }
+};
+
+}
+
+Image* openRpl(const uint8_t* file, uint32_t size, InflateFn inflate)
+{
+    RplImage* image = new (InArena{}) RplImage();
+    rplParse(image->rpl, file, size, inflate);
+    image->textBase = rplArcTextBase(image->rpl);
+    image->dataBase = rplArcDataBase(image->rpl);
+    return image;
 }
 
 }

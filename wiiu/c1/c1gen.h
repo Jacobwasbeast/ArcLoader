@@ -1,21 +1,14 @@
 #pragma once
+#include "c1image.h"
 #include "c1world.h"
 
 namespace c1
 {
 
-enum FixKind : uint8_t
-{
-    fxRel24,
-    fxHa,
-    fxLo,
-    fxAddr32
-};
-
 struct Fix
 {
     uint32_t at;
-    FixKind kind;
+    LinkKind kind;
     uint32_t addr;
     Method* method;
 };
@@ -26,7 +19,7 @@ struct Patch
     uint32_t value;
     Method* method;
     bool branch;
-    bool reloc;
+    bool pointer;
 };
 
 struct Out

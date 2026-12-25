@@ -1,6 +1,5 @@
 #include "c1driver.h"
-#include "c1impl.h"
-#include "c1patch.h"
+#include "c1target.h"
 #include "../rt/arc_helpers.h"
 #if defined(_MSC_VER)
 #include <setjmp.h>
@@ -64,18 +63,31 @@ void failf(const char* what, uint32_t value)
     jumpToDriver();
 }
 
-static Rpl* sRpl;
+static Image* sImage;
 
-static uint32_t gameWord(uint32_t addr)
+static uint32_t readable(bool read, uint32_t addr, uint32_t value)
 {
-    uint32_t v = 0;
-    if (!rplWordAt(*sRpl, addr, &v))
+    if (!read)
     {
         Text t;
         t.addHex(addr, 8);
         fail("game image word not readable at", t.intern());
     }
-    return v;
+    return value;
+}
+
+static uint32_t gameInt(uint32_t addr)
+{
+    uint32_t v = 0;
+    bool read = sImage->readInt(addr, &v);
+    return readable(read, addr, v);
+}
+
+static uint32_t gamePointer(uint32_t addr)
+{
+    uint32_t v = 0;
+    bool read = sImage->readPointer(addr, &v);
+    return readable(read, addr, v);
 }
 
 static Method* sCompiling;
@@ -102,13 +114,13 @@ uint32_t Compiler::dataAlloc(uint32_t size, uint32_t align)
 
 void Compiler::dataWord(uint32_t offset, uint32_t value)
 {
-    putBe32(out.data.items + offset, value);
+    w->target->putInt(out.data.items + offset, value);
 }
 
 void Compiler::dataAddr(uint32_t offset, uint32_t addr, Method* method)
 {
-    out.dataFix.push(Fix{offset, fxAddr32, addr, method});
-    putBe32(out.data.items + offset, addr);
+    out.dataFix.push(Fix{offset, fxPointer, addr, method});
+    w->target->putPointer(out.data.items + offset, addr);
 }
 
 uint32_t Compiler::dataText(const char* s)
@@ -131,9 +143,9 @@ uint32_t Compiler::stringLiteral(const uint16_t* chars, uint32_t n)
     uint32_t size = rt.stringChars + 2 * (n + 1);
     uint32_t at = dataAlloc(size, 8);
     dataAddr(at, rt.rtString, 0);
-    putBe32(out.data.items + at + rt.stringLength, n);
+    w->target->putInt(out.data.items + at + rt.stringLength, n);
     for (uint32_t i = 0; i < n; ++i)
-        putBe16(out.data.items + at + rt.stringChars + i * 2, chars[i]);
+        w->target->putChar(out.data.items + at + rt.stringChars + i * 2, chars[i]);
     uint32_t* addr = (uint32_t*)alloc(4, 4);
     *addr = out.dataBase + at;
     strings.put(key.intern(), addr);
@@ -150,16 +162,13 @@ uint32_t Compiler::doubleConst(uint64_t bits)
     if (found)
         return *found;
     uint32_t at = dataAlloc(8, 8);
-    putBe32(out.data.items + at, (uint32_t)(bits >> 32));
-    putBe32(out.data.items + at + 4, (uint32_t)bits);
+    w->target->putInt(out.data.items + at, (uint32_t)(w->target->bigEndian ? bits >> 32 : bits));
+    w->target->putInt(out.data.items + at + 4, (uint32_t)(w->target->bigEndian ? bits : bits >> 32));
     uint32_t* addr = (uint32_t*)alloc(4, 4);
     *addr = out.dataBase + at;
     strings.put(key.intern(), addr);
     return *addr;
 }
-
-static const uint32_t kRtBase = 0, kRtElem = 4, kRtElemSize = 8, kRtVtable = 12, kRtFlags = 16, kRtInstance = 20, kRtNrefs = 24,
-                      kRtRefs = 28, kRtNifaces = 32, kRtIfaces = 36, kRtName = 40, kRtNall = 44, kRtAll = 48, kRtSize = 52;
 
 uint32_t Compiler::rtOf(Type* t)
 {
@@ -187,7 +196,7 @@ uint32_t Compiler::rtOf(Type* t)
         t->rtAddr = t->known->rt;
         return t->rtAddr;
     }
-    uint32_t at = dataAlloc(kRtSize, 4);
+    uint32_t at = dataAlloc(w->target->rt.size, w->target->pointerSize);
     t->rtData = (int32_t)at;
     t->rtAddr = out.dataBase + at;
     ownedTypes.push(t);
@@ -311,7 +320,7 @@ uint32_t runtimeSymbol(const char* name)
 {
     for (uint32_t i = 0; i < sizeof(kHelperNames) / sizeof(kHelperNames[0]); ++i)
         if (sameText(kHelperNames[i], name))
-            return gameWord(mapRuntime(gWorld->map, "arc_helpers") + i * 4);
+            return gamePointer(mapRuntime(gWorld->map, "arc_helpers") + i * gWorld->target->pointerSize);
     uint32_t* v = (uint32_t*)gWorld->map.runtime.get(name);
     return v ? *v : 0;
 }
@@ -398,9 +407,10 @@ void initRuntime(Compiler& c)
     r.stringChars = mapLayout(w.map, "string_chars");
     r.rtString = getRt(r, w, "RT_T_String");
     r.rtArray = getRt(r, w, "RT_T_Array");
-    r.vtArray = gameWord(r.rtArray + 12);
+    const Target& target = *w.target;
+    r.vtArray = gamePointer(r.rtArray + target.rt.vtable);
     r.rtObject = getRt(r, w, "RT_T_Object");
-    if (mapLayout(w.map, "rttry_size") != 24 || mapLayout(w.map, "rttype_size") != kRtSize || mapLayout(w.map, "stack_align") != (1u << 20))
+    if (mapLayout(w.map, "rttry_size") != target.tryFrameSize || mapLayout(w.map, "rttype_size") != target.rt.size || mapLayout(w.map, "stack_align") != (1u << 20))
         fail("the game's runtime layout does not match this compiler");
 }
 
@@ -645,11 +655,8 @@ static uint32_t thunkFor(Compiler& c, Method* m, bool* viaC1, Method** target)
         return *found;
     }
     uint32_t at = c.out.code.count * 4;
-    bool hidden = m->ret->kind == kValue && valueSize(m->ret) > 8;
-    uint32_t r = hidden ? 4 : 3;
-    c.out.code.push(iD(opAddi, r, r, 8));
-    c.out.codeFix.push(Fix{c.out.code.count * 4, fxRel24, v ? 0 : addr, v ? m : 0});
-    c.out.code.push(0x48000000u);
+    const Target& t = *c.w->target;
+    t.thunk(c, t.returnsByAddress(m->ret), v ? 0 : addr, v ? m : 0);
     uint32_t* boxedAddr = (uint32_t*)alloc(4, 4);
     *boxedAddr = c.out.textBase + at;
     sThunks.put(m->key, boxedAddr);
@@ -725,7 +732,7 @@ static void fillVtSlot(Compiler& c, Type* t, uint32_t slot)
     Vec<SlotInfo>& slots = slotsOf(t);
     if (slot >= slots.count || slots[slot].isAbstract)
         return;
-    uint32_t off = (uint32_t)t->vtData + slot * 4;
+    uint32_t off = (uint32_t)t->vtData + slot * c.w->target->pointerSize;
     if (claim(off))
         fillWord(c, off, slots[slot].decl);
 }
@@ -747,7 +754,7 @@ static void fillTableSlot(Compiler& c, const TableRef& r, uint32_t slot)
 {
     if (slot >= r.size)
         return;
-    uint32_t off = r.at + slot * 4;
+    uint32_t off = r.at + slot * c.w->target->pointerSize;
     if (!claim(off))
         return;
     Assembly* a = r.source->asmb;
@@ -768,7 +775,8 @@ static uint32_t buildVtable(Compiler& c, Type* t)
 {
     Vec<SlotInfo>& slots = slotsOf(t);
     uint32_t n = slots.count ? slots.count : 1;
-    uint32_t at = c.dataAlloc(n * 4, 4);
+    uint32_t pointer = c.w->target->pointerSize;
+    uint32_t at = c.dataAlloc(n * pointer, pointer);
     t->vtData = (int32_t)at;
     sVtTypes.push(t);
     for (uint32_t i = 0; i < slots.count; ++i)
@@ -780,7 +788,8 @@ static uint32_t buildVtable(Compiler& c, Type* t)
 static uint32_t buildIfaceTable(Compiler& c, Type* t, Type* iface, Type* source)
 {
     uint32_t n = ifaceMethodCount(iface);
-    uint32_t at = c.dataAlloc((n ? n : 1) * 4, 4);
+    uint32_t pointer = c.w->target->pointerSize;
+    uint32_t at = c.dataAlloc((n ? n : 1) * pointer, pointer);
     sTables.push(TableRef{t, iface, source, at, n});
     TableRef r = sTables.back();
     for (uint32_t s = 0; s < n; ++s)
@@ -866,18 +875,20 @@ static void useGameIfaces(Compiler& c)
 
 static void emitHolder(Compiler& c, const IfaceHolder& h)
 {
+    const RtLayout& rl = c.w->target->rt;
+    uint32_t pointer = c.w->target->pointerSize;
     uint32_t count = h.ifaces.count;
     uint32_t maps = 0, all = 0;
     if (count)
     {
-        uint32_t mapAt = c.dataAlloc(count * 8, 4);
-        uint32_t allAt = c.dataAlloc(count * 4, 4);
+        uint32_t mapAt = c.dataAlloc(count * 2 * pointer, pointer);
+        uint32_t allAt = c.dataAlloc(count * pointer, pointer);
         for (uint32_t i = 0; i < count; ++i)
         {
             uint32_t rt = c.rtOf(h.ifaces[i]);
-            c.dataAddr(mapAt + i * 8, rt, 0);
-            c.dataAddr(mapAt + i * 8 + 4, c.out.dataBase + h.tables[i], 0);
-            c.dataAddr(allAt + i * 4, rt, 0);
+            c.dataAddr(mapAt + i * 2 * pointer, rt, 0);
+            c.dataAddr(mapAt + (i * 2 + 1) * pointer, c.out.dataBase + h.tables[i], 0);
+            c.dataAddr(allAt + i * pointer, rt, 0);
         }
         maps = c.out.dataBase + mapAt;
         all = c.out.dataBase + allAt;
@@ -885,34 +896,35 @@ static void emitHolder(Compiler& c, const IfaceHolder& h)
     if (h.type->rtData >= 0)
     {
         uint32_t at = (uint32_t)h.type->rtData;
-        c.dataWord(at + kRtNifaces, count);
-        c.dataWord(at + kRtNall, count);
+        c.dataWord(at + rl.ifaceCount, count);
+        c.dataWord(at + rl.allCount, count);
         if (!count)
             return;
-        c.dataAddr(at + kRtIfaces, maps, 0);
-        c.dataAddr(at + kRtAll, all, 0);
+        c.dataAddr(at + rl.ifaces, maps, 0);
+        c.dataAddr(at + rl.all, all, 0);
         return;
     }
     uint32_t rt = h.type->rtAddr;
-    c.out.patches.push(Patch{rt + kRtNifaces, count, 0, false, false});
-    c.out.patches.push(Patch{rt + kRtNall, count, 0, false, false});
+    c.out.patches.push(Patch{rt + rl.ifaceCount, count, 0, false, false});
+    c.out.patches.push(Patch{rt + rl.allCount, count, 0, false, false});
     if (!count)
         return;
-    c.out.patches.push(Patch{rt + kRtIfaces, maps, 0, false, true});
-    c.out.patches.push(Patch{rt + kRtAll, all, 0, false, true});
+    c.out.patches.push(Patch{rt + rl.ifaces, maps, 0, false, true});
+    c.out.patches.push(Patch{rt + rl.all, all, 0, false, true});
 }
 
 static void fillOwnedRt(Compiler& c, Type* t)
 {
+    const RtLayout& rl = c.w->target->rt;
     uint32_t at = (uint32_t)t->rtData;
     if (t->kind == kArray)
     {
         Type* e = t->elem;
-        c.dataAddr(at + kRtBase, c.rt.rtArray, 0);
+        c.dataAddr(at + rl.base, c.rt.rtArray, 0);
         if (e->kind == kClass || e->kind == kArray)
-            c.dataAddr(at + kRtElem, c.rtOf(e), 0);
-        c.dataWord(at + kRtElemSize, valueSize(e));
-        c.dataAddr(at + kRtVtable, c.rt.vtArray, 0);
+            c.dataAddr(at + rl.elem, c.rtOf(e), 0);
+        c.dataWord(at + rl.elemSize, valueSize(e));
+        c.dataAddr(at + rl.vtable, c.rt.vtArray, 0);
         uint32_t flags = 2;
         if (isRef(e))
             flags |= 4;
@@ -924,37 +936,37 @@ static void fillOwnedRt(Compiler& c, Type* t)
             uint32_t ra = c.dataAlloc(refs.count * 4, 4);
             for (uint32_t i = 0; i < refs.count; ++i)
                 c.dataWord(ra + i * 4, refs[i]);
-            c.dataWord(at + kRtNrefs, refs.count);
-            c.dataAddr(at + kRtRefs, c.out.dataBase + ra, 0);
+            c.dataWord(at + rl.refCount, refs.count);
+            c.dataAddr(at + rl.refs, c.out.dataBase + ra, 0);
         }
         else
             flags |= 1;
-        c.dataWord(at + kRtFlags, flags);
-        c.dataAddr(at + kRtName, c.dataText(t->key), 0);
+        c.dataWord(at + rl.flags, flags);
+        c.dataAddr(at + rl.name, c.dataText(t->key), 0);
         addHolder(c, t);
         return;
     }
     requireLayout(t);
     Type* b = t->kind == kClass ? baseOf(t) : 0;
     if (b && !t->isInterface)
-        c.dataAddr(at + kRtBase, c.rtOf(b), 0);
+        c.dataAddr(at + rl.base, c.rtOf(b), 0);
     else if (t->kind == kValue)
-        c.dataAddr(at + kRtBase, c.rtOf(c.w->valueType), 0);
+        c.dataAddr(at + rl.base, c.rtOf(c.w->valueType), 0);
     Vec<uint32_t> refs;
     if (!t->isInterface)
-        collectRefs(t, t->kind == kValue ? 8 : 0, refs);
+        collectRefs(t, t->kind == kValue ? kBoxData : 0, refs);
     uint32_t flags = (refs.count == 0 ? 1 : 0) | (t->isInterface ? 16 : 0) | (t->kind == kValue ? 32 : 0);
-    c.dataWord(at + kRtFlags, flags);
-    c.dataWord(at + kRtInstance, t->isInterface ? 0 : t->kind == kValue ? 8 + t->size : t->size);
+    c.dataWord(at + rl.flags, flags);
+    c.dataWord(at + rl.instance, t->isInterface ? 0 : t->kind == kValue ? kBoxData + t->size : t->size);
     if (refs.count)
     {
         uint32_t ra = c.dataAlloc(refs.count * 4, 4);
         for (uint32_t i = 0; i < refs.count; ++i)
             c.dataWord(ra + i * 4, refs[i]);
-        c.dataWord(at + kRtNrefs, refs.count);
-        c.dataAddr(at + kRtRefs, c.out.dataBase + ra, 0);
+        c.dataWord(at + rl.refCount, refs.count);
+        c.dataAddr(at + rl.refs, c.out.dataBase + ra, 0);
     }
-    c.dataAddr(at + kRtName, c.dataText(t->fullName ? t->fullName : t->key), 0);
+    c.dataAddr(at + rl.name, c.dataText(t->fullName ? t->fullName : t->key), 0);
 }
 
 static void completeInstantiated(Compiler& c, Type* t)
@@ -972,9 +984,9 @@ static void completeInstantiated(Compiler& c, Type* t)
     uint32_t vt = buildVtable(c, t);
     addHolder(c, t);
     if (owned)
-        c.dataAddr((uint32_t)t->rtData + kRtVtable, c.out.dataBase + vt, 0);
+        c.dataAddr((uint32_t)t->rtData + c.w->target->rt.vtable, c.out.dataBase + vt, 0);
     else
-        c.out.patches.push(Patch{t->rtAddr + kRtVtable, c.out.dataBase + vt, 0, false, true});
+        c.out.patches.push(Patch{t->rtAddr + c.w->target->rt.vtable, c.out.dataBase + vt, 0, false, true});
 }
 
 static Map sSlotDone;
@@ -999,8 +1011,8 @@ static void fillGameSlots(Compiler& c, Type* owner, uint32_t slot)
             continue;
         if ((int32_t)slot >= s->known->slots && s->known->slots >= 0)
             fail("vtable slot beyond the game's table for", s->key);
-        uint32_t addr = s->known->vt + slot * 4;
-        if (gameWord(addr))
+        uint32_t addr = s->known->vt + slot * c.w->target->pointerSize;
+        if (gamePointer(addr))
             continue;
         patchWordMethod(c, addr, slots[slot].decl);
     }
@@ -1038,17 +1050,19 @@ static GameIfaces& gameIfacesOf(uint32_t rt)
     g = (GameIfaces*)alloc(sizeof(GameIfaces));
     *g = GameIfaces();
     g->rt = rt;
-    g->known = gameWord(rt + kRtNifaces);
-    g->listed = gameWord(rt + kRtNall);
-    uint32_t maps = g->known ? gameWord(rt + kRtIfaces) : 0;
-    uint32_t all = g->listed ? gameWord(rt + kRtAll) : 0;
+    const RtLayout& rl = gWorld->target->rt;
+    uint32_t pointer = gWorld->target->pointerSize;
+    g->known = gameInt(rt + rl.ifaceCount);
+    g->listed = gameInt(rt + rl.allCount);
+    uint32_t maps = g->known ? gamePointer(rt + rl.ifaces) : 0;
+    uint32_t all = g->listed ? gamePointer(rt + rl.all) : 0;
     for (uint32_t i = 0; i < g->known; ++i)
     {
-        g->ifaces.push(gameWord(maps + i * 8));
-        g->tables.push(gameWord(maps + i * 8 + 4));
+        g->ifaces.push(gamePointer(maps + i * 2 * pointer));
+        g->tables.push(gamePointer(maps + (i * 2 + 1) * pointer));
     }
     for (uint32_t i = 0; i < g->listed; ++i)
-        g->all.push(gameWord(all + i * 4));
+        g->all.push(gamePointer(all + i * pointer));
     sGameIfaces.push(g);
     sGameIfacesByRt.put(rt, g);
     return *g;
@@ -1064,39 +1078,42 @@ static int32_t indexOf(const Vec<uint32_t>& values, uint32_t value)
 
 static void patchGameIfaces(Compiler& c)
 {
+    const RtLayout& rl = c.w->target->rt;
+    uint32_t pointer = c.w->target->pointerSize;
     for (uint32_t i = 0; i < sGameIfaces.count; ++i)
     {
         const GameIfaces& g = *sGameIfaces[i];
         if (g.ifaces.count == g.known)
         {
-            uint32_t maps = g.known ? gameWord(g.rt + kRtIfaces) : 0;
+            uint32_t maps = g.known ? gamePointer(g.rt + rl.ifaces) : 0;
             for (uint32_t k = 0; k < g.known; ++k)
-                if (g.tables[k] != gameWord(maps + k * 8 + 4))
-                    c.out.patches.push(Patch{maps + k * 8 + 4, g.tables[k], 0, false, true});
+                if (g.tables[k] != gamePointer(maps + (k * 2 + 1) * pointer))
+                    c.out.patches.push(Patch{maps + (k * 2 + 1) * pointer, g.tables[k], 0, false, true});
         }
         else
         {
-            uint32_t at = c.dataAlloc(g.ifaces.count * 8, 4);
+            uint32_t at = c.dataAlloc(g.ifaces.count * 2 * pointer, pointer);
             for (uint32_t k = 0; k < g.ifaces.count; ++k)
             {
-                c.dataAddr(at + k * 8, g.ifaces[k], 0);
-                c.dataAddr(at + k * 8 + 4, g.tables[k], 0);
+                c.dataAddr(at + k * 2 * pointer, g.ifaces[k], 0);
+                c.dataAddr(at + (k * 2 + 1) * pointer, g.tables[k], 0);
             }
-            c.out.patches.push(Patch{g.rt + kRtNifaces, g.ifaces.count, 0, false, false});
-            c.out.patches.push(Patch{g.rt + kRtIfaces, c.out.dataBase + at, 0, false, true});
+            c.out.patches.push(Patch{g.rt + rl.ifaceCount, g.ifaces.count, 0, false, false});
+            c.out.patches.push(Patch{g.rt + rl.ifaces, c.out.dataBase + at, 0, false, true});
         }
         if (g.all.count == g.listed)
             continue;
-        uint32_t allAt = c.dataAlloc(g.all.count * 4, 4);
+        uint32_t allAt = c.dataAlloc(g.all.count * pointer, pointer);
         for (uint32_t k = 0; k < g.all.count; ++k)
-            c.dataAddr(allAt + k * 4, g.all[k], 0);
-        c.out.patches.push(Patch{g.rt + kRtNall, g.all.count, 0, false, false});
-        c.out.patches.push(Patch{g.rt + kRtAll, c.out.dataBase + allAt, 0, false, true});
+            c.dataAddr(allAt + k * pointer, g.all[k], 0);
+        c.out.patches.push(Patch{g.rt + rl.allCount, g.all.count, 0, false, false});
+        c.out.patches.push(Patch{g.rt + rl.all, c.out.dataBase + allAt, 0, false, true});
     }
 }
 
 static void fillGameIface(Compiler& c, const Vec<Type*>& inst, Type* iface, uint32_t slot)
 {
+    uint32_t pointer = c.w->target->pointerSize;
     for (uint32_t i = 0; i < inst.count; ++i)
     {
         Type* s = inst[i];
@@ -1118,15 +1135,15 @@ static void fillGameIface(Compiler& c, const Vec<Type*>& inst, Type* iface, uint
         int32_t found = indexOf(g.ifaces, ifaceRt);
         uint32_t oldSize = found >= 0 ? gameTableSize(c, iface) : 0;
         uint32_t oldTable = found >= 0 ? g.tables[(uint32_t)found] : 0;
-        if (found >= 0 && slot < oldSize && gameWord(oldTable + slot * 4))
+        if (found >= 0 && slot < oldSize && gamePointer(oldTable + slot * pointer))
             continue;
         uint32_t size = ifaceMethodCount(iface);
-        uint32_t at = c.dataAlloc((size ? size : 1) * 4, 4);
+        uint32_t at = c.dataAlloc((size ? size : 1) * pointer, pointer);
         for (uint32_t k = 0; k < oldSize && k < size; ++k)
         {
-            uint32_t word = gameWord(oldTable + k * 4);
-            if (word && claim(at + k * 4))
-                c.dataAddr(at + k * 4, word, 0);
+            uint32_t method = gamePointer(oldTable + k * pointer);
+            if (method && claim(at + k * pointer))
+                c.dataAddr(at + k * pointer, method, 0);
         }
         uint32_t* index = (uint32_t*)alloc(4, 4);
         *index = sTables.count;
@@ -1193,90 +1210,66 @@ void finishTypes(Compiler& c)
     }
 }
 
-static const uint32_t kVeneerLis = (15u << 26) | (12u << 21);
-static const uint32_t kVeneerAddi = (14u << 26) | (12u << 21) | (12u << 16);
-static const uint32_t kMtctrR12 = 0x7D8903A6u;
-static const uint32_t kBctr = 0x4E800420u;
+static uint32_t methodAddress(Compiler& c, Method* m, uint32_t addr)
+{
+    if (!m)
+        return addr;
+    if (m->compileIndex < 0)
+        fail("reference to a method that was never compiled:", m->key);
+    return c.out.textBase + m->codeOffset;
+}
 
-static uint32_t farVeneer(Compiler& c, uint32_t target, Vec<NewReloc>& textRelocs, Vec<uint32_t>& targets, Vec<uint32_t>& offsets)
+static uint32_t farStub(Compiler& c, uint32_t target, Vec<uint32_t>& targets, Vec<uint32_t>& offsets)
 {
     for (uint32_t i = 0; i < targets.count; ++i)
         if (targets[i] == target)
             return offsets[i];
+    const Target& t = *c.w->target;
+    if (!t.farJumpWords)
+        fail("call target out of branch range");
     uint32_t at = c.out.code.count * 4;
-    uint32_t base = c.out.textBase + at;
-    c.out.code.push(kVeneerLis | (((target >> 16) + ((target & 0x8000) ? 1 : 0)) & 0xFFFF));
-    c.out.code.push(kVeneerAddi | (target & 0xFFFF));
-    c.out.code.push(kMtctrR12);
-    c.out.code.push(kBctr);
-    textRelocs.push(NewReloc{base + 2, kRelHa, target});
-    textRelocs.push(NewReloc{base + 6, kRelLo, target});
+    for (uint32_t i = 0; i < t.farJumpWords; ++i)
+        c.out.code.push(t.emptyWord());
+    t.farJump(c, at, target, 0);
     targets.push(target);
     offsets.push(at);
     return at;
 }
 
-static void entryVeneer(Compiler& c, uint32_t at, Method* m)
+static void linkCode(Compiler& c, Vec<Link>& links)
 {
-    c.out.code[at / 4] = kVeneerLis;
-    c.out.code[at / 4 + 1] = kVeneerAddi;
-    c.out.code[at / 4 + 2] = kMtctrR12;
-    c.out.code[at / 4 + 3] = kBctr;
-    c.out.codeFix.push(Fix{at, fxHa, 0, m});
-    c.out.codeFix.push(Fix{at + 4, fxLo, 0, m});
-}
-
-static void resolveFixes(Compiler& c, Vec<NewReloc>& textRelocs, Vec<NewReloc>& dataRelocs)
-{
-    Vec<uint32_t> veneerTargets;
-    Vec<uint32_t> veneerOffsets;
+    const Target& t = *c.w->target;
+    Vec<uint32_t> stubTargets;
+    Vec<uint32_t> stubOffsets;
     for (uint32_t i = 0; i < c.out.codeFix.count; ++i)
     {
-        const Fix& f = c.out.codeFix[i];
-        uint32_t target = f.method ? c.out.textBase + f.method->codeOffset : f.addr;
-        if (f.method && f.method->compileIndex < 0)
-            fail("call to a method that was never compiled:", f.method->key);
-        uint32_t word = c.out.code[f.at / 4];
-        uint32_t here = c.out.textBase + f.at;
-        switch (f.kind)
+        Fix f = c.out.codeFix[i];
+        uint32_t target = methodAddress(c, f.method, f.addr);
+        uint32_t here = sImage->place(c.out.textBase + f.at);
+        if (f.kind == fxCall)
         {
-            case fxRel24:
-            {
-                int32_t disp = (int32_t)(target - here);
-                if (disp < -0x2000000 || disp >= 0x2000000)
-                {
-                    uint32_t at = farVeneer(c, target, textRelocs, veneerTargets, veneerOffsets);
-                    disp = (int32_t)(c.out.textBase + at - here);
-                    if (disp < -0x2000000 || disp >= 0x2000000)
-                        fail("call target out of branch range");
-                }
-                c.out.code[f.at / 4] = (word & 0xFC000003u) | ((uint32_t)disp & 0x03FFFFFCu);
-                break;
-            }
-            case fxHa:
-                c.out.code[f.at / 4] = (word & 0xFFFF0000u) | (((target >> 16) + ((target & 0x8000) ? 1 : 0)) & 0xFFFF);
-                textRelocs.push(NewReloc{here + 2, kRelHa, target});
-                break;
-            case fxLo:
-                c.out.code[f.at / 4] = (word & 0xFFFF0000u) | (target & 0xFFFF);
-                textRelocs.push(NewReloc{here + 2, kRelLo, target});
-                break;
-            case fxAddr32:
-                c.out.code[f.at / 4] = target;
-                textRelocs.push(NewReloc{here, kRelAddr32, target});
-                break;
+            if (!t.canJump(here, sImage->place(target)))
+                target = c.out.textBase + farStub(c, target, stubTargets, stubOffsets);
+            if (!t.canJump(here, sImage->place(target)))
+                fail("call target out of branch range");
         }
+        else
+            links.push(Link{here, f.kind, target});
+        c.out.code[f.at / 4] = t.link(c.out.code[f.at / 4], f.kind, here, sImage->place(target));
     }
+}
+
+static void linkData(Compiler& c, Vec<Link>& links)
+{
     for (uint32_t i = 0; i < c.out.dataFix.count; ++i)
     {
         const Fix& f = c.out.dataFix[i];
-        uint32_t target = f.method ? c.out.textBase + f.method->codeOffset : f.addr;
-        if (f.method && f.method->compileIndex < 0)
-            fail("data refers to a method that was never compiled:", f.method->key);
+        uint32_t target = methodAddress(c, f.method, f.addr);
         if (!target)
             continue;
-        putBe32(c.out.data.items + f.at, target);
-        dataRelocs.push(NewReloc{c.out.dataBase + f.at, kRelAddr32, target});
+        target = sImage->place(target);
+        c.w->target->putPointer(c.out.data.items + f.at, target);
+        links.push(Link{c.out.dataBase + f.at, fxPointer, target});
     }
 }
 
@@ -1292,7 +1285,8 @@ static int run(const C1Input& in, C1Output& out)
     World* w = (World*)alloc(sizeof(World));
     zeroBytes(w, sizeof(World));
     gWorld = w;
-    w->bigEndian = true;
+    sImage = openImage(in.program, in.programSize, in.inflate);
+    w->target = &sImage->target();
     parseArcMap(w->map, in.map, in.mapSize);
     trace(in, "arcmap");
     Assembly* game = (Assembly*)alloc(sizeof(Assembly));
@@ -1336,9 +1330,6 @@ static int run(const C1Input& in, C1Output& out)
     trace(in, "assemblies");
     initWorld(*w);
     trace(in, "world");
-    Rpl* rpl = (Rpl*)alloc(sizeof(Rpl));
-    rplParse(*rpl, in.rpl, in.rplSize, in.inflate);
-    sRpl = rpl;
     for (uint32_t i = 0; i < w->map.types.capacity; ++i)
     {
         Map::Slot& s = w->map.types.slots[i];
@@ -1346,9 +1337,8 @@ static int run(const C1Input& in, C1Output& out)
             continue;
         MapType* mt = (MapType*)s.value;
         if (mt->rt && !mt->vt && (mt->flags & mtInstantiated) && !(mt->flags & mtInterface))
-            mt->vt = gameWord(mt->rt + 12);
+            mt->vt = gamePointer(mt->rt + w->target->rt.vtable);
     }
-    trace(in, "rpl");
     sGameInstantiated = 0;
     sThunks = Map();
     sSlotDone = Map();
@@ -1367,8 +1357,8 @@ static int run(const C1Input& in, C1Output& out)
     zeroBytes(c, sizeof(Compiler));
     c->w = w;
     c->diagnostics = in.diagnostics;
-    c->out.textBase = rplArcTextBase(*rpl);
-    c->out.dataBase = rplArcDataBase(*rpl);
+    c->out.textBase = sImage->textBase;
+    c->out.dataBase = sImage->dataBase;
     initRuntime(*c);
     c->dataAlloc(16, 16);
     useGameIfaces(*c);
@@ -1401,9 +1391,10 @@ static int run(const C1Input& in, C1Output& out)
         }
     }
     out.replaced = work.count;
-    uint32_t entryVeneers = c->out.code.count * 4;
-    for (uint32_t i = 0; i < work.count * 4; ++i)
-        c->out.code.push(0x60000000u);
+    const Target& target = *w->target;
+    uint32_t entryStubs = c->out.code.count * 4;
+    for (uint32_t i = 0; i < work.count * target.farJumpWords; ++i)
+        c->out.code.push(target.emptyWord());
     uint64_t t1 = in.ticks();
     out.ticksSetup = t1 - t0;
     out.memorySetup = gArena->used;
@@ -1426,23 +1417,23 @@ static int run(const C1Input& in, C1Output& out)
         emitHolder(*c, *sHolders[i]);
     patchGameIfaces(*c);
 
+    sImage->setTextSize(c->out.code.count * 4);
     for (uint32_t i = 0; i < work.count; ++i)
     {
         Method* m = work[i];
         if (!m->known || !m->known->addr || !(m->known->flags & mmCode))
             continue;
         uint32_t from = m->known->addr;
-        uint32_t to = c->out.textBase + m->codeOffset;
-        int32_t disp = (int32_t)(to - from);
-        if (disp < -0x2000000 || disp >= 0x2000000)
+        uint32_t to = sImage->place(c->out.textBase + m->codeOffset);
+        if (!target.canJump(from, to) && target.farJumpWords)
         {
-            uint32_t at = entryVeneers + i * 16;
-            entryVeneer(*c, at, m);
-            disp = (int32_t)(c->out.textBase + at - from);
-            if (disp < -0x2000000 || disp >= 0x2000000)
-                fail("woven method entry is out of branch range:", m->key);
+            uint32_t at = entryStubs + i * target.farJumpWords * 4;
+            target.farJump(*c, at, 0, m);
+            to = sImage->place(c->out.textBase + at);
         }
-        c->out.patches.push(Patch{from, 0x48000000u | ((uint32_t)disp & 0x03FFFFFCu), 0, true, false});
+        if (!target.canJump(from, to))
+            fail("woven method entry is out of branch range:", m->key);
+        c->out.patches.push(Patch{from, target.patchJump(target.jumpWord(), (int32_t)(to - from)), 0, true, false});
     }
 
     while (c->out.data.count % 64)
@@ -1452,19 +1443,20 @@ static int run(const C1Input& in, C1Output& out)
     c->out.patches.push(Patch{lo, c->out.dataBase, 0, false, true});
     c->out.patches.push(Patch{hi, c->out.dataBase + c->out.data.count, 0, false, true});
 
-    Vec<NewReloc> textRelocs;
-    Vec<NewReloc> dataRelocs;
-    resolveFixes(*c, textRelocs, dataRelocs);
-    Vec<WordPatch> patches;
+    Vec<Link> textLinks;
+    Vec<Link> dataLinks;
+    linkCode(*c, textLinks);
+    linkData(*c, dataLinks);
+    Vec<ImagePatch> patches;
     for (uint32_t i = 0; i < c->out.patches.count; ++i)
     {
         const Patch& p = c->out.patches[i];
-        uint32_t value = p.method ? c->out.textBase + p.method->codeOffset : p.value;
-        if (p.method && p.method->compileIndex < 0)
-            fail("patch refers to a method that was never compiled:", p.method->key);
-        patches.push(WordPatch{p.addr, value, p.reloc, value});
+        uint32_t value = methodAddress(*c, p.method, p.value);
+        if (p.pointer)
+            value = sImage->place(value);
+        patches.push(ImagePatch{p.addr, value, p.pointer});
         if (in.listing && !p.branch)
-            in.listing(in.listingContext, p.reloc ? "patch pointer" : "patch word", p.addr, value);
+            in.listing(in.listingContext, p.pointer ? "patch pointer" : "patch word", p.addr, value);
     }
     uint32_t textSize = c->out.code.count * 4;
     if (in.listing)
@@ -1480,28 +1472,26 @@ static int run(const C1Input& in, C1Output& out)
         }
     uint8_t* text = allocArray<uint8_t>(textSize + 4);
     for (uint32_t i = 0; i < c->out.code.count; ++i)
-        putBe32(text + i * 4, c->out.code[i]);
+        target.putInt(text + i * 4, c->out.code[i]);
     uint64_t t2 = in.ticks();
     out.ticksCompile = t2 - t1;
     out.memoryCompile = gArena->used;
     trace(in, "compiled");
 
-    RplEdit e{};
+    ImageEdit e{};
     e.text = text;
     e.textSize = textSize;
-    e.textBase = c->out.textBase;
-    e.textRelocs = textRelocs.items;
-    e.textRelocCount = textRelocs.count;
+    e.textLinks = textLinks.items;
+    e.textLinkCount = textLinks.count;
     e.data = c->out.data.items;
     e.dataSize = c->out.data.count;
-    e.dataBase = c->out.dataBase;
-    e.dataRelocs = dataRelocs.items;
-    e.dataRelocCount = dataRelocs.count;
+    e.dataLinks = dataLinks.items;
+    e.dataLinkCount = dataLinks.count;
     e.patches = patches.items;
     e.patchCount = patches.count;
     if (!in.write)
         fail("no output writer");
-    out.rplSize = rplWrite(*rpl, e, in.write, in.writeContext);
+    out.programSize = sImage->write(e, in.write, in.writeContext);
     out.ticksWrite = in.ticks() - t2;
     out.methods = c->methodsCompiled;
     out.ilBytes = c->ilBytes;

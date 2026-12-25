@@ -1,4 +1,4 @@
-#include "c1world.h"
+#include "c1target.h"
 
 namespace c1
 {
@@ -46,6 +46,7 @@ uint32_t primSize(Prim p)
         case pBool: case pI1: case pU1: return 1;
         case pChar: case pI2: case pU2: return 2;
         case pI8: case pU8: case pR8: return 8;
+        case pI: case pU: return gWorld->target->pointerSize;
         default: return 4;
     }
 }
@@ -673,8 +674,8 @@ static void fieldShape(Type* ft, uint32_t* size, uint32_t* align)
         *align = ft->align;
         return;
     }
-    *size = 4;
-    *align = 4;
+    *size = gWorld->target->pointerSize;
+    *align = *size;
 }
 
 void requireLayout(Type* t)
@@ -690,8 +691,8 @@ void requireLayout(Type* t)
     }
     if (t->kind != kClass && t->kind != kValue)
     {
-        t->size = 4;
-        t->align = 4;
+        t->size = gWorld->target->pointerSize;
+        t->align = t->size;
         return;
     }
     if (t->key[0] == 'o')
@@ -725,8 +726,8 @@ void requireLayout(Type* t)
             if (fa > t->align)
                 t->align = fa;
         }
-        if (t->isObject && t->align < 4)
-            t->align = 4;
+        if (t->isObject && t->align < gWorld->target->pointerSize)
+            t->align = gWorld->target->pointerSize;
         return;
     }
     uint32_t offset = 0;
@@ -742,8 +743,8 @@ void requireLayout(Type* t)
         }
         if (t->isObject)
         {
-            offset = 4;
-            align = 4;
+            offset = gWorld->target->pointerSize;
+            align = offset;
         }
     }
     bool any = false;
@@ -782,7 +783,7 @@ uint32_t valueSize(Type* t)
         requireLayout(t);
         return t->size;
     }
-    return 4;
+    return gWorld->target->pointerSize;
 }
 
 uint32_t valueAlign(Type* t)
@@ -794,7 +795,7 @@ uint32_t valueAlign(Type* t)
         requireLayout(t);
         return t->align;
     }
-    return 4;
+    return gWorld->target->pointerSize;
 }
 
 bool containsRefs(Type* t)
@@ -969,7 +970,7 @@ static bool patchParamsAgree(Assembly* ta, uint32_t trow, uint32_t tflags, Assem
 
 static uint32_t swapEndianHelper(Type* owner, uint32_t row)
 {
-    if (!gWorld->bigEndian || !sameText(owner->name, "BinaryPrimitives") || !sameText(owner->ns, "System.Buffers.Binary"))
+    if (!gWorld->target->bigEndian || !sameText(owner->name, "BinaryPrimitives") || !sameText(owner->ns, "System.Buffers.Binary"))
         return row;
     Assembly* a = owner->asmb;
     const char* name = a->str(a->col(tMethodDef, row, 3));
@@ -1003,6 +1004,12 @@ static uint32_t swapEndianHelper(Type* owner, uint32_t row)
         if (sameText(a->str(a->col(tMethodDef, m, 3)), other.data) && sameText(sigKeyFrom(a, a->blob(a->col(tMethodDef, m, 4)), &sym, 0), key))
             return m;
     fail("endian twin missing:", name);
+}
+
+static uint32_t linkedFunction(const char* name)
+{
+    const uint32_t* addr = (const uint32_t*)gWorld->map.runtime.get(name);
+    return addr && *addr < 0x10000000u ? *addr : 0;
 }
 
 Method* methodFromDef(Type* owner, uint32_t row, Type** margs, uint32_t margCount)
@@ -1098,8 +1105,8 @@ Method* methodFromDef(Type* owner, uint32_t row, Type** margs, uint32_t margCoun
             const char* entry = a->str(a->col(tImplMap, i, 2));
             if (sameText(module, "rt"))
                 m->rtNative = entry;
-            else if (sameText(module, "cafe"))
-                m->cafeEntry = entry;
+            else
+                m->nativeAddr = linkedFunction(entry);
         }
     }
     gWorld->methodByKey.put(m->key, m);

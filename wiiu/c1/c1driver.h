@@ -25,8 +25,8 @@ struct C1Input
     uint32_t changedCount;
     const char* map;
     uint32_t mapSize;
-    const uint8_t* rpl;
-    uint32_t rplSize;
+    const uint8_t* program;
+    uint32_t programSize;
     C1Inflate inflate;
     void* memory;
     uint32_t memorySize;
@@ -44,7 +44,7 @@ struct C1Output
     int ok;
     char error[2048];
     int32_t errorMod;
-    uint32_t rplSize;
+    uint32_t programSize;
     uint32_t methods;
     uint32_t ilBytes;
     uint32_t codeBytes;
@@ -59,4 +59,7 @@ struct C1Output
     uint64_t ticksWrite;
 };
 
+const uint32_t kC1ProgramHead = 0x80;
+
+uint32_t c1ProgramSize(const uint8_t* head, uint32_t fileSize);
 int c1Compile(const C1Input& in, C1Output& out);

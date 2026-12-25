@@ -1,14 +1,7 @@
-#include "c1impl.h"
+#include "c1target.h"
 
 namespace c1
 {
-
-struct ArgSrc
-{
-    SType s;
-    uint32_t off;
-    Type* declared;
-};
 
 static uint32_t helperAddr(const char* name)
 {
@@ -23,189 +16,22 @@ uint32_t methodCallAddr(Compiler& c, Method* m, bool* viaC1)
     *viaC1 = false;
     if (uint32_t address = c.precompiled(m))
         return address;
-    if (m->cafeEntry && !(m->known && m->known->addr && (m->known->flags & mmCode)))
-    {
-        uint32_t* entry = (uint32_t*)c.w->map.runtime.get(m->cafeEntry);
-        if (!entry || !*entry || *entry >= 0x10000000u)
-            fail("native import not available to mod code:", m->cafeEntry);
-        return *entry;
-    }
+    if (m->nativeAddr)
+        return m->nativeAddr;
     c.enqueue(m);
     *viaC1 = true;
     return 0;
-}
-
-static SType declaredSt(Type* t)
-{
-    return stOf(t);
-}
-
-static void marshal(G& g, ArgSrc* src, uint32_t count, bool hiddenRet, uint32_t retTemp)
-{
-    uint32_t gr = 3, fr = 1, stackAt = 8;
-    if (hiddenRet)
-    {
-        addi(g, 3, 1, (int32_t)retTemp);
-        gr = 4;
-    }
-    for (uint32_t i = 0; i < count; ++i)
-    {
-        SType want = src[i].declared ? declaredSt(src[i].declared) : src[i].s;
-        SType have = src[i].s;
-        uint32_t off = src[i].off;
-        switch (want.k)
-        {
-            case skI8:
-                if ((gr - 3) & 1)
-                    ++gr;
-                if (gr <= 9)
-                {
-                    if (have.k == skI8)
-                    {
-                        lwz(g, gr, (int32_t)off);
-                        lwz(g, gr + 1, (int32_t)off + 4);
-                    }
-                    else
-                    {
-                        lwz(g, gr + 1, (int32_t)off);
-                        put(g, iX(gr + 1, gr, 0, 824) | (31u << 11));
-                    }
-                    gr += 2;
-                }
-                else
-                {
-                    gr = 11;
-                    stackAt = (stackAt + 7) & ~7u;
-                    if (have.k == skI8)
-                    {
-                        lwz(g, 0, (int32_t)off);
-                        stw(g, 0, (int32_t)stackAt);
-                        lwz(g, 0, (int32_t)off + 4);
-                        stw(g, 0, (int32_t)stackAt + 4);
-                    }
-                    else
-                    {
-                        lwz(g, 0, (int32_t)off);
-                        stw(g, 0, (int32_t)stackAt + 4);
-                        put(g, iX(0, 0, 0, 824) | (31u << 11));
-                        stw(g, 0, (int32_t)stackAt);
-                    }
-                    stackAt += 8;
-                }
-                break;
-            case skR4:
-            case skR8:
-            {
-                uint32_t f = fr <= 8 ? fr : 13;
-                if (have.k == skR4)
-                    put(g, iD(opLfs, f, 1, (int32_t)off));
-                else if (have.k == skR8)
-                    put(g, iD(opLfd, f, 1, (int32_t)off));
-                else
-                    fail("float argument from a non-float value in", g.m->key);
-                if (want.k == skR4 && have.k == skR8)
-                    put(g, iF(63, f, 0, f, 0, 12));
-                if (fr <= 8)
-                    ++fr;
-                else
-                {
-                    if (want.k == skR8)
-                        stackAt = (stackAt + 7) & ~7u;
-                    put(g, iD(want.k == skR4 ? opStfs : opStfd, f, 1, (int32_t)stackAt));
-                    stackAt += want.k == skR4 ? 4 : 8;
-                }
-                break;
-            }
-            case skVal:
-                if (have.k != skVal)
-                    fail("value type argument from a non-value in", g.m->key);
-                if (gr <= 10)
-                    addi(g, gr++, 1, (int32_t)off);
-                else
-                {
-                    addi(g, 0, 1, (int32_t)off);
-                    stw(g, 0, (int32_t)stackAt);
-                    stackAt += 4;
-                }
-                break;
-            default:
-            {
-                uint32_t r = gr <= 10 ? gr : 0;
-                lwz(g, r, (int32_t)off + (have.k == skI8 ? 4 : 0));
-                if (src[i].declared && src[i].declared->kind == kPrim)
-                    narrowReg(g, src[i].declared, r);
-                if (gr <= 10)
-                    ++gr;
-                else
-                {
-                    stw(g, 0, (int32_t)stackAt);
-                    stackAt += 4;
-                }
-                break;
-            }
-        }
-    }
-    if (stackAt > 8 && stackAt - 8 > g.outArea)
-        g.outArea = stackAt - 8;
 }
 
 static void storeResult(G& g, Type* ret, uint32_t depth, bool hiddenRet, uint32_t retTemp)
 {
     if (ret->kind == kPrim && ret->prim == pVoid)
         return;
-    SType s = stOf(ret);
-    push(g, s);
-    uint32_t dst = slotAt(g, depth);
-    switch (s.k)
-    {
-        case skI8:
-            stw(g, 3, (int32_t)dst);
-            stw(g, 4, (int32_t)dst + 4);
-            return;
-        case skR4: put(g, iD(opStfs, 1, 1, (int32_t)dst)); return;
-        case skR8: put(g, iD(opStfd, 1, 1, (int32_t)dst)); return;
-        case skVal:
-        {
-            uint32_t size = valueSize(ret);
-            if (hiddenRet)
-            {
-                copyMem(g, 1, (int32_t)dst, 1, (int32_t)retTemp, size);
-                return;
-            }
-            uint32_t t = g.scratch;
-            stw(g, 3, (int32_t)t);
-            stw(g, 4, (int32_t)t + 4);
-            uint32_t at = size <= 4 ? 4 - size : 8 - size;
-            copyMem(g, 1, (int32_t)dst, 1, (int32_t)(t + at), size);
-            return;
-        }
-        default:
-            narrowReg(g, ret, 3);
-            stw(g, 3, (int32_t)dst);
-            return;
-    }
-}
-
-static void callVia(G& g, uint32_t ptrReg)
-{
-    put(g, iX(ptrReg, 9, 0, 467) | (0u << 11));
-    put(g, 0x4E800421u);
-}
-
-static uint32_t ctrMove(uint32_t reg)
-{
-    return (31u << 26) | (reg << 21) | (9u << 16) | (467u << 1);
-}
-
-static void callCtr(G& g, uint32_t reg)
-{
-    put(g, ctrMove(reg));
-    put(g, 0x4E800421u);
-}
-
-static bool isNullable(Type* t)
-{
-    return t->kind == kValue && t->argCount == 1 && sameText(t->fullName, "System.Nullable`1");
+    push(g, stOf(ret));
+    if (hiddenRet)
+        copyMem(g, rFrame, (int32_t)slotAt(g, depth), rFrame, (int32_t)retTemp, valueSize(ret));
+    else
+        g.t->storeResult(g, ret, slotAt(g, depth));
 }
 
 static bool implementsGeneric(Type* t, const char* iface)
@@ -242,25 +68,28 @@ static void singleton(G& g, const char* yes, const char* no, const char* iface, 
     else
     {
         if (!inst->singleton)
-            inst->singleton = g.c->out.dataBase + g.c->dataAlloc(4, 4);
+            inst->singleton = g.c->out.dataBase + g.c->dataAlloc(g.t->pointerSize, g.t->pointerSize);
         slot = inst->singleton;
     }
     uint32_t d = g.stack.count;
     push(g, SType{skRef, inst});
-    loadAddr(g, 3, slot);
-    li32(g, 4, (int32_t)inst->size);
-    loadAddr(g, 5, g.c->rtOf(inst));
+    loadAddr(g, rArg0, slot);
+    g.t->constant(g, rArg1, (int32_t)inst->size);
+    loadAddr(g, rArg2, g.c->rtOf(inst));
     callAbs(g, helperAddr("rt_singleton"));
-    stw(g, 3, (int32_t)slotAt(g, d));
+    storeSlotPointer(g, rArg0, d);
 }
 
-static void fvalue(G& g, uint32_t depth, uint32_t f)
+static uint32_t dataBlob(G& g, Field* f, uint32_t elemSize)
 {
-    SType s = g.stack[depth];
-    if (s.k == skR4)
-        put(g, iD(opLfs, f, 1, (int32_t)slotAt(g, depth)));
-    else
-        put(g, iD(opLfd, f, 1, (int32_t)slotAt(g, depth)));
+    uint32_t size = valueSize(f->type);
+    const uint8_t* raw = f->owner->asmb->rva(f->rva);
+    uint32_t at = g.c->dataAlloc(size ? size : 1, 8);
+    uint8_t* data = g.c->out.data.items + at;
+    for (uint32_t i = 0; i + elemSize <= size; i += elemSize)
+        for (uint32_t b = 0; b < elemSize; ++b)
+            data[i + b] = raw[g.t->bigEndian ? i + elemSize - 1 - b : i + b];
+    return g.c->out.dataBase + at;
 }
 
 static void blobInit(G& g, Field* f, Type* elem, uint32_t arrDepth, bool md)
@@ -270,22 +99,16 @@ static void blobInit(G& g, Field* f, Type* elem, uint32_t arrDepth, bool md)
     uint32_t es = valueSize(elem);
     if (elem->kind != kPrim || !es)
         fail("InitializeArray on a non-primitive array in", g.m->key);
-    Type* ft = f->type;
-    uint32_t size = valueSize(ft);
-    const uint8_t* raw = f->owner->asmb->rva(f->rva);
-    uint32_t at = g.c->dataAlloc(size ? size : 1, 8);
-    for (uint32_t i = 0; i + es <= size; i += es)
-        for (uint32_t b = 0; b < es; ++b)
-            g.c->out.data[at + i + b] = raw[i + es - 1 - b];
-    lwz(g, 3, (int32_t)slotAt(g, arrDepth));
+    uint32_t blob = dataBlob(g, f, es);
+    loadSlotPointer(g, rArg0, arrDepth);
     if (md)
     {
         callAbs(g, helperAddr("rt_md_data"));
     }
     else
-        addi(g, 3, 3, 8);
-    loadAddr(g, 4, g.c->out.dataBase + at);
-    li32(g, 5, (int32_t)((size / es) * es));
+        g.t->addImm(g, rArg0, rArg0, (int32_t)g.t->arrayData);
+    loadAddr(g, rArg1, blob);
+    g.t->constant(g, rArg2, (int32_t)(valueSize(f->type) / es * es));
     callAbs(g, g.c->rt.memCopy);
 }
 
@@ -301,16 +124,16 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
     {
         uint32_t d = g.stack.count;
         push(g, SType{skI4, primType(pI4)});
-        put(g, iD(opAddi, 3, 0, 0));
-        stw(g, 3, (int32_t)slotAt(g, d));
+        g.t->constant(g, rArg0, 0);
+        storeSlotPointer(g, rArg0, d);
         return true;
     }
     if ((sameText(n, "get_IsSupported") || sameText(n, "get_IsHardwareAccelerated")) && (textLen(owner) >= 21 && sameBytes(owner, "System.Numerics.Vector", 21)))
     {
         uint32_t d = g.stack.count;
         push(g, SType{skI4, primType(pI4)});
-        put(g, iD(opAddi, 3, 0, 0));
-        stw(g, 3, (int32_t)slotAt(g, d));
+        g.t->constant(g, rArg0, 0);
+        storeSlotPointer(g, rArg0, d);
         return true;
     }
     Text key;
@@ -328,9 +151,9 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         pop(g);
         uint32_t d = g.stack.count;
         push(g, SType{skI4, primType(pI4)});
-        lwz(g, 3, (int32_t)slotAt(g, d));
+        loadSlotPointer(g, rArg0, d);
         callAbs(g, g.c->rt.objHash);
-        stw(g, 3, (int32_t)slotAt(g, d));
+        storeSlotPointer(g, rArg0, d);
         return true;
     }
     if (sameText(k, "System.Collections.Generic.EqualityComparer`1.get_Default"))
@@ -361,11 +184,11 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
                 return false;
             uint32_t d = g.stack.count - 3;
             ArgSrc src[2];
-            src[0] = ArgSrc{SType{skPtr, byRefOf(kt)}, temp(g, 4), 0};
-            addi(g, 3, 1, (int32_t)slotAt(g, d + 1));
-            stw(g, 3, (int32_t)src[0].off);
+            src[0] = ArgSrc{SType{skPtr, byRefOf(kt)}, temp(g, g.t->pointerSize), 0};
+            g.t->addImm(g, rArg0, rFrame, (int32_t)slotAt(g, d + 1));
+            g.t->storePointer(g, rArg0, (int32_t)src[0].off);
             src[1] = ArgSrc{g.stack[d + 2], slotAt(g, d + 2), kt};
-            marshal(g, src, 2, false, 0);
+            g.t->marshal(g, src, 2, false, 0);
             callMethod(g, eq);
             pop(g);
             pop(g);
@@ -378,28 +201,15 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         pop(g);
         uint32_t d = g.stack.count;
         if (a.k == skI8)
-        {
-            lwz(g, 3, (int32_t)slotAt(g, d + 1));
-            lwz(g, 4, (int32_t)slotAt(g, d + 1) + 4);
-            lwz(g, 5, (int32_t)slotAt(g, d + 2));
-            lwz(g, 6, (int32_t)slotAt(g, d + 2) + 4);
-            put(g, iX(3, 3, 5, 316));
-            put(g, iX(4, 4, 6, 316));
-            put(g, iX(3, 3, 4, 444));
-            put(g, iD(opCmpi, 0, 3, 0));
-        }
+            g.t->compareLongs(g, a, slotAt(g, d + 1), b, slotAt(g, d + 2), true);
         else
         {
-            lwz(g, 3, (int32_t)slotAt(g, d + 1));
-            lwz(g, 4, (int32_t)slotAt(g, d + 2));
-            put(g, iX(0, 3, 4, 32));
+            loadSlotPointer(g, rArg0, d + 1);
+            loadSlotPointer(g, rArg1, d + 2);
+            g.t->compareInts(g, rArg0, rArg1, true);
         }
-        (void)b;
         push(g, SType{skI4, primType(pI4)});
-        put(g, iD(opAddi, 3, 0, 1));
-        put(g, (16u << 26) | (12u << 21) | (2u << 16) | 8u);
-        put(g, iD(opAddi, 3, 0, 0));
-        stw(g, 3, (int32_t)slotAt(g, d));
+        g.t->boolResult(g, cEq, slotAt(g, d));
         return true;
     }
     if (sameText(k, "System.Collections.Generic.EqualityComparer`1.GetHashCode") && argc == 2)
@@ -407,26 +217,11 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         Type* kt = t->owner->args[0];
         if (kt->kind != kPrim || !(kt->prim == pI4 || kt->prim == pU4 || kt->prim == pI8 || kt->prim == pU8 || kt->prim == pChar))
             return false;
-        SType a = pop(g);
+        pop(g);
         pop(g);
         uint32_t d = g.stack.count;
         push(g, SType{skI4, primType(pI4)});
-        if (a.k == skI8)
-        {
-            lwz(g, 3, (int32_t)slotAt(g, d + 1));
-            lwz(g, 4, (int32_t)slotAt(g, d + 1) + 4);
-            put(g, iX(4, 3, 3, 316));
-        }
-        else
-        {
-            lwz(g, 3, (int32_t)slotAt(g, d + 1));
-            if (kt->prim == pChar)
-            {
-                put(g, iRlwinm(4, 3, 16, 0, 15));
-                put(g, iX(3, 3, 4, 444));
-            }
-        }
-        stw(g, 3, (int32_t)slotAt(g, d));
+        g.t->hashPrimitive(g, kt->prim, slotAt(g, d + 1), slotAt(g, d));
         return true;
     }
     if (sameText(k, "System.Object.GetType"))
@@ -434,11 +229,11 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         pop(g);
         uint32_t d = g.stack.count;
         push(g, SType{skRef, g.c->w->object});
-        lwz(g, 3, (int32_t)slotAt(g, d));
-        nullCheck(g, 3);
-        put(g, iD(opLwz, 3, 3, 0));
+        loadSlotPointer(g, rArg0, d);
+        nullCheck(g, rArg0);
+        g.t->loadPointer(g, rArg0, 0, rArg0);
         callAbs(g, g.c->rt.typeFor);
-        stw(g, 3, (int32_t)slotAt(g, d));
+        storeSlotPointer(g, rArg0, d);
         return true;
     }
     if (sameText(k, "System.BitConverter.UInt64BitsToDouble") || sameText(k, "System.BitConverter.Int64BitsToDouble"))
@@ -465,11 +260,7 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         uint32_t d = g.stack.count;
         push(g, SType{skI4, primType(pI4)});
         if (a.k == skR8)
-        {
-            put(g, iD(opLfd, 1, 1, (int32_t)slotAt(g, d)));
-            put(g, iF(63, 1, 0, 1, 0, 12));
-            put(g, iD(opStfs, 1, 1, (int32_t)slotAt(g, d)));
-        }
+            g.t->storePrimitive(g, primType(pR4), a.k, slotAt(g, d), rFrame, (int32_t)slotAt(g, d));
         return true;
     }
     if (sameText(k, "System.String.get_Chars"))
@@ -478,50 +269,19 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         pop(g);
         uint32_t d = g.stack.count;
         push(g, SType{skI4, primType(pChar)});
-        lwz(g, 11, (int32_t)slotAt(g, d));
-        nullCheck(g, 11);
-        lwz(g, 4, (int32_t)slotAt(g, d + 1) + (i.k == skI8 ? 4 : 0));
-        put(g, iD(opLwz, 0, 11, (int32_t)g.c->rt.stringLength));
-        put(g, iX(0, 4, 0, 32));
+        loadSlotPointer(g, rBase, d);
+        nullCheck(g, rBase);
+        loadSlotLow(g, rArg1, d + 1, i.k);
+        g.t->loadInt(g, rTemp, (int32_t)g.c->rt.stringLength, rBase);
+        g.t->compareInts(g, rArg1, rTemp, true);
         throwIf(g, cGeU, 1);
-        put(g, iX(4, 4, 4, 266));
-        put(g, iX(11, 11, 4, 266));
-        put(g, iD(opLhz, 3, 11, (int32_t)g.c->rt.stringChars));
-        stw(g, 3, (int32_t)slotAt(g, d));
+        g.t->loadChar(g, g.c->rt.stringChars);
+        storeSlotPointer(g, rArg0, d);
         return true;
     }
     if (sameText(k, "System.Math.Abs") || sameText(k, "System.MathF.Abs"))
     {
-        SType a = topAt(g, 0);
-        uint32_t s = slotAt(g, g.stack.count - 1);
-        if (a.k == skR4 || a.k == skR8)
-        {
-            fvalue(g, g.stack.count - 1, 1);
-            put(g, iF(63, 1, 0, 1, 0, 264));
-            put(g, iD(a.k == skR4 ? opStfs : opStfd, 1, 1, (int32_t)s));
-            return true;
-        }
-        if (a.k == skI8)
-        {
-            lwz(g, 3, (int32_t)s);
-            lwz(g, 4, (int32_t)s + 4);
-            put(g, iD(opCmpi, 0, 3, 0));
-            bcSkip3:
-            put(g, (16u << 26) | (4u << 21) | (0u << 16) | 12u);
-            put(g, iD(opSubfic, 4, 4, 0));
-            put(g, iX(3, 3, 0, 200));
-            stw(g, 3, (int32_t)s);
-            stw(g, 4, (int32_t)s + 4);
-            return true;
-        }
-        lwz(g, 3, (int32_t)s);
-        li32(g, 4, (int32_t)0x80000000u);
-        put(g, iX(0, 3, 4, 0));
-        throwIf(g, cEq, 4);
-        put(g, iD(opCmpi, 0, 3, 0));
-        put(g, (16u << 26) | (4u << 21) | (0u << 16) | 8u);
-        put(g, iX(3, 3, 0, 104));
-        stw(g, 3, (int32_t)s);
+        g.t->absolute(g, topAt(g, 0).k, slotAt(g, g.stack.count - 1));
         return true;
     }
     if (sameText(k, "System.Math.Sqrt") || sameText(k, "System.MathF.Sqrt") || sameText(k, "System.Math.Floor") || sameText(k, "System.MathF.Floor") || sameText(k, "System.Math.Ceiling"))
@@ -529,11 +289,12 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         bool single = owner[11] == 'F';
         const char* fn = n[0] == 'S' ? (single ? "sqrtf" : "sqrt") : n[0] == 'F' ? (single ? "rt_floorf" : "rt_floor") : "rt_ceil";
         uint32_t d = g.stack.count - 1;
-        fvalue(g, d, 1);
+        SK kind = single ? skR4 : skR8;
+        g.t->loadFloat(g, g.stack[d].k, slotAt(g, d), 1, kind);
         pop(g);
         callAbs(g, helperAddr(fn));
-        push(g, SType{single ? skR4 : skR8, primType(single ? pR4 : pR8)});
-        put(g, iD(single ? opStfs : opStfd, 1, 1, (int32_t)slotAt(g, d)));
+        push(g, SType{kind, primType(single ? pR4 : pR8)});
+        g.t->storeFloat(g, kind, 1, slotAt(g, d));
         return true;
     }
     if (sameText(k, "System.Type.GetTypeFromHandle"))
@@ -541,9 +302,9 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         SType h = pop(g);
         uint32_t d = g.stack.count;
         push(g, SType{skRef, h.t});
-        lwz(g, 3, (int32_t)slotAt(g, d));
+        loadSlotPointer(g, rArg0, d);
         callAbs(g, g.c->rt.typeFor);
-        stw(g, 3, (int32_t)slotAt(g, d));
+        storeSlotPointer(g, rArg0, d);
         return true;
     }
     if (sameText(k, "System.Type.get_IsValueType"))
@@ -553,13 +314,13 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         push(g, SType{skI4, primType(pI4)});
         if (a.t && a.t->kind != kClass)
         {
-            li32(g, 3, isValueType(a.t) ? 1 : 0);
-            stw(g, 3, (int32_t)slotAt(g, d));
+            g.t->constant(g, rArg0, isValueType(a.t) ? 1 : 0);
+            storeSlotPointer(g, rArg0, d);
             return true;
         }
-        lwz(g, 3, (int32_t)slotAt(g, d));
+        loadSlotPointer(g, rArg0, d);
         callAbs(g, helperAddr("k_type_is_value"));
-        stw(g, 3, (int32_t)slotAt(g, d));
+        storeSlotPointer(g, rArg0, d);
         return true;
     }
     if (sameText(k, "System.Type.op_Equality") || sameText(k, "System.Type.op_Inequality"))
@@ -568,14 +329,10 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         pop(g);
         uint32_t d = g.stack.count;
         push(g, SType{skI4, primType(pI4)});
-        lwz(g, 3, (int32_t)slotAt(g, d));
-        lwz(g, 4, (int32_t)slotAt(g, d + 1));
-        put(g, iX(0, 3, 4, 32));
-        bool eq = n[3] == 'E';
-        put(g, iD(opAddi, 3, 0, 1));
-        put(g, (16u << 26) | ((eq ? 12u : 4u) << 21) | (2u << 16) | 8u);
-        put(g, iD(opAddi, 3, 0, 0));
-        stw(g, 3, (int32_t)slotAt(g, d));
+        loadSlotPointer(g, rArg0, d);
+        loadSlotPointer(g, rArg1, d + 1);
+        g.t->comparePointers(g, rArg0, rArg1);
+        g.t->boolResult(g, n[3] == 'E' ? cEq : cNe, slotAt(g, d));
         return true;
     }
     if (sameText(k, "System.Runtime.CompilerServices.RuntimeHelpers.InitializeArray"))
@@ -595,8 +352,8 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
     {
         uint32_t d = g.stack.count;
         push(g, SType{skI4, primType(pI4)});
-        li32(g, 3, hasRefsType(t->margs[0]) ? 1 : 0);
-        stw(g, 3, (int32_t)slotAt(g, d));
+        g.t->constant(g, rArg0, hasRefsType(t->margs[0]) ? 1 : 0);
+        storeSlotPointer(g, rArg0, d);
         return true;
     }
     if (sameText(k, "System.Runtime.CompilerServices.RuntimeHelpers.IsBitwiseEquatable"))
@@ -604,8 +361,8 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         Type* bt = t->margs[0];
         uint32_t d = g.stack.count;
         push(g, SType{skI4, primType(pI4)});
-        li32(g, 3, bt->kind == kPrim && bt->prim != pR4 && bt->prim != pR8 ? 1 : 0);
-        stw(g, 3, (int32_t)slotAt(g, d));
+        g.t->constant(g, rArg0, bt->kind == kPrim && bt->prim != pR4 && bt->prim != pR8 ? 1 : 0);
+        storeSlotPointer(g, rArg0, d);
         return true;
     }
     if (sameText(k, "System.Runtime.CompilerServices.RuntimeHelpers.IsKnownConstant"))
@@ -613,8 +370,8 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         pop(g);
         uint32_t d = g.stack.count;
         push(g, SType{skI4, primType(pI4)});
-        put(g, iD(opAddi, 3, 0, 0));
-        stw(g, 3, (int32_t)slotAt(g, d));
+        g.t->constant(g, rArg0, 0);
+        storeSlotPointer(g, rArg0, d);
         return true;
     }
     if (sameText(k, "System.Runtime.CompilerServices.RuntimeHelpers.CreateSpan"))
@@ -636,19 +393,15 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
             fail("CreateSpan layout not understood in", g.m->key);
         uint32_t es = valueSize(elem);
         uint32_t size = valueSize(f.field->type);
-        const uint8_t* raw = f.field->owner->asmb->rva(f.field->rva);
-        uint32_t at = g.c->dataAlloc(size ? size : 1, 8);
-        for (uint32_t i = 0; i + es <= size; i += es)
-            for (uint32_t b = 0; b < es; ++b)
-                g.c->out.data[at + i + b] = raw[i + es - 1 - b];
+        uint32_t blob = dataBlob(g, f.field, es);
         uint32_t d = g.stack.count;
         push(g, SType{skVal, span});
         uint32_t s = slotAt(g, d);
-        zeroMem(g, 1, (int32_t)s, valueSize(span));
-        loadAddr(g, 3, g.c->out.dataBase + at);
-        stw(g, 3, (int32_t)(s + ref->offset));
-        li32(g, 3, (int32_t)(size / es));
-        stw(g, 3, (int32_t)(s + len->offset));
+        zeroMem(g, rFrame, (int32_t)s, valueSize(span));
+        loadAddr(g, rArg0, blob);
+        g.t->storePointer(g, rArg0, (int32_t)(s + ref->offset));
+        g.t->constant(g, rArg0, (int32_t)(size / es));
+        g.t->storeInt(g, rArg0, (int32_t)(s + len->offset));
         return true;
     }
     if (sameText(k, "System.Activator.CreateInstance") && t->margCount == 1 && argc == 0)
@@ -658,7 +411,7 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         if (made->kind == kPrim || made->kind == kValue)
         {
             push(g, stOf(made));
-            zeroMem(g, 1, (int32_t)slotAt(g, d), stSize(stOf(made)));
+            zeroMem(g, rFrame, (int32_t)slotAt(g, d), stSize(stOf(made)));
             return true;
         }
         Method* ctor = findMethodByName(made, ".ctor", 0);
@@ -667,10 +420,10 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         g.c->instantiate(made);
         requireLayout(made);
         push(g, SType{skRef, made});
-        li32(g, 3, (int32_t)made->size);
-        loadAddr(g, 4, g.c->rtOf(made));
+        g.t->constant(g, rArg0, (int32_t)made->size);
+        loadAddr(g, rArg1, g.c->rtOf(made));
         callAbs(g, g.c->rt.newObj);
-        stw(g, 3, (int32_t)slotAt(g, d));
+        storeSlotPointer(g, rArg0, d);
         callMethod(g, ctor);
         return true;
     }
@@ -684,10 +437,10 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         g.c->instantiate(made);
         requireLayout(made);
         push(g, SType{skRef, made});
-        li32(g, 3, (int32_t)made->size);
-        loadAddr(g, 4, g.c->rtOf(made));
+        g.t->constant(g, rArg0, (int32_t)made->size);
+        loadAddr(g, rArg1, g.c->rtOf(made));
         callAbs(g, g.c->rt.newObj);
-        stw(g, 3, (int32_t)slotAt(g, d));
+        storeSlotPointer(g, rArg0, d);
         return true;
     }
     if (sameText(k, "System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference") && t->margCount == 1)
@@ -695,9 +448,9 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         pop(g);
         uint32_t d = g.stack.count;
         push(g, SType{skPtr, byRefOf(t->margs[0])});
-        lwz(g, 3, (int32_t)slotAt(g, d));
-        addi(g, 3, 3, 8);
-        stw(g, 3, (int32_t)slotAt(g, d));
+        loadSlotPointer(g, rArg0, d);
+        g.t->addImm(g, rArg0, rArg0, (int32_t)g.t->arrayData);
+        storeSlotPointer(g, rArg0, d);
         return true;
     }
     if (sameText(k, "System.Array.Copy") && (argc == 5 || argc == 3))
@@ -707,17 +460,20 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         uint32_t d = g.stack.count;
         if (argc == 5)
         {
-            for (uint32_t i = 0; i < 5; ++i)
-                lwz(g, 3 + i, (int32_t)slotAt(g, d + i));
+            loadSlotPointer(g, rArg0, d);
+            loadSlotInt(g, rArg1, d + 1);
+            loadSlotPointer(g, rArg2, d + 2);
+            loadSlotInt(g, rArg3, d + 3);
+            loadSlotInt(g, rArg4, d + 4);
             callAbs(g, g.c->rt.arrayCopy);
         }
         else
         {
-            lwz(g, 3, (int32_t)slotAt(g, d));
-            put(g, iD(opAddi, 4, 0, 0));
-            lwz(g, 5, (int32_t)slotAt(g, d + 1));
-            put(g, iD(opAddi, 6, 0, 0));
-            lwz(g, 7, (int32_t)slotAt(g, d + 2));
+            loadSlotPointer(g, rArg0, d);
+            g.t->constant(g, rArg1, 0);
+            loadSlotPointer(g, rArg2, d + 1);
+            g.t->constant(g, rArg3, 0);
+            loadSlotInt(g, rArg4, d + 2);
             callAbs(g, g.c->rt.arrayCopy);
         }
         return true;
@@ -728,9 +484,9 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         pop(g);
         pop(g);
         uint32_t d = g.stack.count;
-        lwz(g, 3, (int32_t)slotAt(g, d));
-        lwz(g, 4, (int32_t)slotAt(g, d + 1));
-        lwz(g, 5, (int32_t)slotAt(g, d + 2));
+        loadSlotPointer(g, rArg0, d);
+        loadSlotPointer(g, rArg1, d + 1);
+        loadSlotPointer(g, rArg2, d + 2);
         callAbs(g, g.c->rt.arrayClear);
         return true;
     }
@@ -757,12 +513,7 @@ static bool unsafeOp(G& g, Method* t, uint32_t argc)
         SType a = pop(g);
         uint32_t d = g.stack.count;
         push(g, a);
-        lwz(g, 3, (int32_t)slotAt(g, d));
-        lwz(g, 4, (int32_t)slotAt(g, d + 1) + (b.k == skI8 ? 4 : 0));
-        li32(g, 0, (int32_t)valueSize(first));
-        put(g, iX(4, 4, 0, 235));
-        put(g, n[0] == 'A' ? iX(3, 3, 4, 266) : iX(3, 4, 3, 40));
-        stw(g, 3, (int32_t)slotAt(g, d));
+        g.t->scalePointer(g, valueSize(first), b.k, slotAt(g, d), slotAt(g, d + 1), n[0] == 'S');
         return true;
     }
     if (sameText(n, "AddByteOffset") || sameText(n, "SubtractByteOffset"))
@@ -771,10 +522,7 @@ static bool unsafeOp(G& g, Method* t, uint32_t argc)
         SType a = pop(g);
         uint32_t d = g.stack.count;
         push(g, a);
-        lwz(g, 3, (int32_t)slotAt(g, d));
-        lwz(g, 4, (int32_t)slotAt(g, d + 1) + (b.k == skI8 ? 4 : 0));
-        put(g, n[0] == 'A' ? iX(3, 3, 4, 266) : iX(3, 4, 3, 40));
-        stw(g, 3, (int32_t)slotAt(g, d));
+        g.t->scalePointer(g, 1, b.k, slotAt(g, d), slotAt(g, d + 1), n[0] == 'S');
         return true;
     }
     if (sameText(n, "ByteOffset"))
@@ -782,19 +530,19 @@ static bool unsafeOp(G& g, Method* t, uint32_t argc)
         pop(g);
         pop(g);
         uint32_t d = g.stack.count;
-        push(g, SType{skI4, primType(pI)});
-        lwz(g, 3, (int32_t)slotAt(g, d));
-        lwz(g, 4, (int32_t)slotAt(g, d + 1));
-        put(g, iX(3, 3, 4, 40));
-        stw(g, 3, (int32_t)slotAt(g, d));
+        push(g, nativeSt(pI));
+        loadSlotPointer(g, rArg0, d);
+        loadSlotPointer(g, rArg1, d + 1);
+        g.t->subtractPointers(g);
+        storeSlotPointer(g, rArg0, d);
         return true;
     }
     if (sameText(n, "NullRef"))
     {
         uint32_t d = g.stack.count;
         push(g, SType{skPtr, t->ret});
-        put(g, iD(opAddi, 3, 0, 0));
-        stw(g, 3, (int32_t)slotAt(g, d));
+        g.t->constant(g, rArg0, 0);
+        storeSlotPointer(g, rArg0, d);
         return true;
     }
     if (sameText(n, "IsNullRef") || sameText(n, "AreSame") || sameText(n, "IsAddressLessThan") || sameText(n, "IsAddressGreaterThan"))
@@ -805,36 +553,33 @@ static bool unsafeOp(G& g, Method* t, uint32_t argc)
         pop(g);
         uint32_t d = g.stack.count;
         push(g, SType{skI4, primType(pI4)});
-        lwz(g, 3, (int32_t)slotAt(g, d));
+        loadSlotPointer(g, rArg0, d);
         if (unary)
-            put(g, iD(opCmpli, 0, 3, 0));
+            g.t->compareNull(g, rArg0);
         else
         {
-            lwz(g, 4, (int32_t)slotAt(g, d + 1));
-            put(g, iX(0, 3, 4, 32));
+            loadSlotPointer(g, rArg1, d + 1);
+            g.t->comparePointers(g, rArg0, rArg1);
         }
-        uint32_t bi = unary || n[0] == 'A' ? 2 : sameText(n, "IsAddressLessThan") ? 0 : 1;
-        put(g, iD(opAddi, 3, 0, 1));
-        put(g, (16u << 26) | (12u << 21) | (bi << 16) | 8u);
-        put(g, iD(opAddi, 3, 0, 0));
-        stw(g, 3, (int32_t)slotAt(g, d));
+        Cond cond = unary || n[0] == 'A' ? cEq : sameText(n, "IsAddressLessThan") ? cLtU : cGtU;
+        g.t->boolResult(g, cond, slotAt(g, d));
         return true;
     }
     if (sameText(n, "SizeOf"))
     {
         uint32_t d = g.stack.count;
         push(g, SType{skI4, primType(pI4)});
-        li32(g, 3, (int32_t)valueSize(first));
-        stw(g, 3, (int32_t)slotAt(g, d));
+        g.t->constant(g, rArg0, (int32_t)valueSize(first));
+        storeSlotPointer(g, rArg0, d);
         return true;
     }
     if (sameText(n, "ReadUnaligned") || sameText(n, "Read"))
     {
         pop(g);
         uint32_t d = g.stack.count;
-        lwz(g, 11, (int32_t)slotAt(g, d));
+        loadSlotPointer(g, rBase, d);
         push(g, stOf(first));
-        loadTyped(g, first, 11, 0, d);
+        loadTyped(g, first, rBase, 0, d);
         return true;
     }
     if (sameText(n, "WriteUnaligned") || sameText(n, "Write"))
@@ -842,10 +587,10 @@ static bool unsafeOp(G& g, Method* t, uint32_t argc)
         SType v = pop(g);
         SType p = pop(g);
         uint32_t d = g.stack.count;
-        lwz(g, 11, (int32_t)slotAt(g, d));
+        loadSlotPointer(g, rBase, d);
         g.stack.push(p);
         g.stack.push(v);
-        storeTyped(g, first, 11, 0, d + 1, false);
+        storeTyped(g, first, rBase, 0, d + 1, false);
         g.stack.pop();
         g.stack.pop();
         return true;
@@ -862,18 +607,18 @@ static bool unsafeOp(G& g, Method* t, uint32_t argc)
         pop(g);
         pop(g);
         uint32_t d = g.stack.count;
-        lwz(g, 3, (int32_t)slotAt(g, d));
+        loadSlotPointer(g, rArg0, d);
         if (copy)
         {
-            lwz(g, 4, (int32_t)slotAt(g, d + 1));
-            lwz(g, 5, (int32_t)slotAt(g, d + 2));
+            loadSlotPointer(g, rArg1, d + 1);
+            loadSlotPointer(g, rArg2, d + 2);
             callAbs(g, g.c->rt.memCopy);
         }
         else
         {
-            lwz(g, 4, (int32_t)slotAt(g, d + 1));
-            put(g, iD(opAndi, 4, 4, 0xFF));
-            lwz(g, 5, (int32_t)slotAt(g, d + 2));
+            loadSlotPointer(g, rArg1, d + 1);
+            g.t->narrow(g, pU1, rArg1);
+            loadSlotPointer(g, rArg2, d + 2);
             callAbs(g, helperAddr("memset"));
         }
         return true;
@@ -887,18 +632,14 @@ static bool unsafeOp(G& g, Method* t, uint32_t argc)
         push(g, stOf(to));
         if (size != valueSize(first))
         {
-            li32(g, 3, 2);
+            g.t->constant(g, rArg0, 2);
             callAbs(g, g.c->rt.throwKind);
             if (stSize(stOf(to)) > stSize(v))
-                zeroMem(g, 1, (int32_t)slotAt(g, d), stSize(stOf(to)));
+                zeroMem(g, rFrame, (int32_t)slotAt(g, d), stSize(stOf(to)));
             return true;
         }
         if (v.k == skR8 && first->kind == kPrim && first->prim == pR4)
-        {
-            put(g, iD(opLfd, 1, 1, (int32_t)slotAt(g, d)));
-            put(g, iF(63, 1, 0, 1, 0, 12));
-            put(g, iD(opStfs, 1, 1, (int32_t)slotAt(g, d)));
-        }
+            g.t->storePrimitive(g, first, v.k, slotAt(g, d), rFrame, (int32_t)slotAt(g, d));
         return true;
     }
     if (sameText(n, "Unbox"))
@@ -906,9 +647,9 @@ static bool unsafeOp(G& g, Method* t, uint32_t argc)
         pop(g);
         uint32_t d = g.stack.count;
         push(g, SType{skPtr, t->ret});
-        lwz(g, 3, (int32_t)slotAt(g, d));
-        addi(g, 3, 3, 8);
-        stw(g, 3, (int32_t)slotAt(g, d));
+        loadSlotPointer(g, rArg0, d);
+        g.t->addImm(g, rArg0, rArg0, 8);
+        storeSlotPointer(g, rArg0, d);
         return true;
     }
     return false;
@@ -918,7 +659,7 @@ static bool interlocked(G& g, Method* t, uint32_t argc)
 {
     if (sameText(t->name, "MemoryBarrier") || sameText(t->name, "MemoryBarrierProcessWide"))
     {
-        put(g, 0x7C0004ACu);
+        g.t->fence(g, fnFull);
         return true;
     }
     if (t->margCount > 1 || argc == 0)
@@ -949,23 +690,12 @@ static bool interlocked(G& g, Method* t, uint32_t argc)
     ArgSrc src[4];
     for (uint32_t i = 0; i < argc && i < 4; ++i)
         src[i] = ArgSrc{g.stack[d + i], slotAt(g, d + i), i == 0 ? 0 : vt};
-    marshal(g, src, argc, false, 0);
+    g.t->marshal(g, src, argc, false, 0);
     callAbs(g, addr);
     for (uint32_t i = 0; i < argc; ++i)
         pop(g);
     storeResult(g, t->ret, d, false, 0);
     return true;
-}
-
-static int32_t intSlot(G& g, uint32_t depth)
-{
-    return (int32_t)slotAt(g, depth) + (g.stack[depth].k == skI8 ? 4 : 0);
-}
-
-static void callVariadic(G& g, uint32_t addr)
-{
-    put(g, (19u << 26) | (6u << 21) | (6u << 16) | (6u << 11) | (193u << 1));
-    callAbs(g, addr);
 }
 
 static void mdArray(G& g, Method* target, bool isNew)
@@ -984,40 +714,40 @@ static void mdArray(G& g, Method* target, bool isNew)
             fail("multi-dimensional arrays with lower bounds are not supported in", g.m->key);
         uint32_t base = g.stack.count - rank;
         for (uint32_t i = 0; i < rank; ++i)
-            lwz(g, 6 + i, intSlot(g, base + i));
-        loadAddr(g, 3, g.c->rtOf(arrayOf(elem)));
-        li32(g, 4, (int32_t)es);
-        li32(g, 5, (int32_t)rank);
-        callVariadic(g, helperAddr("rt_md_new"));
+            loadSlotLow(g, rArg3 + i, base + i, g.stack[base + i].k);
+        loadAddr(g, rArg0, g.c->rtOf(arrayOf(elem)));
+        g.t->constant(g, rArg1, (int32_t)es);
+        g.t->constant(g, rArg2, (int32_t)rank);
+        g.t->callVariadic(g, helperAddr("rt_md_new"));
         for (uint32_t i = 0; i < rank; ++i)
             pop(g);
         uint32_t d = g.stack.count;
         push(g, SType{skRef, arr});
-        stw(g, 3, (int32_t)slotAt(g, d));
+        storeSlotPointer(g, rArg0, d);
         return;
     }
     bool set = sameText(target->name, "Set");
     bool get = sameText(target->name, "Get");
     uint32_t base = g.stack.count - rank - (set ? 1 : 0) - 1;
-    lwz(g, 3, (int32_t)slotAt(g, base));
-    li32(g, 4, (int32_t)es);
-    li32(g, 5, (int32_t)rank);
+    loadSlotPointer(g, rArg0, base);
+    g.t->constant(g, rArg1, (int32_t)es);
+    g.t->constant(g, rArg2, (int32_t)rank);
     for (uint32_t i = 0; i < rank; ++i)
-        lwz(g, 6 + i, intSlot(g, base + 1 + i));
-    callVariadic(g, helperAddr("rt_md_addr"));
-    mr(g, 11, 3);
+        loadSlotLow(g, rArg3 + i, base + 1 + i, g.stack[base + 1 + i].k);
+    g.t->callVariadic(g, helperAddr("rt_md_addr"));
+    g.t->move(g, rBase, rArg0);
     if (set)
     {
-        storeTyped(g, elem, 11, 0, base + 1 + rank, false);
+        storeTyped(g, elem, rBase, 0, base + 1 + rank, false);
         if (isRef(elem))
         {
-            mr(g, 3, 11);
+            g.t->move(g, rArg0, rBase);
             callAbs(g, g.c->rt.wbAny);
         }
         else if (elem->kind == kValue && containsRefs(elem))
         {
-            mr(g, 3, 11);
-            li32(g, 4, (int32_t)es);
+            g.t->move(g, rArg0, rBase);
+            g.t->constant(g, rArg1, (int32_t)es);
             callAbs(g, g.c->rt.wbRange);
         }
         for (uint32_t i = 0; i < rank + 2; ++i)
@@ -1030,11 +760,11 @@ static void mdArray(G& g, Method* target, bool isNew)
     if (get)
     {
         push(g, stOf(elem));
-        loadTyped(g, elem, 11, 0, d);
+        loadTyped(g, elem, rBase, 0, d);
         return;
     }
     push(g, SType{skPtr, byRefOf(elem)});
-    stw(g, 11, (int32_t)slotAt(g, d));
+    storeSlotPointer(g, rBase, d);
 }
 
 void emitCall(G& g, Method* target, bool isNew, bool isVirt)
@@ -1055,15 +785,15 @@ void emitCall(G& g, Method* target, bool isNew, bool isVirt)
         uint32_t d = g.stack.count;
         g.c->instantiate(target->owner);
         requireLayout(target->owner);
-        li32(g, 3, (int32_t)target->owner->size);
-        loadAddr(g, 4, g.c->rtOf(target->owner));
+        g.t->constant(g, rArg0, (int32_t)target->owner->size);
+        loadAddr(g, rArg1, g.c->rtOf(target->owner));
         callAbs(g, g.c->rt.newObj);
-        lwz(g, 4, (int32_t)slotAt(g, d));
-        stw(g, 4, (int32_t)g.c->rt.delegateTarget, 3);
-        lwz(g, 4, (int32_t)slotAt(g, d + 1));
-        stw(g, 4, (int32_t)g.c->rt.delegateFn, 3);
+        loadSlotPointer(g, rArg1, d);
+        g.t->storePointer(g, rArg1, (int32_t)g.c->rt.delegateTarget, rArg0);
+        loadSlotPointer(g, rArg1, d + 1);
+        g.t->storePointer(g, rArg1, (int32_t)g.c->rt.delegateFn, rArg0);
         push(g, SType{skRef, target->owner});
-        stw(g, 3, (int32_t)slotAt(g, d));
+        storeSlotPointer(g, rArg0, d);
         return;
     }
     if (isNew && target->owner->isString)
@@ -1073,7 +803,7 @@ void emitCall(G& g, Method* target, bool isNew, bool isVirt)
         ArgSrc* src = scratchArray<ArgSrc>(argc + 1);
         for (uint32_t i = 0; i < argc; ++i)
             src[i] = ArgSrc{g.stack[d + i], slotAt(g, d + i), ctor->params[i]};
-        marshal(g, src, argc, false, 0);
+        g.t->marshal(g, src, argc, false, 0);
         callMethod(g, ctor);
         for (uint32_t i = 0; i < argc; ++i)
             pop(g);
@@ -1099,9 +829,9 @@ void emitCall(G& g, Method* target, bool isNew, bool isVirt)
     {
         if (isRef(constrained))
         {
-            lwz(g, 3, (int32_t)slotAt(g, d));
-            put(g, iD(opLwz, 3, 3, 0));
-            stw(g, 3, (int32_t)slotAt(g, d));
+            loadSlotPointer(g, rArg0, d);
+            g.t->loadPointer(g, rArg0, 0, rArg0);
+            storeSlotPointer(g, rArg0, d);
             g.stack[d] = SType{skRef, constrained};
         }
         else
@@ -1111,11 +841,11 @@ void emitCall(G& g, Method* target, bool isNew, bool isVirt)
             if (impl->owner != holder)
             {
                 g.c->instantiate(holder);
-                loadAddr(g, 3, g.c->rtOf(holder));
-                lwz(g, 4, (int32_t)slotAt(g, d));
-                li32(g, 5, (int32_t)valueSize(constrained));
+                loadAddr(g, rArg0, g.c->rtOf(holder));
+                loadSlotPointer(g, rArg1, d);
+                g.t->constant(g, rArg2, (int32_t)valueSize(constrained));
                 callAbs(g, g.c->rt.box);
-                stw(g, 3, (int32_t)slotAt(g, d));
+                storeSlotPointer(g, rArg0, d);
                 g.stack[d] = SType{skRef, g.c->w->object};
             }
             target = impl;
@@ -1130,47 +860,47 @@ void emitCall(G& g, Method* target, bool isNew, bool isVirt)
         {
             uint32_t size = valueSize(owner);
             uint32_t tmp = temp(g, size);
-            zeroMem(g, 1, (int32_t)tmp, size);
-            uint32_t ptr = temp(g, 4);
-            addi(g, 3, 1, (int32_t)tmp);
-            stw(g, 3, (int32_t)ptr);
+            zeroMem(g, rFrame, (int32_t)tmp, size);
+            uint32_t ptr = temp(g, g.t->pointerSize);
+            g.t->addImm(g, rArg0, rFrame, (int32_t)tmp);
+            g.t->storePointer(g, rArg0, (int32_t)ptr);
             ArgSrc* src = scratchArray<ArgSrc>(argc + 2);
             src[0] = ArgSrc{SType{skPtr, byRefOf(owner)}, ptr, 0};
             for (uint32_t i = 0; i < argc; ++i)
                 src[i + 1] = ArgSrc{g.stack[d + i], slotAt(g, d + i), target->params[i]};
-            marshal(g, src, argc + 1, false, 0);
+            g.t->marshal(g, src, argc + 1, false, 0);
             callMethod(g, target);
             for (uint32_t i = 0; i < argc; ++i)
                 pop(g);
             Type* own = primOfHolder(owner) != pNone ? primType(primOfHolder(owner)) : owner;
             push(g, stOf(own));
-            copyMem(g, 1, (int32_t)slotAt(g, d), 1, (int32_t)tmp, size);
+            copyMem(g, rFrame, (int32_t)slotAt(g, d), rFrame, (int32_t)tmp, size);
             return;
         }
         g.c->instantiate(owner);
         requireLayout(owner);
-        uint32_t obj = temp(g, 4);
-        li32(g, 3, (int32_t)owner->size);
-        loadAddr(g, 4, g.c->rtOf(owner));
+        uint32_t obj = temp(g, g.t->pointerSize);
+        g.t->constant(g, rArg0, (int32_t)owner->size);
+        loadAddr(g, rArg1, g.c->rtOf(owner));
         callAbs(g, g.c->rt.newObj);
-        stw(g, 3, (int32_t)obj);
+        g.t->storePointer(g, rArg0, (int32_t)obj);
         if (!owner->isObject)
         {
             ArgSrc* src = scratchArray<ArgSrc>(argc + 2);
             src[0] = ArgSrc{SType{skRef, owner}, obj, 0};
             for (uint32_t i = 0; i < argc; ++i)
                 src[i + 1] = ArgSrc{g.stack[d + i], slotAt(g, d + i), target->params[i]};
-            marshal(g, src, argc + 1, false, 0);
+            g.t->marshal(g, src, argc + 1, false, 0);
             callMethod(g, target);
         }
         for (uint32_t i = 0; i < argc; ++i)
             pop(g);
         push(g, SType{skRef, owner});
-        lwz(g, 3, (int32_t)obj);
-        stw(g, 3, (int32_t)slotAt(g, d));
+        g.t->loadPointer(g, rArg0, (int32_t)obj);
+        storeSlotPointer(g, rArg0, d);
         return;
     }
-    bool hidden = target->ret->kind == kValue && valueSize(target->ret) > 8;
+    bool hidden = g.t->returnsByAddress(target->ret);
     uint32_t retTemp = hidden ? temp(g, valueSize(target->ret)) : 0;
     ArgSrc* src = scratchArray<ArgSrc>(argc + 1);
     uint32_t skip = target->isStatic ? 0 : 1;
@@ -1179,45 +909,44 @@ void emitCall(G& g, Method* target, bool isNew, bool isVirt)
         Type* declared = i < skip ? 0 : target->params[i - skip];
         src[i] = ArgSrc{g.stack[d + i], slotAt(g, d + i), declared};
     }
-    uint32_t thisReg = hidden ? 4 : 3;
     if (target->owner->isInterface && !target->isStatic && !isDelegateInvoke)
     {
-        lwz(g, 3, (int32_t)slotAt(g, d));
-        nullCheck(g, 3);
-        loadAddr(g, 4, g.c->rtOf(target->owner));
+        loadSlotPointer(g, rArg0, d);
+        nullCheck(g, rArg0);
+        loadAddr(g, rArg1, g.c->rtOf(target->owner));
         callAbs(g, g.c->rt.iface);
         uint32_t islot = interfaceSlot(target);
         g.c->wantIface(target->owner, islot);
-        uint32_t tab = temp(g, 4);
-        stw(g, 3, (int32_t)tab);
-        marshal(g, src, argc, hidden, retTemp);
-        lwz(g, 12, (int32_t)tab);
-        put(g, iD(opLwz, 12, 12, (int32_t)(islot * 4)));
-        callCtr(g, 12);
+        uint32_t tab = temp(g, g.t->pointerSize);
+        g.t->storePointer(g, rArg0, (int32_t)tab);
+        g.t->marshal(g, src, argc, hidden, retTemp);
+        g.t->loadPointer(g, rCall, (int32_t)tab);
+        g.t->loadPointer(g, rCall, (int32_t)(islot * g.t->pointerSize), rCall);
+        g.t->callRegister(g, rCall);
     }
     else if (isVirt && target->isVirtual && !isDelegateInvoke)
     {
-        lwz(g, 3, (int32_t)slotAt(g, d));
-        nullCheck(g, 3);
+        loadSlotPointer(g, rArg0, d);
+        nullCheck(g, rArg0);
         int slot = slotOf(target->owner, target);
         g.c->wantSlot(target->owner, slot);
-        marshal(g, src, argc, hidden, retTemp);
-        put(g, iD(opLwz, 12, thisReg, 0));
-        put(g, iD(opLwz, 12, 12, 12));
-        put(g, iD(opLwz, 12, 12, slot * 4));
-        callCtr(g, 12);
+        g.t->marshal(g, src, argc, hidden, retTemp);
+        g.t->loadPointer(g, rCall, 0, g.t->thisRegister(hidden));
+        g.t->loadPointer(g, rCall, (int32_t)g.t->rt.vtable, rCall);
+        g.t->loadPointer(g, rCall, slot * (int32_t)g.t->pointerSize, rCall);
+        g.t->callRegister(g, rCall);
     }
     else
     {
         if (isVirt || isDelegateInvoke)
         {
-            lwz(g, 3, (int32_t)slotAt(g, d));
-            nullCheck(g, 3);
+            loadSlotPointer(g, rArg0, d);
+            nullCheck(g, rArg0);
         }
-        bool native = target->cafeEntry && !(target->known && target->known->addr && (target->known->flags & mmCode));
+        bool native = target->nativeAddr && !(target->known && target->known->addr && (target->known->flags & mmCode));
         if (native)
             callAbs(g, g.c->rt.gcEnter);
-        marshal(g, src, argc, hidden, retTemp);
+        g.t->marshal(g, src, argc, hidden, retTemp);
         callMethod(g, target);
         if (native)
         {
@@ -1228,7 +957,6 @@ void emitCall(G& g, Method* target, bool isNew, bool isVirt)
             return;
         }
     }
-    (void)callVia;
     for (uint32_t i = 0; i < argc; ++i)
         pop(g);
     storeResult(g, target->ret, d, hidden, retTemp);
@@ -1246,8 +974,8 @@ void emitDelegateInvoke(G& g)
     for (uint32_t i = 0; i < m->paramCount; ++i)
         g.argTypes[i + 1] = m->params[i];
     g.retType = m->ret;
-    g.hiddenRet = m->ret->kind == kValue && valueSize(m->ret) > 8;
-    uint32_t off = 8 + 64;
+    g.hiddenRet = g.t->returnsByAddress(m->ret);
+    uint32_t off = g.t->outStart + 64 + g.t->frameSave;
     off = (off + 7) & ~7u;
     for (uint32_t i = 0; i < g.argCount; ++i)
     {
@@ -1263,11 +991,11 @@ void emitDelegateInvoke(G& g)
     off += 16;
     uint32_t retSize = m->ret->kind == kPrim && m->ret->prim == pVoid ? 8 : (valueSize(m->ret) + 7) & ~7u;
     uint32_t result = off;
-    off += retSize < 8 ? 8 : retSize;
+    off += retSize < g.t->resultSize ? g.t->resultSize : retSize;
     uint32_t loopIndex = off;
     off += 8;
     g.tempBase = off;
-    g.tempMax = 8 * 4 + 8 * 8 + 16;
+    g.tempMax = g.t->argSave + 16;
     off += g.tempMax;
     g.frameSize = (off + 15) & ~15u;
     g.outArea = 64;
@@ -1277,86 +1005,9 @@ void emitDelegateInvoke(G& g)
     g.labelFixes.clear();
     g.stack.clear();
     g.epilogue = newLabel(g);
-    put(g, iD(opStwu, 1, 1, -(int32_t)g.frameSize));
-    put(g, 0x7C0802A6u);
-    stw(g, 0, (int32_t)g.frameSize + 4);
+    g.t->enterFrame(g, g.frameSize);
     g.tempUsed = 0;
-    uint32_t save = temp(g, 8 * 4 + 8 * 8);
-    for (uint32_t r = 3; r <= 10; ++r)
-        stw(g, r, (int32_t)(save + (r - 3) * 4));
-    for (uint32_t f = 1; f <= 8; ++f)
-        put(g, iD(opStfd, f, 1, (int32_t)(save + 32 + (f - 1) * 8)));
-    {
-        uint32_t gr = 3, fr = 1, stackAt = 8;
-        if (g.hiddenRet)
-        {
-            lwz(g, 0, (int32_t)save);
-            stw(g, 0, (int32_t)g.retPtrSlot);
-            gr = 4;
-        }
-        for (uint32_t i = 0; i < g.argCount; ++i)
-        {
-            Type* t = g.argTypes[i];
-            SType s = stOf(t);
-            uint32_t home = g.argOff[i];
-            if (s.k == skI8)
-            {
-                if ((gr - 3) & 1)
-                    ++gr;
-                if (gr <= 9)
-                {
-                    lwz(g, 3, (int32_t)(save + (gr - 3) * 4));
-                    lwz(g, 4, (int32_t)(save + (gr - 2) * 4));
-                    gr += 2;
-                }
-                else
-                {
-                    gr = 11;
-                    stackAt = (stackAt + 7) & ~7u;
-                    lwz(g, 3, (int32_t)(g.frameSize + stackAt));
-                    lwz(g, 4, (int32_t)(g.frameSize + stackAt + 4));
-                    stackAt += 8;
-                }
-                stw(g, 3, (int32_t)home);
-                stw(g, 4, (int32_t)home + 4);
-            }
-            else if (s.k == skR4 || s.k == skR8)
-            {
-                if (fr <= 8)
-                    put(g, iD(opLfd, 1, 1, (int32_t)(save + 32 + (fr++ - 1) * 8)));
-                else
-                {
-                    if (s.k == skR8)
-                        stackAt = (stackAt + 7) & ~7u;
-                    put(g, iD(s.k == skR4 ? opLfs : opLfd, 1, 1, (int32_t)(g.frameSize + stackAt)));
-                    stackAt += s.k == skR4 ? 4 : 8;
-                }
-                put(g, iD(s.k == skR4 ? opStfs : opStfd, 1, 1, (int32_t)home));
-            }
-            else if (s.k == skVal)
-            {
-                if (gr <= 10)
-                    lwz(g, 11, (int32_t)(save + (gr++ - 3) * 4));
-                else
-                {
-                    lwz(g, 11, (int32_t)(g.frameSize + stackAt));
-                    stackAt += 4;
-                }
-                copyMem(g, 1, (int32_t)home, 11, 0, valueSize(t));
-            }
-            else
-            {
-                if (gr <= 10)
-                    lwz(g, 0, (int32_t)(save + (gr++ - 3) * 4));
-                else
-                {
-                    lwz(g, 0, (int32_t)(g.frameSize + stackAt));
-                    stackAt += 4;
-                }
-                stw(g, 0, (int32_t)home);
-            }
-        }
-    }
+    g.t->spillArgs(g, true);
     bool hasRet = !(m->ret->kind == kPrim && m->ret->prim == pVoid);
     ArgSrc* src = scratchArray<ArgSrc>(g.argCount + 1);
     for (uint32_t i = 0; i < g.argCount; ++i)
@@ -1364,93 +1015,70 @@ void emitDelegateInvoke(G& g)
     int32_t multicast = newLabel(g);
     int32_t isStatic = newLabel(g);
     int32_t done = newLabel(g);
-    lwz(g, 11, (int32_t)g.argOff[0]);
-    put(g, iD(opLwz, 0, 11, (int32_t)c.rt.delegateList));
-    put(g, iD(opCmpi, 0, 0, 0));
+    g.t->loadPointer(g, rBase, (int32_t)g.argOff[0]);
+    g.t->loadPointer(g, rTemp, (int32_t)c.rt.delegateList, rBase);
+    g.t->compareNull(g, rTemp);
     branchIf(g, cNe, multicast);
-    put(g, iD(opLwz, 12, 11, (int32_t)c.rt.delegateTarget));
-    put(g, iD(opCmpi, 0, 12, 0));
+    g.t->loadPointer(g, rCall, (int32_t)c.rt.delegateTarget, rBase);
+    g.t->compareNull(g, rCall);
     branchIf(g, cEq, isStatic);
-    uint32_t targetSlot = temp(g, 4);
-    stw(g, 12, (int32_t)targetSlot);
+    uint32_t targetSlot = temp(g, g.t->pointerSize);
+    g.t->storePointer(g, rCall, (int32_t)targetSlot);
     src[0] = ArgSrc{SType{skRef, g.c->w->object}, targetSlot, 0};
-    marshal(g, src, g.argCount, g.hiddenRet, result);
-    lwz(g, 11, (int32_t)g.argOff[0]);
-    put(g, iD(opLwz, 12, 11, (int32_t)c.rt.delegateFn));
-    callCtr(g, 12);
+    g.t->marshal(g, src, g.argCount, g.hiddenRet, result);
+    g.t->loadPointer(g, rBase, (int32_t)g.argOff[0]);
+    g.t->loadPointer(g, rCall, (int32_t)c.rt.delegateFn, rBase);
+    g.t->callRegister(g, rCall);
     branch(g, done);
     placeLabel(g, isStatic);
-    marshal(g, src + 1, g.argCount - 1, g.hiddenRet, result);
-    lwz(g, 11, (int32_t)g.argOff[0]);
-    put(g, iD(opLwz, 12, 11, (int32_t)c.rt.delegateFn));
-    callCtr(g, 12);
+    g.t->marshal(g, src + 1, g.argCount - 1, g.hiddenRet, result);
+    g.t->loadPointer(g, rBase, (int32_t)g.argOff[0]);
+    g.t->loadPointer(g, rCall, (int32_t)c.rt.delegateFn, rBase);
+    g.t->callRegister(g, rCall);
     branch(g, done);
     placeLabel(g, multicast);
-    put(g, iD(opAddi, 0, 0, 0));
-    stw(g, 0, (int32_t)loopIndex);
+    g.t->constant(g, rTemp, 0);
+    g.t->storeInt(g, rTemp, (int32_t)loopIndex);
     int32_t loop = newLabel(g);
     int32_t loopEnd = newLabel(g);
     placeLabel(g, loop);
-    lwz(g, 11, (int32_t)g.argOff[0]);
-    put(g, iD(opLwz, 11, 11, (int32_t)c.rt.delegateList));
-    lwz(g, 4, (int32_t)loopIndex);
-    put(g, iD(opLwz, 0, 11, 4));
-    put(g, iX(0, 4, 0, 0));
+    g.t->loadPointer(g, rBase, (int32_t)g.argOff[0]);
+    g.t->loadPointer(g, rBase, (int32_t)c.rt.delegateList, rBase);
+    g.t->loadInt(g, rArg1, (int32_t)loopIndex);
+    g.t->loadInt(g, rTemp, (int32_t)g.t->arrayLength, rBase);
+    g.t->compareInts(g, rArg1, rTemp, false);
     branchIf(g, cGe, loopEnd);
-    put(g, iRlwinm(4, 4, 2, 0, 29));
-    put(g, iX(11, 11, 4, 266));
-    put(g, iD(opLwz, 12, 11, 8));
-    uint32_t each = temp(g, 4);
-    stw(g, 12, (int32_t)each);
+    g.t->elementAddress(g, g.t->pointerSize);
+    g.t->loadPointer(g, rCall, 0, rBase);
+    uint32_t each = temp(g, g.t->pointerSize);
+    g.t->storePointer(g, rCall, (int32_t)each);
     src[0] = ArgSrc{SType{skRef, m->owner}, each, 0};
-    marshal(g, src, g.argCount, g.hiddenRet, result);
-    g.fixes.push(Fix{g.words.count * 4, fxRel24, 0, m});
-    put(g, 0x48000001u);
+    g.t->marshal(g, src, g.argCount, g.hiddenRet, result);
+    g.t->call(g, 0, m);
     if (hasRet && !g.hiddenRet)
-    {
-        SType rs = stOf(m->ret);
-        if (rs.k == skR4 || rs.k == skR8)
-            put(g, iD(opStfd, 1, 1, (int32_t)result));
-        else
-        {
-            stw(g, 3, (int32_t)result);
-            stw(g, 4, (int32_t)result + 4);
-        }
-    }
-    lwz(g, 4, (int32_t)loopIndex);
-    addi(g, 4, 4, 1);
-    stw(g, 4, (int32_t)loopIndex);
+        g.t->saveResult(g, m->ret, result);
+    g.t->loadInt(g, rArg1, (int32_t)loopIndex);
+    g.t->addImm(g, rArg1, rArg1, 1);
+    g.t->storeInt(g, rArg1, (int32_t)loopIndex);
     gcPoll(g);
     branch(g, loop);
     placeLabel(g, loopEnd);
     if (hasRet && !g.hiddenRet)
-    {
-        SType rs = stOf(m->ret);
-        if (rs.k == skR4 || rs.k == skR8)
-            put(g, iD(opLfd, 1, 1, (int32_t)result));
-        else
-        {
-            lwz(g, 3, (int32_t)result);
-            lwz(g, 4, (int32_t)result + 4);
-        }
-    }
+        g.t->restoreResult(g, m->ret, result);
     placeLabel(g, done);
     if (g.hiddenRet)
     {
-        lwz(g, 11, (int32_t)g.retPtrSlot);
-        copyMem(g, 11, 0, 1, (int32_t)result, valueSize(m->ret));
+        g.t->loadPointer(g, rBase, (int32_t)g.retPtrSlot);
+        copyMem(g, rBase, 0, rFrame, (int32_t)result, valueSize(m->ret));
     }
     placeLabel(g, g.epilogue);
-    lwz(g, 0, (int32_t)g.frameSize + 4);
-    put(g, 0x7C0803A6u);
-    addi(g, 1, 1, (int32_t)g.frameSize);
-    put(g, 0x4E800020u);
+    g.t->leaveFrame(g);
     for (uint32_t i = 0; i < g.labelFixes.count; ++i)
     {
         const LabelFix& f = g.labelFixes[i];
         int32_t pos = g.labelPos[(uint32_t)f.label];
         int32_t disp = (pos - (int32_t)f.at) * 4;
-        g.words[f.at] = (g.words[f.at] & 0xFC000003u) | ((uint32_t)disp & 0x03FFFFFCu);
+        g.words[f.at] = g.t->patchJump(g.words[f.at], disp);
     }
     if (g.tempUsed > g.tempMax)
         fail("delegate invoke temps overflow for", m->key);

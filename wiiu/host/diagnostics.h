@@ -1,5 +1,5 @@
 #pragma once
-#include "../c1/c1gen.h"
+#include "../c1/c1target.h"
 #include <cstdio>
 #include <fstream>
 #include <map>
@@ -104,12 +104,12 @@ class CallDiagnostics final : public c1::Diagnostics
         for (auto* source : sources)
         {
             const char* severity = shared ? "shared target dependency" : "warning ARC001";
-            std::fprintf(shared ? stdout : stderr, "%s : %s: Wii U cannot execute %s. Call path in %s: %s\n",
-                         location(source, next.at(source)).c_str(), severity, describe(target).c_str(), source->asmb->assemblyName(),
+            std::fprintf(shared ? stdout : stderr, "%s : %s: %s cannot execute %s. Call path in %s: %s\n",
+                         location(source, next.at(source)).c_str(), severity, console(), describe(target).c_str(), source->asmb->assemblyName(),
                          chain(source, next).c_str());
         }
         if (sources.empty())
-            std::printf("  Wii U target: unavailable %s (no external mod caller identified)\n", describe(target).c_str());
+            std::printf("  %s target: unavailable %s (no external mod caller identified)\n", console(), describe(target).c_str());
     }
 
   public:
@@ -126,6 +126,11 @@ class CallDiagnostics final : public c1::Diagnostics
     {
         if (seen.insert(method).second)
             missing.push_back(method);
+    }
+
+    static const char* console()
+    {
+        return c1::gWorld && c1::gWorld->target ? c1::gWorld->target->name : "console";
     }
 
     void report()

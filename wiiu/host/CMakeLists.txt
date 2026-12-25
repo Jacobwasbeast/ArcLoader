@@ -8,13 +8,17 @@ else()
 endif()
 add_executable(c1host
     c1host.cpp
+    ../c1/c1a64.cpp
     ../c1/c1base.cpp
     ../c1/c1call.cpp
     ../c1/c1driver.cpp
     ../c1/c1gen.cpp
+    ../c1/c1image.cpp
     ../c1/c1map.cpp
     ../c1/c1meta.cpp
-    ../c1/c1patch.cpp
+    ../c1/c1nro.cpp
+    ../c1/c1ppc.cpp
+    ../c1/c1rpl.cpp
     ../c1/c1world.cpp
 )
 set_target_properties(c1host PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
