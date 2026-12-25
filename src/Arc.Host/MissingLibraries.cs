@@ -5,11 +5,9 @@ namespace Arc.Host;
 
 internal sealed class MissingLibraries
 {
-    private static readonly string[] s_types =
-    {
-        "System.Security.Cryptography.", "System.Threading.Tasks.", "System.Threading.ThreadPool",
-        "System.Threading.Timer"
-    };
+    private const string Cryptography = "System.Security.Cryptography.";
+
+    private static readonly string[] s_hashes = { "MD5", "SHA1", "SHA256", "SHA384", "SHA512", "HMAC", "Hash", "IncrementalHash" };
 
     private readonly Module _module;
 
@@ -28,7 +26,8 @@ internal sealed class MissingLibraries
         if (Token.Table(owner) is not (TableId.TypeRef or TableId.TypeSpec))
             return null;
         string type = _module.TypeName(owner);
-        return Array.Exists(s_types, name => type.StartsWith(name, StringComparison.Ordinal))
+        return type.StartsWith(Cryptography, StringComparison.Ordinal) &&
+               !Array.Exists(s_hashes, name => type.AsSpan(Cryptography.Length).StartsWith(name, StringComparison.Ordinal))
             ? type + "." + _module.Image.String(_module.Image.Row(token)[1])
             : null;
     }

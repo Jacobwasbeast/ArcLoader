@@ -9,6 +9,7 @@
     X(arc_md_addr) X(arc_array_copy5) X(arc_array_clear) X(arc_obj_hash) X(arc_type_for) X(arc_stub_fail) X(arc_localloc) \
     X(rt_box) X(rt_unbox_check) X(rt_throw_obj) X(rt_rethrow) X(rt_exception_current) X(rt_cctor_run) X(rt_gc_poll) \
     X(rt_singleton) X(rt_atomic_add32) X(rt_atomic_add64) X(rt_atomic_and32) X(rt_atomic_and64) X(rt_atomic_cas32) \
+    X(rt_atomic_cas8) X(rt_atomic_cas16) X(rt_atomic_xchg8) X(rt_atomic_xchg16) \
     X(rt_atomic_cas64) X(rt_atomic_casp) X(rt_atomic_dec32) X(rt_atomic_dec64) X(rt_atomic_inc32) X(rt_atomic_inc64) \
     X(rt_atomic_or32) X(rt_atomic_or64) X(rt_atomic_read64) X(rt_atomic_xchg32) X(rt_atomic_xchg64) X(rt_atomic_xchgp) \
     X(gc_enter_native) X(gc_leave_native) X(rt_md_data) X(k_type_is_value) X(sqrt) X(sqrtf) X(rt_floor) X(rt_floorf) \

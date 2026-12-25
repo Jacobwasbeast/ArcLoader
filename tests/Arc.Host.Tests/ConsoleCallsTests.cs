@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Arc.Loader;
 using Arc.Metadata;
@@ -39,7 +40,12 @@ public sealed class ConsoleCallsTests
     private static async Task<int> Waited()
     {
         await Task.Delay(1);
-        return Task.Run(() => 5).Result;
+        return SHA256.HashData(new byte[1]).Length;
+    }
+
+    private static byte[] Encrypted(Aes aes)
+    {
+        return aes.EncryptCbc(new byte[1], aes.IV);
     }
 
     private static string[] Report(string code)
@@ -79,11 +85,12 @@ public sealed class ConsoleCallsTests
     }
 
     [Fact]
-    public void TasksAreReportedAtTheirLine()
+    public void OnlyMissingLibrariesAreReportedAtTheirLine()
     {
         string[] lines = Report("ARC034");
-        Assert.Single(lines, line => line.Contains("System.Threading.Tasks.Task.Delay does not work on Wii U"));
-        Assert.Single(lines, line => line.Contains("System.Threading.Tasks.Task.Run does not work on Wii U"));
+        Assert.Equal(2, lines.Length);
+        Assert.Single(lines, line => line.Contains("SymmetricAlgorithm.EncryptCbc does not work on Wii U"));
+        Assert.Single(lines, line => line.Contains("SymmetricAlgorithm.get_IV does not work on Wii U"));
         Assert.All(lines, line => Assert.Matches(@"ConsoleCallsTests\.cs\(\d+,\d+\) : warning ARC034", line));
     }
 }

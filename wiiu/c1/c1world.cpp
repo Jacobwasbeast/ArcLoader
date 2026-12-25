@@ -104,8 +104,21 @@ static void baseName(Assembly* a, uint32_t row, const char** ns, const char** na
 
 static bool trySwapped(Assembly*& a, uint32_t& row)
 {
-    if (a->isGame || a->enclosingType(row))
+    if (a->isGame)
         return false;
+    uint32_t outer = a->enclosingType(row);
+    if (outer)
+    {
+        Assembly* sa = a;
+        if (!trySwapped(sa, outer))
+            return false;
+        uint32_t nested = sa->findNested(outer, a->str(a->col(tTypeDef, row, 1)));
+        if (!nested)
+            return false;
+        a = sa;
+        row = nested;
+        return true;
+    }
     uint32_t* token = (uint32_t*)gWorld->map.swaps.get(defFullName(a, row, '+'));
     if (!token)
         return false;

@@ -203,6 +203,16 @@ uint32_t Compiler::rtOf(Type* t)
     return t->rtAddr;
 }
 
+uint32_t Compiler::newThreadStatic(Field* f)
+{
+    uint32_t& next = f->threadRaw ? threadBytes : threadSlots;
+    uint32_t index = next;
+    next += f->threadRaw ? (valueSize(f->type) + 7) & ~7u : 1;
+    if (next > mapLayout(w->map, f->threadRaw ? "tls_raw" : "tls_slots"))
+        fail("the mods have too many thread-static fields:", f->name);
+    return index;
+}
+
 uint32_t Compiler::staticAddr(Field* f)
 {
     if (f->staticAddr)
@@ -210,10 +220,8 @@ uint32_t Compiler::staticAddr(Field* f)
     if (f->isThreadStatic)
     {
         MapThreadStatic* ts = (MapThreadStatic*)w->map.threadStatics.get(memberKey(f->owner->key, f->token));
-        if (!ts)
-            fail("thread-static fields are not supported in mod code:", f->name);
-        f->threadRaw = ts->raw;
-        f->threadIndex = ts->index;
+        f->threadRaw = ts ? ts->raw : !isRef(f->type);
+        f->threadIndex = ts ? ts->index : newThreadStatic(f);
         f->staticAddr = 1;
         return 1;
     }
@@ -1360,6 +1368,8 @@ static int run(const C1Input& in, C1Output& out)
     c->out.textBase = sImage->textBase;
     c->out.dataBase = sImage->dataBase;
     initRuntime(*c);
+    c->threadSlots = mapLayout(w->map, "tls_slots_used");
+    c->threadBytes = mapLayout(w->map, "tls_raw_used");
     c->dataAlloc(16, 16);
     useGameIfaces(*c);
 

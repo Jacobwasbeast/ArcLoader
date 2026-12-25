@@ -676,7 +676,10 @@ static bool interlocked(G& g, Method* t, uint32_t argc)
     else if (sameText(t->name, "Or")) fn = "or";
     else return false;
     SType vs = stOf(vt);
-    const char* width = vs.k == skI8 ? "64" : vs.k == skRef || vs.k == skPtr ? "p" : vs.k == skI4 && valueSize(vt) == 4 ? "32" : 0;
+    const char* width = vs.k == skI8 ? "64" : vs.k == skRef || vs.k == skPtr ? "p" : 0;
+    bool swaps = sameText(fn, "cas") || sameText(fn, "xchg");
+    if (vs.k == skI4)
+        width = valueSize(vt) == 4 ? "32" : !swaps ? 0 : valueSize(vt) == 2 ? "16" : "8";
     if (!width)
         fail("Interlocked operation width not supported in", g.m->key);
     Text name;
@@ -694,6 +697,8 @@ static bool interlocked(G& g, Method* t, uint32_t argc)
     callAbs(g, addr);
     for (uint32_t i = 0; i < argc; ++i)
         pop(g);
+    if (t->ret->kind == kPrim)
+        g.t->narrow(g, t->ret->prim, rArg0);
     storeResult(g, t->ret, d, false, 0);
     return true;
 }

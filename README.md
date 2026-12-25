@@ -601,16 +601,21 @@ from a game file:
 dotnet src/Arc.Host/bin/Release/net10.0/ArcLoader.dll --export-console switch2 ConsolesForever.nro src/Arc.Host/bin/Release/net10.0/consoles/switch2
 ```
 
-The build weaves against the bundled API and runs C1. A thread-static mod field or a generic
-virtual call can stop compilation. The diagnostic includes the method chain, including calls
-inside library methods such as LINQ projections. Use a normal loop when the projection needs
-an unsupported call.
+Set `ArcC1Host` if the checker lives outside the loader directory.
 
-These library parts do not work on either console: `Task` and `async`, `Timer`, `ThreadLocal`,
-`ReaderWriterLockSlim`, `Regex`, `JsonSerializer`, `System.Security.Cryptography` and the immutable
-collections. The concurrent collections and `JsonDocument` work on Switch 2 only. The check stops
-the build or shows ARC034 at the line. Use the game's tick events for delayed work, a `Thread` with
-`lock` for background work and `ConsolesForever.Util.Io.Json` for data.
+The build weaves against the bundled API and runs C1. A generic virtual call can stop
+compilation. The diagnostic includes the method chain, including calls inside library methods
+such as LINQ projections. Use a normal loop when the projection needs an unsupported call.
+
+`Task`, `async`, `Timer` and the MD5, SHA and HMAC hashes work on both consoles. Consoles run up to
+four background tasks at once and share the processor with the game, so keep them short. Return to
+the game's thread with Arc API's `Execute` before you touch the world. `Parallel` works too, but it makes
+preparing the mod on Wii U much slower, so prefer `Task.Run` there.
+
+These library parts do not work on either console: `Regex`, `JsonSerializer`, `HttpClient`, encryption,
+signing and secure random numbers from `System.Security.Cryptography`, and the immutable collections.
+`JsonDocument` works on Switch 2 only. The check stops the build or shows ARC034 at the line. Use
+`ConsolesForever.Util.Io.Json` for data.
 
 Consoles keep no enum names. An enum in text shows its number, and calls such as `Enum.TryParse`
 and `Enum.GetNames` do not work. ARC033 points at each place. Use a switch or a table for the

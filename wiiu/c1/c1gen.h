@@ -132,6 +132,8 @@ struct Compiler
     Map ifaceWanted;
     Vec<Method*> ifaceCalls;
     Vec<Type*> usedIfaces;
+    uint32_t threadSlots;
+    uint32_t threadBytes;
     uint32_t staticsStart;
     uint32_t methodsCompiled;
     uint32_t ilBytes;
@@ -144,6 +146,7 @@ struct Compiler
     uint32_t stringLiteral(const uint16_t* chars, uint32_t n);
     uint32_t doubleConst(uint64_t bits);
     uint32_t rtOf(Type* t);
+    uint32_t newThreadStatic(Field* f);
     uint32_t staticAddr(Field* f);
     bool cctorOf(Type* t, uint32_t* state, Method** fn);
     uint32_t precompiled(Method* m);
