@@ -14,15 +14,16 @@ public static class Program
     {
         Console.Error.WriteLine(
             "usage: ArcLoader --game <folder> [--server] [--mods <folder>] [--mod <built mod folder>] " +
-            "[--project <mod project folder>] [--wait-for-debugger] [--dump <folder>] [-- game arguments]");
+            "[--project <mod project folder>] [--device <wiiu|switch2>] [--wait-for-debugger] [--dump <folder>] [-- game arguments]");
         Console.Error.WriteLine(
             "       ArcLoader --check --game <folder> [--server] (--mods <folder> | --mod <built mod folder> [--mod <dependency folder>]) [--report <file>]");
         Console.Error.WriteLine(
-            "       ArcLoader --check-project --game <folder> --mod <output> [--mod <dependency>] [--api <folder>] [--server] [--check-wiiu <arc folder>] [--c1host <executable>]");
+            "       ArcLoader --check-project --game <folder> --mod <output> [--mod <dependency>] [--api <folder>] [--server] [--console <wiiu|switch2> <game file>] [--c1host <executable>]");
         Console.Error.WriteLine(
             "       ArcLoader --check-server --game <server folder> --mod <output> [--mod <dependency>] [--api <folder>]");
         Console.Error.WriteLine(
-            "       ArcLoader --check-wiiu <arc folder> --mod <built mod folder> [--mod <dependency folder>] [--c1host <executable>] [--report <file>]");
+            "       ArcLoader --check-console <wiiu|switch2> <game file> --mod <built mod folder> [--mod <dependency folder>] [--c1host <executable>] [--report <file>]");
+        Console.Error.WriteLine("       ArcLoader --export-console <wiiu|switch2> <game file> <output folder>");
         Console.Error.WriteLine("       ArcLoader --package <built mod folder> <output folder>");
         Console.Error.WriteLine("       ArcLoader --include <built mod folder> <library mod folder>...");
         Console.Error.WriteLine("       ArcLoader --list <mods folder> <game folder> [--server]");
@@ -83,6 +84,8 @@ public static class Program
             return GameRestart.Signal(args[1], args[2]);
         if (args.Length >= 2 && args[0] == "--include")
             return IncludedMods.Run(args[1], args[2..]);
+        if (args.Length == 4 && args[0] == "--export-console" && ConsoleDevice.Find(args[1]) is ConsoleDevice exported)
+            return ConsoleTarget.Export(exported, args[2], args[3]);
         if (args.Length >= 3 && args.Length <= 4 && ManageMods(args) is int managed)
             return managed;
 
@@ -93,7 +96,9 @@ public static class Program
         string bundled = null;
         string bundledMods = null;
         string report = null;
-        string target = null;
+        ConsoleDevice checkedConsole = null;
+        ConsoleDevice playedConsole = null;
+        var consoleGames = new Dictionary<string, string>();
         string compiler = null;
         string api = null;
         string projectFolder = null;
@@ -124,8 +129,19 @@ public static class Program
                 bundled = args[++i];
             else if (a == "--bundled-mods" && i + 1 < args.Length)
                 bundledMods = args[++i];
-            else if (a == "--check-wiiu" && i + 1 < args.Length)
-                target = args[++i];
+            else if (a is "--console" or "--check-console" && i + 2 < args.Length &&
+                     ConsoleDevice.Find(args[i + 1]) is ConsoleDevice device)
+            {
+                consoleGames[device.Id] = args[i + 2];
+                if (a == "--check-console")
+                    checkedConsole = device;
+                i += 2;
+            }
+            else if (a == "--device" && i + 1 < args.Length && ConsoleDevice.Find(args[i + 1]) is ConsoleDevice played)
+            {
+                playedConsole = played;
+                ++i;
+            }
             else if (a == "--c1host" && i + 1 < args.Length)
                 compiler = args[++i];
             else if (a == "--mod" && i + 1 < args.Length)
@@ -166,7 +182,7 @@ public static class Program
 
             return projectServer
                 ? ProjectCheck.RunServer(gameDir, mods, api)
-                : ProjectCheck.Run(gameDir, mods, api, server, target, compiler);
+                : ProjectCheck.Run(gameDir, mods, api, server, consoleGames, compiler);
         }
 
         if (api != null)
@@ -175,16 +191,17 @@ public static class Program
             return 2;
         }
 
-        if (target != null)
+        if (consoleGames.Count != 0)
         {
             if (gameDir != null || modsDir != null || dump != null || bundled != null || bundledMods != null ||
-                server || check || gameArgs.Count != 0)
+                server || check || gameArgs.Count != 0 || consoleGames.Count != 1 ||
+                checkedConsole == null)
             {
                 Usage();
                 return 2;
             }
 
-            return WiiUTarget.Check(target, mods, compiler, report);
+            return ConsoleTarget.Check(checkedConsole, consoleGames[checkedConsole.Id], mods, compiler, report);
         }
 
         bool explicitMods = mods.Count > 0;
@@ -197,7 +214,7 @@ public static class Program
         }
 
         if (bundled != null)
-            return WiiUTarget.Weave(bundled, bundledMods, modsDir, dump);
+            return ConsoleTarget.Weave(ConsoleDevice.ForAssembly(bundled), bundled, bundledMods, modsDir, dump);
         if (gameDir == null)
         {
             Usage();
@@ -212,6 +229,7 @@ public static class Program
             Mods = mods,
             Server = server,
             Check = check,
+            Device = playedConsole,
             Dump = dump,
             ProjectFolder = projectFolder,
             GameArgs = gameArgs

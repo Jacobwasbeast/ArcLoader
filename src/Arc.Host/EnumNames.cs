@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using Arc.Loader;
 using Arc.Metadata;
 
 namespace Arc.Host;
@@ -16,55 +15,16 @@ internal sealed class EnumNames
         "Format", "GetName", "GetNames", "GetValues", "IsDefined", "Parse", "TryFormat", "TryParse"
     };
 
-    private readonly ModEntry _mod;
     private readonly Module _module;
     private readonly Module _game;
-    private readonly LaunchDiagnostics _diagnostics;
 
-    public EnumNames(ModEntry mod, Module game, LaunchDiagnostics diagnostics)
+    public EnumNames(Module module, Module game)
     {
-        _mod = mod;
-        _module = new Module(Image.Read(mod.Manifest.Id, mod.Assembly));
+        _module = module;
         _game = game;
-        _diagnostics = diagnostics;
     }
 
-    public void Report()
-    {
-        uint methods = (uint)_module.Image.RowCount(TableId.MethodDef);
-        for (uint row = 1; row <= methods; ++row)
-        {
-            uint body = _module.Image.Row(TableId.MethodDef, row)[0];
-            if (body != 0)
-                Report(row, MethodBody.Read(_module.Image, body).Code);
-        }
-    }
-
-    private void Report(uint method, List<Instr> code)
-    {
-        uint constrained = 0;
-        foreach (Instr instruction in code)
-        {
-            if (instruction.Code == OpCodes.Constrained)
-            {
-                constrained = instruction.TokenValue;
-                continue;
-            }
-
-            if (instruction.Code is OpCodes.Call or OpCodes.Callvirt)
-            {
-                string problem = Problem(instruction.TokenValue, constrained);
-                if (problem != null)
-                    _diagnostics.Warning("ARC033", problem + " on Wii U, which does not keep enum names",
-                        "Use a switch or a table for the names.",
-                        ModSymbols.Locate(_mod, method, instruction.Offset) ?? _module.MethodKey(method));
-            }
-
-            constrained = 0;
-        }
-    }
-
-    private string Problem(uint token, uint constrained)
+    public string Problem(uint token, uint constrained)
     {
         SigType[] arguments = null;
         if (Token.Table(token) == TableId.MethodSpec)
@@ -94,7 +54,7 @@ internal sealed class EnumNames
     {
         BlobReader reader = _module.Image.Blob(blob);
         if (reader.Byte() != GenericMethod)
-            throw new MetadataException(_mod.Manifest.Id + ": bad generic method signature");
+            throw new MetadataException(_module.AssemblyName + ": bad generic method signature");
         var arguments = new SigType[reader.Compressed()];
         for (int i = 0; i < arguments.Length; ++i)
             arguments[i] = SigType.Read(ref reader);

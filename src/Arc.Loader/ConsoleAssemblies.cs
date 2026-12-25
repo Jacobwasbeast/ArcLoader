@@ -3,14 +3,14 @@ using System.IO;
 
 namespace Arc.Loader;
 
-public static class WiiUAssemblies
+public static class ConsoleAssemblies
 {
     public static string[] Aliases(List<ModEntry> builtIn)
     {
         List<string> names = new List<string>
         {
             "ConsolesForever.Common", "ConsolesForever.Server", "ConsolesForever",
-            "ConsolesForever.Platform.WiiU", "Arc.Runtime", "Arc.Game"
+            "ConsolesForever.Platform.WiiU", "ConsolesForever.Platform.Pc", "Arc.Runtime", "Arc.Game"
         };
         for (int i = 0; i < builtIn.Count; ++i)
         {

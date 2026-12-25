@@ -113,9 +113,19 @@ Hot reload in an IDE updates code in the same way. Restart from the IDE after ch
 
 A mod that reads its own files can listen to `ModContainer.FilesChanged`.
 
-### Trying touch controls
+### Trying touch and consoles
 
-`dotnet run -p:ArcDevice=touch` starts the game with the touch controls. The mouse acts as a finger.
+| Command | What it does |
+| --- | --- |
+| `dotnet run -p:ArcDevice=touch` | Starts the game with the touch controls. The mouse acts as a finger. |
+| `dotnet run -p:ArcDevice=wiiu` | Starts the game as a Wii U, with its buttons, menus, world sizes and limits. |
+| `dotnet run -p:ArcDevice=switch2` | Starts the game as a Switch 2, with its buttons, menus and touch screen. |
+
+The game runs on your computer each time. `ArcLoader.Instance.Platform` returns the console's id, and
+only mods that list that console in `platforms` load.
+
+`dotnet build` checks the mod for both consoles, so a call they don't support shows up at the line
+that makes it.
 
 ### Generating data files
 
@@ -184,7 +194,7 @@ returned for mods, authors, dependencies and entrypoints are snapshots. Write me
 through `Log.Info`, `Log.Warn` and `Log.Error` with your mod ID as the source.
 
 ArcLoader 0.12 adds `ArcLoader.Instance.Platform`, which holds the same ID as the manifest's
-`platforms` list, such as `pc` or `wiiu`. `IsDevelopment` is true when the game was started
+`platforms` list, such as `pc`, `wiiu` or `switch2`. `IsDevelopment` is true when the game was started
 from a mod project.
 
 `Metadata.License` and `Metadata.Contact` return the manifest's `license` and `contact`
@@ -272,8 +282,9 @@ ArcLoader --check --game ./new --mods ./Mods --report new.json
 ArcLoader --compare-hooks old.json new.json
 ```
 
-Use `--server` on both checks for a dedicated server. For a Wii U check,
-use `ArcLoader --check-wiiu ./arc --mod ./my-mod --report console.json`.
+Use `--server` on both checks for a dedicated server. For a console,
+use `ArcLoader --check-console wiiu ConsolesForever.wuhb --mod ./my-mod --report console.json`,
+or `switch2` with the `.nro`.
 Keep the compiler output alongside the console report.
 
 The report lists each handler, the requested and resolved method, any group,
@@ -316,7 +327,7 @@ in `depends`.
 
 The desktop check follows managed references before weaving. ARC017 identifies missing files,
 incompatible versions and conflicting assembly names. The launch log lists the selected library
-and its source folder. Use the Wii U target check separately for console builds.
+and its source folder. Use the console check separately for Wii U and Switch 2.
 
 ### Packaging a desktop native library
 
@@ -580,17 +591,14 @@ cmake --build out/host --config Release
 cmake --install out/host --config Release --prefix src/Arc.Host/bin/Release/net10.0
 ```
 
-## Wii U compatibility
+## Console compatibility
 
-The SDK checks the platforms declared by your project. A PC-only mod skips Wii U
-even with a console target installed. A Wii U-only mod needs `ArcWiiUTarget` and
-uses that game's bundled API. A client project supporting both runs both checks
-when the target is configured. Use `ArcSide=server` for a dedicated server build.
-
-Set `ArcWiiUTarget` to the staged `arc` folder from the Wii U build you support. Keep the DLLs, `game.arcmap`, `game.rpl` and `bundled` folder from that build together. Set `ArcC1Host` if the checker lives outside the loader directory.
+The SDK checks your mod for each console in its `platforms` list. Use `ArcSide=server` for a dedicated
+server build. The check data is in the loader's `consoles` folder. A loader built from source makes it
+from a game file:
 
 ```sh
-dotnet build -c Release -p:ArcWiiUTarget=/path/to/arc
+dotnet src/Arc.Host/bin/Release/net10.0/ArcLoader.dll --export-console switch2 ConsolesForever.nro src/Arc.Host/bin/Release/net10.0/consoles/switch2
 ```
 
 The build weaves against the bundled API and runs C1. A thread-static mod field or a generic
@@ -598,19 +606,20 @@ virtual call can stop compilation. The diagnostic includes the method chain, inc
 inside library methods such as LINQ projections. Use a normal loop when the projection needs
 an unsupported call.
 
-These library parts are missing on Wii U and stop the build: `Task` and `async`, `Timer`,
-`ThreadLocal`, `ReaderWriterLockSlim`, `Regex`, `System.Text.Json`, `System.Security.Cryptography`
-and the immutable and concurrent collections. Use the game's tick events for delayed work, a
-`Thread` with `lock` for background work and `ConsolesForever.Util.Io.Json` for data.
+These library parts do not work on either console: `Task` and `async`, `Timer`, `ThreadLocal`,
+`ReaderWriterLockSlim`, `Regex`, `JsonSerializer`, `System.Security.Cryptography` and the immutable
+collections. The concurrent collections and `JsonDocument` work on Switch 2 only. The check stops
+the build or shows ARC034 at the line. Use the game's tick events for delayed work, a `Thread` with
+`lock` for background work and `ConsolesForever.Util.Io.Json` for data.
 
-Wii U keeps no enum names. An enum in text shows its number, and calls such as `Enum.TryParse`
+Consoles keep no enum names. An enum in text shows its number, and calls such as `Enum.TryParse`
 and `Enum.GetNames` do not work. ARC033 points at each place. Use a switch or a table for the
 names. `HasFlag`, comparisons and enum dictionary keys work.
 
 Name the byte order when you turn a `Guid` into bytes or back: `uuid.ToByteArray(true)` and
 `new Guid(bytes, true)`. The forms without it give different bytes on Wii U and PC.
 
-ARC001 identifies a call that can stop the game if executed. Keep the matching portable PDB beside your DLL or embed it to get the C# file, line and column in build output. The call path identifies the mod method even without symbols. Shared target dependencies also have a path from game code. ARC002 means compilation failed. ARC003 means the target or tooling could not be used. Test the result in strict Cemu, including the first use of each feature.
+ARC001 identifies a call that can stop the game if executed. Keep the matching portable PDB beside your DLL or embed it to get the C# file, line and column in build output. The call path identifies the mod method even without symbols. Shared target dependencies also have a path from game code. ARC002 means compilation failed. ARC003 means the target or tooling could not be used.
 
 ## Manifest rules
 
@@ -654,4 +663,4 @@ installations also stop before loading the mod.
 ```
 
 Omit `gameBuilds` to allow any game build. The desktop checker reads the supplied game
-assembly. For a Wii U check, it reads the version embedded in the console target.
+assembly. For a console check, it reads the version embedded in that game.

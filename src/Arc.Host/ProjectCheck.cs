@@ -7,7 +7,8 @@ namespace Arc.Host;
 
 internal static class ProjectCheck
 {
-    public static int Run(string game, List<string> mods, string api, bool server, string target, string compiler)
+    public static int Run(string game, List<string> mods, string api, bool server,
+        Dictionary<string, string> consoleGames, string compiler)
     {
         Manifest primary = ReadManifest(mods[0]);
         if (primary == null)
@@ -21,18 +22,21 @@ internal static class ProjectCheck
         }
 
         bool desktop = primary.SupportsPlatform("pc");
-        bool console = !server && primary.SupportsPlatform("wiiu");
-        if (!desktop && !console)
+        List<ConsoleDevice> consoles = new List<ConsoleDevice>();
+        foreach (ConsoleDevice device in ConsoleDevice.All)
+            if (!server && primary.SupportsPlatform(device.Id))
+                consoles.Add(device);
+        if (!desktop && consoles.Count == 0)
         {
             Console.Error.WriteLine("ArcLoader : error ARC011: No supported build target for " + primary.Id +
                                     ". Check platforms and ArcSide.");
             return 3;
         }
 
-        if (console && target == null && !desktop)
+        List<ConsoleDevice> skipped = consoles.FindAll(device => !consoleGames.ContainsKey(device.Id));
+        if (!desktop && skipped.Count == consoles.Count)
         {
-            Console.Error.WriteLine("Wii U : error ARC003: Set ArcWiiUTarget to the staged arc folder for " +
-                                    primary.Id + ".");
+            Console.Error.WriteLine("ArcLoader : error ARC003: " + SetGame(skipped) + " to check " + primary.Id + ".");
             return 2;
         }
 
@@ -46,11 +50,25 @@ internal static class ProjectCheck
                 return result;
         }
 
-        if (console && target != null)
-            return WiiUTarget.Check(target, mods, compiler);
-        if (console)
-            Console.WriteLine("Arc SDK checked desktop only. Set ArcWiiUTarget to check Wii U.");
+        foreach (ConsoleDevice device in consoles)
+        {
+            if (!consoleGames.TryGetValue(device.Id, out string console))
+                continue;
+            Console.WriteLine("Checking " + primary.Id + " for " + device.Name);
+            int result = ConsoleTarget.Check(device, console, mods, compiler);
+            if (result != 0)
+                return result;
+        }
+
+        if (skipped.Count != 0)
+            Console.WriteLine("Not checked for " + string.Join(" or ", skipped.ConvertAll(device => device.Name)) +
+                              ". " + SetGame(skipped) + " to check it.");
         return 0;
+    }
+
+    private static string SetGame(List<ConsoleDevice> devices)
+    {
+        return "Set " + string.Join(" or ", devices.ConvertAll(device => device.Property + "Game"));
     }
 
     public static int RunServer(string game, List<string> mods, string api)

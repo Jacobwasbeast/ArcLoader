@@ -19,6 +19,7 @@ internal sealed class DesktopLaunch
     public List<string> Mods { get; init; }
     public bool Server { get; init; }
     public bool Check { get; init; }
+    public ConsoleDevice Device { get; init; }
     public string Dump { get; init; }
     public string ProjectFolder { get; init; }
     public List<string> GameArgs { get; init; }
@@ -34,6 +35,7 @@ internal sealed class DesktopLaunch
         return null;
     }
 
+    private string Platform => Device?.Id ?? "pc";
     private string AbsentAssembly => Server ? ClientAssembly : ServerAssembly;
     private string EntryAssembly => Server ? ServerAssembly : ClientAssembly;
 
@@ -104,7 +106,7 @@ internal sealed class DesktopLaunch
         ModLoader.InstallationId = installation;
         string runDir = Directory.GetCurrentDirectory();
         ModLoader.SetEnvironment(Server ? EnvType.Server : EnvType.Client);
-        ModLoader.SetPlatform("pc");
+        ModLoader.SetPlatform(Platform);
         ModLoader.IsDevelopment = Mods.Count != 0;
         ModLoader.SetPaths(runDir.Replace('\\', '/'), Path.Combine(runDir, "config").Replace('\\', '/'));
 
@@ -132,7 +134,7 @@ internal sealed class DesktopLaunch
         List<ModEntry> builtIn = BuiltInMods.Create(ArcVersion.Value, build.GameVersion,
             Path.GetDirectoryName(loaderPath).Replace('\\', '/'), Path.GetFileName(loaderPath),
             File.ReadAllBytes(loaderPath));
-        LoadPlan plan = Planner.Plan(builtIn, found, "pc", scanErrors, Server, build.GameId,
+        LoadPlan plan = Planner.Plan(builtIn, found, Platform, scanErrors, Server, build.GameId,
             Mods.Count == 0 || !Check ? Discovery.ReadDisabled(new DiskFiles(), modsDir) : null);
         diagnostics.ReportPlan(plan, found, build.GameId);
         if (!plan.Ok)

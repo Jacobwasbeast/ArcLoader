@@ -8,15 +8,16 @@ using Arc.Metadata;
 using Arc.Mixin;
 using ConsolesForever.Core;
 
-namespace Arc.Host.WiiU;
+namespace Arc.Host.Consoles;
 
 public static unsafe class Prepare
 {
     private const int ArgModsDir = 0;
     private const int ArgGameIl = 1;
-    private const int ArgOutRpl = 5;
+    private const int ArgOutProgram = 5;
     private const int ArgKey = 6;
-    private const string GameAssembly = "T4WiiU";
+    private const int ArgPlatform = 7;
+    private const int ArgConsole = 8;
 
     [DllImport("cafe", EntryPoint = "arc_request")]
     private static extern int Request(int which, byte* buffer, int size);
@@ -72,16 +73,17 @@ public static unsafe class Prepare
     {
         string modsDir = Arg(ArgModsDir);
         string gamePath = Arg(ArgGameIl);
-        string outRpl = Arg(ArgOutRpl);
-        Say(0, "preparing mods from " + modsDir + " into " + outRpl + " (key " + Arg(ArgKey) + ")");
+        string outProgram = Arg(ArgOutProgram);
+        Say(0, "preparing mods from " + modsDir + " into " + outProgram + " (key " + Arg(ArgKey) + ")");
 
         byte[] game = File.ReadAllBytes(gamePath);
-        List<ModEntry> builtIn = BuiltInMods.Create(ArcVersion.Value, BuildInfo.LCE_BUILD_VERSION);
+        string arcDir = Path.GetDirectoryName(gamePath).Replace('\\', '/');
+        List<ModEntry> builtIn = BuiltInMods.Create(ArcVersion.Value, BuildInfo.LCE_BUILD_VERSION, arcDir + "/builtin");
         List<string> scanErrors = new List<string>();
-        List<ModEntry> bundled = Discovery.ScanBundled(new DiskFiles(), Path.GetDirectoryName(gamePath).Replace('\\', '/') + "/bundled", scanErrors);
+        List<ModEntry> bundled = Discovery.ScanBundled(new DiskFiles(), arcDir + "/bundled", scanErrors);
         builtIn.AddRange(bundled);
         List<ModEntry> found = Discovery.Scan(new DiskFiles(), modsDir, scanErrors);
-        LoadPlan plan = Planner.Plan(builtIn, found, "wiiu", scanErrors,
+        LoadPlan plan = Planner.Plan(builtIn, found, Arg(ArgPlatform), scanErrors,
             gameBuild: GameBuild.Id(BuildInfo.LCE_BUILD_COMMIT, BuildInfo.LCE_BUILD_DIRTY),
             disabled: Discovery.ReadDisabled(new DiskFiles(), modsDir));
         for (int i = 0; i < plan.Warnings.Count; ++i)
@@ -96,7 +98,8 @@ public static unsafe class Prepare
         long started = DateTime.UtcNow.Ticks;
         List<ModEntry> wovenMods = new List<ModEntry>();
         string gameDir = Path.GetDirectoryName(modsDir.TrimEnd('/')).Replace('\\', '/');
-        WeaveResult woven = Pipeline.WeaveBundled(GameAssembly, game, WiiUAssemblies.Aliases(builtIn), plan, wovenMods, gameDir, gameDir + "/config");
+        WeaveResult woven = Pipeline.WeaveBundled(Path.GetFileNameWithoutExtension(gamePath), game, ConsoleAssemblies.Aliases(builtIn),
+            plan, wovenMods, gameDir, gameDir + "/config");
         if (!woven.Ok)
         {
             for (int i = 0; i < woven.Errors.Count; ++i)
@@ -135,10 +138,10 @@ public static unsafe class Prepare
             while (length < error.Length && error[length] != 0)
                 ++length;
             int errorMod = -code - 1;
-            string source = errorMod >= 0 && errorMod < wovenMods.Count
-                ? wovenMods[errorMod].Manifest.Id
-                : "Wii U";
-            Say(2, source + " compilation failed. " + Encoding.UTF8.GetString(error, 0, length));
+            string problem = errorMod >= 0 && errorMod < wovenMods.Count
+                ? wovenMods[errorMod].Manifest.Name + " doesn't work on " + Arg(ArgConsole) + ". Update or remove it. "
+                : "The mods could not be compiled for " + Arg(ArgConsole) + ". ";
+            Say(2, problem + Encoding.UTF8.GetString(error, 0, length));
             return 6;
         }
         Say(0, "compiled in " + ((DateTime.UtcNow.Ticks - wove) / 10000) + " ms");

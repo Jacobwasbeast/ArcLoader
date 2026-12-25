@@ -1,7 +1,7 @@
 <Project>
   <Target Name="ArcValidateInputs" BeforeTargets="ResolveAssemblyReferences" Condition="'$(DesignTimeBuild)' != 'true'">
     <Error Condition="'$(ArcSide)' != 'client' and '$(ArcSide)' != 'server'" Text="ArcSide must be client or server." />
-    <Error Condition="'$(ArcDevice)' != '' and '$(ArcDevice)' != 'touch'" Text="ArcDevice must be touch." />
+    <Error Condition="'$(ArcDevice)' != '' and '$(ArcDevice)' != 'touch' and '$(ArcDevice)' != 'wiiu' and '$(ArcDevice)' != 'switch2'" Text="ArcDevice must be touch, wiiu or switch2." />
     <Error Condition="!Exists('$(MSBuildProjectDirectory)/arc.mod.json')" Text="Create arc.mod.json beside $(MSBuildProjectFile)." />
     <Error Condition="!Exists('$(ArcGameDir)/ConsolesForever.Common.dll')" Text="Set ArcGameDir to the folder containing ConsolesForever.Common.dll." />
     <Error Condition="!Exists('$(ArcHostDir)/ArcLoader.dll')" Text="Set ArcHostDir to the folder containing ArcLoader.dll." />
@@ -50,6 +50,8 @@
       <_ArcRunFlags Condition="'$(ArcSide)' == 'server'">--server</_ArcRunFlags>
       <_ArcRunFlags Condition="'$(ArcDebug)' == 'true'">$(_ArcRunFlags) --wait-for-debugger</_ArcRunFlags>
       <_ArcDeviceArgs Condition="'$(ArcDevice)' == 'touch'">--touch on</_ArcDeviceArgs>
+      <_ArcDeviceArgs Condition="'$(ArcDevice)' == 'wiiu' or '$(ArcDevice)' == 'switch2'">--console $(ArcDevice)</_ArcDeviceArgs>
+      <_ArcRunFlags Condition="'$(ArcDevice)' == 'wiiu' or '$(ArcDevice)' == 'switch2'">$(_ArcRunFlags) --device $(ArcDevice)</_ArcRunFlags>
       <_ArcResources Condition="'$(ArcSide)' == 'client' and Exists('$(ArcGameDir)/resources')">--resource-dir &quot;$(ArcGameDir)/resources&quot;</_ArcResources>
       <_ArcJavaFiles Condition="'$(ArcJavaDir)' != ''">--java-dir &quot;$(ArcJavaDir)/.&quot;</_ArcJavaFiles>
       <RunCommand>dotnet</RunCommand>
@@ -72,14 +74,15 @@
       <_ArcHost>dotnet &quot;$(ArcHostDir)/ArcLoader.dll&quot;</_ArcHost>
       <_ArcServer Condition="'$(ArcSide)' == 'server'">--server</_ArcServer>
       <_ArcApi Condition="'$(ArcUseApi)' == 'true'">--api &quot;$(ArcApiPath)/.&quot;</_ArcApi>
-      <_ArcWiiU Condition="'$(ArcWiiUTarget)' != ''">--check-wiiu &quot;$(ArcWiiUTarget)/.&quot;</_ArcWiiU>
+      <_ArcConsoles Condition="'$(ArcWiiUGame)' != ''">--console wiiu &quot;$(ArcWiiUGame)&quot;</_ArcConsoles>
+      <_ArcConsoles Condition="'$(ArcSwitch2Game)' != ''">$(_ArcConsoles) --console switch2 &quot;$(ArcSwitch2Game)&quot;</_ArcConsoles>
       <_ArcCompiler Condition="'$(ArcC1Host)' != ''">--c1host &quot;$(ArcC1Host)&quot;</_ArcCompiler>
     </PropertyGroup>
     <ItemGroup>
       <_ArcMods Include="$(TargetDir)." />
       <_ArcMods Include="@(ArcModDependency)" />
     </ItemGroup>
-    <Exec IgnoreExitCode="true" Command="$(_ArcHost) --check-project --game &quot;$(ArcGameDir)&quot; $(_ArcServer) $(_ArcApi) $(_ArcWiiU) $(_ArcCompiler) @(_ArcMods->'--mod &quot;%(FullPath)/.&quot;', ' ')">
+    <Exec IgnoreExitCode="true" Command="$(_ArcHost) --check-project --game &quot;$(ArcGameDir)&quot; $(_ArcServer) $(_ArcApi) $(_ArcConsoles) $(_ArcCompiler) @(_ArcMods->'--mod &quot;%(FullPath)/.&quot;', ' ')">
       <Output TaskParameter="ExitCode" PropertyName="_ArcCheckResult" />
     </Exec>
     <Exec Condition="'$(_ArcCheckResult)' == '0' and '$(ArcSide)' == 'client' and Exists('$(ArcServerDir)/ConsolesForeverServer.dll')" IgnoreExitCode="true" Command="$(_ArcHost) --check-server --game &quot;$(ArcServerDir)/.&quot; $(_ArcApi) @(_ArcMods->'--mod &quot;%(FullPath)/.&quot;', ' ')">

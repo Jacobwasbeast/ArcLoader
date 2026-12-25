@@ -4,6 +4,8 @@
     <ArcHostDir Condition="'$(ArcHostDir)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</ArcHostDir>
     <ArcGameDir Condition="'$(ArcGameDir)' == ''">$([System.IO.Path]::GetFullPath('$(ArcHostDir)/../../..'))</ArcGameDir>
     <ArcApiPath Condition="'$(ArcApiPath)' == ''">$(ArcGameDir)/bundled/mods/arc-api</ArcApiPath>
+    <ArcWiiUGame Condition="'$(ArcWiiUGame)' == '' and Exists('$(ArcHostDir)/consoles/wiiu')">$(ArcHostDir)/consoles/wiiu</ArcWiiUGame>
+    <ArcSwitch2Game Condition="'$(ArcSwitch2Game)' == '' and Exists('$(ArcHostDir)/consoles/switch2')">$(ArcHostDir)/consoles/switch2</ArcSwitch2Game>
     <ArcUseApi Condition="'$(ArcUseApi)' == ''">true</ArcUseApi>
     <ArcSide Condition="'$(ArcSide)' == ''">client</ArcSide>
     <GenerateDependencyFile>false</GenerateDependencyFile>

@@ -7,52 +7,67 @@ using Arc.Mixin;
 
 namespace Arc.Host;
 
-internal static class WiiUTarget
+internal static class ConsoleTarget
 {
-    public static int Check(string target, List<string> mods, string compiler, string report = null)
+    public static int Check(ConsoleDevice device, string path, List<string> mods, string compiler,
+        string report = null)
     {
         var diagnostics = new LaunchDiagnostics(report);
         int result;
         try
         {
-            result = Compile(target, mods, compiler, diagnostics);
+            result = Compile(ConsoleGame.Open(device, path), mods, compiler, diagnostics);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or LoadException
                                        or BadImageFormatException or System.ComponentModel.Win32Exception)
         {
-            diagnostics.Error("ARC003", ex.Message, "Check the staged target and C1 host.", "Wii U");
+            diagnostics.Error("ARC003", ex.Message, "Check " + device.Property + "Game and the mod compiler.", device.Name);
             result = 2;
         }
 
-        return diagnostics.Finish(result, "wiiu");
+        return diagnostics.Finish(result, device.Id);
     }
 
-    private static int Compile(string target, List<string> mods, string compiler, LaunchDiagnostics diagnostics)
+    public static int Export(ConsoleDevice device, string path, string destination)
     {
-        target = Path.GetFullPath(target);
+        try
+        {
+            ConsoleGame.Open(device, path).Export(destination);
+            return 0;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or LoadException)
+        {
+            Console.Error.WriteLine("ArcLoader : error ARC003: " + error.Message);
+            return 2;
+        }
+    }
+
+    private static int Compile(ConsoleGame game, List<string> mods, string compiler, LaunchDiagnostics diagnostics)
+    {
         compiler ??= Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "c1host.exe" : "c1host");
         if (mods.Count == 0)
         {
-            diagnostics.Error("ARC003", "Supply at least one --mod folder.", "Select the built mod folder.", "Wii U");
+            diagnostics.Error("ARC003", "Supply at least one --mod folder.", "Select the built mod folder.", game.Device.Name);
             return 2;
         }
 
         foreach (string path in new[]
                  {
-                     compiler, Path.Combine(target, "T4WiiU.dll"), Path.Combine(target, "game.arcmap"),
-                     Path.Combine(target, "game.rpl"), Path.Combine(target, "System.Private.CoreLib.dll")
+                     compiler, game.Assembly, game.Program, Path.Combine(game.Folder, "game.arcmap"),
+                     Path.Combine(game.Folder, "System.Private.CoreLib.dll")
                  })
         {
             if (File.Exists(path))
                 continue;
-            diagnostics.Error("ARC003", "Cannot check mods. Missing " + path, "Check the staged target and C1 host.", "Wii U");
+            diagnostics.Error("ARC003", "Cannot check mods. Missing " + path,
+                "Check " + game.Device.Property + "Game and the mod compiler.", game.Device.Name);
             return 2;
         }
 
-        string bundled = Path.Combine(target, "bundled");
-        if (!Directory.Exists(bundled))
+        if (!Directory.Exists(game.Bundled))
         {
-            diagnostics.Error("ARC003", "Cannot check mods. Missing " + bundled, "Restore the bundled mod directory.", "Wii U");
+            diagnostics.Error("ARC003", "Cannot check mods. Missing " + game.Bundled,
+                "Restore the bundled mod directory.", game.Device.Name);
             return 2;
         }
 
@@ -60,12 +75,13 @@ internal static class WiiUTarget
         try
         {
             string image = Path.Combine(work.FullName, "woven.dll");
-            int result = Weave(Path.Combine(target, "T4WiiU.dll"), bundled, null, image, mods, diagnostics);
+            int result = Weave(game.Device, game.Assembly, game.Bundled, null, image, mods, diagnostics);
             if (result != 0)
                 return result;
             ProcessStartInfo start = new ProcessStartInfo(Path.GetFullPath(compiler)) { UseShellExecute = false };
             start.ArgumentList.Add("--check");
-            start.ArgumentList.Add(target);
+            start.ArgumentList.Add(game.Folder);
+            start.ArgumentList.Add(game.Program);
             start.ArgumentList.Add(image);
             using Process process = Process.Start(start);
             process.WaitForExit();
@@ -77,7 +93,7 @@ internal static class WiiUTarget
         }
     }
 
-    private static void CheckHookSupport(WeaveResult woven, string loaderVersion)
+    private static void CheckHookSupport(ConsoleDevice device, WeaveResult woven, string loaderVersion)
     {
         var reported = new HashSet<string>();
         foreach (Injection hook in woven.Injections)
@@ -86,7 +102,7 @@ internal static class WiiUTarget
             if (feature == null || VersionRange.Satisfies(loaderVersion, ">=" + version))
                 continue;
             string message = hook.Where + ": " + feature + " requires ArcLoader " + version +
-                             " or newer. This Wii U target includes " + loaderVersion + ".";
+                             " or newer. This " + device.Name + " game includes " + loaderVersion + ".";
             if (reported.Add(message))
                 woven.Errors.Add(message);
         }
@@ -113,13 +129,13 @@ internal static class WiiUTarget
         return (null, null);
     }
 
-    public static int Weave(string gamePath, string bundledDir, string modsDir, string dump,
+    public static int Weave(ConsoleDevice device, string gamePath, string bundledDir, string modsDir, string dump,
         List<string> explicitMods = null, LaunchDiagnostics diagnostics = null)
     {
         byte[] game = File.ReadAllBytes(gamePath);
         TargetBuild build = TargetBuild.Read(game);
         if (!SemVer.TryParse(build.LoaderVersion, out _))
-            throw new LoadException("The Wii U assembly has no readable ArcLoader version");
+            throw new LoadException("The " + device.Name + " assembly has no readable ArcLoader version");
         List<string> scanErrors = new List<string>();
         List<ModEntry> builtIn = BuiltInMods.Create(build.LoaderVersion, build.GameVersion);
         if (bundledDir != null)
@@ -134,7 +150,7 @@ internal static class WiiUTarget
         List<ModEntry> found = explicitMods == null
             ? Discovery.Scan(files, modsFolder, scanErrors)
             : Discovery.ReadMods(files, explicitMods, scanErrors);
-        LoadPlan plan = Planner.Plan(builtIn, found, "wiiu", scanErrors, gameBuild: build.GameId,
+        LoadPlan plan = Planner.Plan(builtIn, found, device.Id, scanErrors, gameBuild: build.GameId,
             disabled: explicitMods == null ? Discovery.ReadDisabled(files, modsFolder) : null);
         diagnostics ??= new LaunchDiagnostics();
         diagnostics.ReportPlan(plan, found, build.GameId, build.LoaderVersion);
@@ -151,19 +167,19 @@ internal static class WiiUTarget
         WeaveResult woven;
         try
         {
-            woven = Pipeline.WeaveBundled(Path.GetFileNameWithoutExtension(gamePath), game, WiiUAssemblies.Aliases(builtIn),
-                plan, wovenMods, "/vol/external01/wiiu/ConsolesForever", "/vol/external01/wiiu/ConsolesForever/config");
+            woven = Pipeline.WeaveBundled(Path.GetFileNameWithoutExtension(gamePath), game, ConsoleAssemblies.Aliases(builtIn),
+                plan, wovenMods, device.GameRoot, device.GameRoot + "/config");
         }
         catch (Arc.Metadata.MetadataException error)
         {
-            diagnostics.Error("ARC017", error.Message, "Verify the staged game and mod assemblies.", "Wii U");
+            diagnostics.Error("ARC017", error.Message, "Verify the staged game and mod assemblies.", device.Name);
             return 3;
         }
 
         if (diagnostics.HasReport)
             diagnostics.RecordHooks(new Arc.Metadata.Module(Arc.Metadata.Image.Read(gamePath, game)), woven);
         if (woven.Ok)
-            CheckHookSupport(woven, build.LoaderVersion);
+            CheckHookSupport(device, woven, build.LoaderVersion);
 
         for (int i = 0; i < woven.Errors.Count; ++i)
             diagnostics.Error("ARC014", woven.Errors[i], "Check the target method and supported game build.");
@@ -174,7 +190,7 @@ internal static class WiiUTarget
             diagnostics.ReportMatches(woven.Injections);
             var names = new Arc.Metadata.Module(Arc.Metadata.Image.Read(gamePath, game));
             foreach (ModEntry mod in wovenMods)
-                new EnumNames(mod, names, diagnostics).Report();
+                new ConsoleCalls(mod, names, device.Name, diagnostics).Report();
         }
 
         Console.WriteLine("wove " + woven.Injections.Count + " injections into " + woven.ChangedMethods.Count +

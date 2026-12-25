@@ -75,7 +75,7 @@ internal static class HookComparison
                                            ". Regenerate the report with ArcLoader 0.9 or later using --report.", error);
         }
         if (report == null || report.SchemaVersion != 1 || report.ExitCode != 0 ||
-            report.Side is not ("client" or "server" or "wiiu") || string.IsNullOrEmpty(report.GameBuild) ||
+            (report.Side is not ("client" or "server") && ConsoleDevice.Find(report.Side) == null) || string.IsNullOrEmpty(report.GameBuild) ||
             report.Hooks == null || report.Hooks.Any(hook => hook == null || string.IsNullOrEmpty(hook.Mod) ||
             string.IsNullOrEmpty(hook.Handler) || string.IsNullOrEmpty(hook.Target) || hook.Matches < 0 ||
             hook.Selected < 0 || hook.Selected > hook.Matches))
