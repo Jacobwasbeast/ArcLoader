@@ -140,7 +140,7 @@ With Arc API 0.60, `dotnet build -t:ArcTest` starts a server with your mod and r
 ### Making a release
 
 `dotnet build -c Release -t:ArcPackage` checks the mod and writes `release/<id>-<version>.zip`.
-Players extract it into their Mods folder. Building the same source with the same tools gives
+Players extract it into their Mods folder. A `LICENSE` file beside the project is included. Building the same source with the same tools gives
 an identical file. Release builds leave your folder names out of the DLL and its debug symbols.
 
 ## Including other mods
@@ -664,3 +664,7 @@ installations also stop before loading the mod.
 
 Omit `gameBuilds` to allow any game build. The desktop checker reads the supplied game
 assembly. For a console check, it reads the version embedded in that game.
+
+## License
+
+GNU General Public License, version 3 or later. See [LICENSE](LICENSE).

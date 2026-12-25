@@ -27,7 +27,7 @@
     <Reference Include="ConsolesForever.Platform.Pc" HintPath="$(ArcGameDir)/ConsolesForever.Platform.Pc.dll" Private="false" />
     <Reference Include="ConsolesForever" Condition="'$(ArcSide)' == 'client'" HintPath="$(ArcGameDir)/ConsolesForever.dll" Private="false" />
     <Reference Include="ConsolesForeverServer" Condition="'$(ArcSide)' == 'server'" HintPath="$(ArcGameDir)/ConsolesForeverServer.dll" Private="false" />
-    <None Update="arc.mod.json;assets/**/*;data/**/*;runtimes/*/native/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="arc.mod.json;LICENSE*;assets/**/*;data/**/*;runtimes/*/native/**/*" CopyToOutputDirectory="PreserveNewest" />
     <Watch Include="arc.mod.json" />
     <None Include="$(ArcGeneratedDir)/**/*" Link="%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
