@@ -121,13 +121,7 @@ internal static class WiiUTarget
         if (!SemVer.TryParse(build.LoaderVersion, out _))
             throw new LoadException("The Wii U assembly has no readable ArcLoader version");
         List<string> scanErrors = new List<string>();
-        List<ModEntry> builtIn = new List<ModEntry>
-        {
-            new ModEntry
-            {
-                Manifest = Program.LoaderManifest(null, build.LoaderVersion), Folder = "builtin", BuiltIn = true
-            }
-        };
+        List<ModEntry> builtIn = BuiltInMods.Create(build.LoaderVersion, build.GameVersion);
         if (bundledDir != null)
         {
             List<ModEntry> bundled = Discovery.ScanBundled(new DiskFiles(),

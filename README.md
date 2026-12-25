@@ -40,7 +40,7 @@ Save this as `arc.mod.json` next to the project.
   "version": "1.0.0",
   "assembly": "Example.dll",
   "entrypoints": { "main": ["Example.ExampleMod"] },
-  "depends": { "arcloader": ">=0.13.0", "arc-api": ">=0.57.0" }
+  "depends": { "consolesforever": ">=0.1.0", "arcloader": ">=0.14.0", "arc-api": ">=0.60.0" }
 }
 ```
 
@@ -597,9 +597,21 @@ ARC001 identifies a call that can stop the game if executed. Keep the matching p
 - `environment` selects `*`, `client` or `server`. Use `platforms` to limit the supported platforms.
 - Give each assembly a unique file name and use stable mod IDs. Load executable mods only from sources you trust.
 
+### Targeting a game version
+
+The game has the ID `consolesforever`, so a mod asks for a version as it does for another mod.
+The title screen shows the version you are running.
+
+```json
+"depends": { "consolesforever": ">=0.1.0 <0.2.0" }
+```
+
+`breaks` and `conflicts` accept it too. In code, read it with
+`ArcLoader.Instance.GetModContainer("consolesforever").Metadata.Version`.
+
 ### Targeting a specific game build
 
-Use dependency ranges for the loader and API. If your mod relies on game methods unique to
+Use the version whenever you can. If your mod relies on game methods unique to
 particular builds, add the exact IDs shown by the game to your manifest. Append
 `-modified` for a build marked modified. Include the minimum loader version so older
 installations also stop before loading the mod.

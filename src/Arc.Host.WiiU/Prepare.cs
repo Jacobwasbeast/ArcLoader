@@ -76,10 +76,7 @@ public static unsafe class Prepare
         Say(0, "preparing mods from " + modsDir + " into " + outRpl + " (key " + Arg(ArgKey) + ")");
 
         byte[] game = File.ReadAllBytes(gamePath);
-        List<ModEntry> builtIn = new List<ModEntry>();
-        Manifest loader = new Manifest { Id = "arcloader", Name = "ArcLoader", Version = ArcVersion.Value, Description = "The Arc mod loader", Icon = "assets/arcloader/icon.png" };
-        builtIn.Add(new ModEntry { Manifest = loader, Folder = "builtin", BuiltIn = true });
-
+        List<ModEntry> builtIn = BuiltInMods.Create(ArcVersion.Value, BuildInfo.LCE_BUILD_VERSION);
         List<string> scanErrors = new List<string>();
         List<ModEntry> bundled = Discovery.ScanBundled(new DiskFiles(), Path.GetDirectoryName(gamePath).Replace('\\', '/') + "/bundled", scanErrors);
         builtIn.AddRange(bundled);

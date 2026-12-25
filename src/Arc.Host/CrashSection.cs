@@ -60,8 +60,8 @@ internal sealed class CrashSection
             report.Append("Changed method in the stack trace: ").Append(hook).Append('\n');
         report.Append("Loaded mods:\n");
         foreach (ModEntry mod in _plan.Mods)
-            report.Append("  ").Append(mod.Manifest.Id).Append(' ').Append(mod.Manifest.Version).Append(" from ")
-                .Append(mod.BuiltIn ? "ArcLoader" : Path.GetFileName(mod.Folder.TrimEnd('/'))).Append('\n');
+            report.Append("  ").Append(mod.Manifest.Id).Append(' ').Append(mod.Manifest.Version)
+                .Append(mod.BuiltIn ? ", built in" : " from " + Path.GetFileName(mod.Folder.TrimEnd('/'))).Append('\n');
     }
 
     private void Inspect(MethodBase method, SortedSet<string> running, SortedSet<string> hooks)

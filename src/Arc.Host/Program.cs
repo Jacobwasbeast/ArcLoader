@@ -36,21 +36,6 @@ public static class Program
             "       ArcLoader --bundled <game assembly with Arc inside> [--bundled-mods <folder>] [--mods <folder>] [--dump <file>]");
     }
 
-    public const string LoaderIcon = "assets/arcloader/icon.png";
-
-    internal static Manifest LoaderManifest(string assembly, string version = ArcVersion.Value)
-    {
-        return new Manifest
-        {
-            Id = "arcloader",
-            Name = "ArcLoader",
-            Version = version,
-            Description = "The Arc mod loader",
-            Assembly = assembly,
-            Icon = LoaderIcon
-        };
-    }
-
     private sealed class ConsoleSink : ILogSink
     {
         public void Write(string level, string source, string message)

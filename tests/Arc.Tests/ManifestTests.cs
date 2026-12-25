@@ -107,6 +107,28 @@ public sealed class ManifestTests
         }
     }
 
+    [Theory]
+    [InlineData("depends", ">=0.1.0 <0.2.0", "0.1.4", true)]
+    [InlineData("depends", ">=0.1.0 <0.2.0", "0.2.0", false)]
+    [InlineData("breaks", "<0.1.2", "0.1.1", false)]
+    [InlineData("breaks", "<0.1.2", "0.1.2", true)]
+    public void ChecksTheGameVersion(string rule, string range, string version, bool accepted)
+    {
+        ModEntry mod = new ModEntry
+        {
+            Manifest = Manifest.Parse("{\"id\":\"probe\",\"version\":\"1.0.0\",\"" + rule +
+                                      "\":{\"consolesforever\":\"" + range + "\"}}", "probe/arc.mod.json"),
+            Folder = "probe"
+        };
+        LoadPlan plan = Planner.Plan(BuiltInMods.Create(ArcVersion.Value, version), new List<ModEntry> { mod }, "pc",
+            new List<string>());
+        Assert.Equal(accepted, plan.Ok);
+        if (accepted)
+            Assert.Same(mod, plan.Mods[^1]);
+        else
+            Assert.Contains(version, Assert.Single(plan.Errors));
+    }
+
     [Fact]
     public void AcceptsDataOnlyModsAndExtensionMetadata()
     {

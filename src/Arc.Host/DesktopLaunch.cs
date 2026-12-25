@@ -113,16 +113,6 @@ internal sealed class DesktopLaunch
             diagnostics.Error("ARC004", "Missing " + loaderPath, "Restore the complete loader folder.");
             return 2;
         }
-        List<ModEntry> builtIn = new List<ModEntry>
-        {
-            new ModEntry
-            {
-                Manifest = Program.LoaderManifest("Arc.Game.dll"),
-                Folder = Path.GetDirectoryName(loaderPath).Replace('\\', '/'),
-                Assembly = File.ReadAllBytes(loaderPath),
-                BuiltIn = true
-            },
-        };
         List<string> scanErrors = new List<string>();
         List<ModEntry> found = Discovery.ReadMods(new DiskFiles(), Mods, scanErrors);
         if (Mods.Count == 0 || !Check)
@@ -138,6 +128,9 @@ internal sealed class DesktopLaunch
                               "Restore the complete game folder.");
             return 2;
         }
+        List<ModEntry> builtIn = BuiltInMods.Create(ArcVersion.Value, build.GameVersion,
+            Path.GetDirectoryName(loaderPath).Replace('\\', '/'), Path.GetFileName(loaderPath),
+            File.ReadAllBytes(loaderPath));
         LoadPlan plan = Planner.Plan(builtIn, found, "pc", scanErrors, Server, build.GameId,
             Mods.Count == 0 || !Check ? Discovery.ReadDisabled(new DiskFiles(), modsDir) : null);
         diagnostics.ReportPlan(plan, found, build.GameId);

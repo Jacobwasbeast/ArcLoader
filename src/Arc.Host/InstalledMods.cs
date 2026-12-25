@@ -98,13 +98,10 @@ internal static class InstalledMods
 
     private static LoadPlan Plan(string root, string gameDir, bool server)
     {
-        List<ModEntry> builtIn = new List<ModEntry>
-        {
-            new ModEntry { Manifest = Program.LoaderManifest(null), Folder = "", BuiltIn = true }
-        };
         List<string> errors = new List<string>();
         List<ModEntry> found = Discovery.Scan(new DiskFiles(), root, errors);
         TargetBuild build = TargetBuild.Read(File.ReadAllBytes(Path.Combine(gameDir, "ConsolesForever.Common.dll")));
+        List<ModEntry> builtIn = BuiltInMods.Create(ArcVersion.Value, build.GameVersion);
         return Planner.Plan(builtIn, found, "pc", errors, server, build.GameId,
             Discovery.ReadDisabled(new DiskFiles(), root));
     }

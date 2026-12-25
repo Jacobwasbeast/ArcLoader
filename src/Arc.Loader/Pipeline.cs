@@ -164,7 +164,7 @@ public static class Pipeline
 
         string loaderVersion = ArcVersion.Value;
         foreach (ModEntry entry in plan.Mods)
-            if (entry.BuiltIn && entry.Manifest.Id == "arcloader")
+            if (entry.BuiltIn && entry.Manifest.Id == BuiltInMods.LoaderId)
                 loaderVersion = entry.Manifest.Version;
 
         Image target = weaver.Game.Image;

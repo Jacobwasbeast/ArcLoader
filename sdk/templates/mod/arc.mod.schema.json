@@ -58,7 +58,7 @@
         }
       }
     },
-    "depends": { "$ref": "#/$defs/dependencies", "description": "Required mods and version ranges. These load first." },
+    "depends": { "$ref": "#/$defs/dependencies", "description": "Required mods and version ranges. These load first. Use consolesforever for the game version." },
     "recommends": { "$ref": "#/$defs/dependencies", "description": "Warn when absent or incompatible." },
     "suggests": { "$ref": "#/$defs/dependencies", "description": "Warn when installed and incompatible." },
     "conflicts": { "$ref": "#/$defs/dependencies", "description": "Warn when installed and matching." },
