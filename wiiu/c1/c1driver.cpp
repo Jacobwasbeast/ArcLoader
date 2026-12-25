@@ -599,7 +599,7 @@ static Vec<Type*>& gameInstantiated()
             continue;
         const char* p = s.key;
         Type* t = typeFromKey(p);
-        if (t->kind == kClass)
+        if (t->kind == kClass || t->kind == kValue)
             sGameInstantiated->push(t);
     }
     return *sGameInstantiated;

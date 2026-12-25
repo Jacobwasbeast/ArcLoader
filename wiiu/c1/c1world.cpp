@@ -1436,7 +1436,7 @@ Vec<SlotInfo>& slotsOf(Type* t)
         return t->slots;
     t->slotsDone = true;
     Type* b = baseOf(t);
-    if (b && t->kind == kClass)
+    if (b)
     {
         Vec<SlotInfo>& inherited = slotsOf(b);
         for (uint32_t i = 0; i < inherited.count; ++i)
