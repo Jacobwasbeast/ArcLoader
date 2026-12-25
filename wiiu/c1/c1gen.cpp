@@ -839,7 +839,7 @@ static void ovfArith(G& g, uint32_t op)
     lwz(g, 3, (int32_t)sa);
     lwz(g, 4, (int32_t)sb);
     bool un = op == 0xD7 || op == 0xD9 || op == 0xDB;
-    uint32_t base = op == 0xD6 || op == 0xD7 ? 0 : op == 0xD8 || op == 0xD9 ? 1 : 2;
+    uint32_t base = op == 0xD6 || op == 0xD7 ? 0 : op == 0xD8 || op == 0xD9 ? 2 : 1;
     if (base == 0)
     {
         if (un)
@@ -1688,8 +1688,6 @@ static void emitRet(G& g)
                 copyMem(g, 1, (int32_t)(t + at), 1, (int32_t)s, size);
                 lwz(g, 3, (int32_t)t);
                 lwz(g, 4, (int32_t)t + 4);
-                if (size <= 4)
-                    mr(g, 3, 4);
             }
             break;
         }
