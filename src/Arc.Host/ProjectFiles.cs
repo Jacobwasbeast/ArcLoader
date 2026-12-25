@@ -11,7 +11,7 @@ internal sealed class ProjectFiles
     private const string ManifestName = "arc.mod.json";
 
     private static readonly string[] s_roots = { "generated", "" };
-    private static readonly string[] s_folders = { "assets", "data" };
+    private static readonly string[] s_folders = { "assets", "data", "resourcepacks" };
 
     private readonly string _project;
     private readonly ModContainer _mod;

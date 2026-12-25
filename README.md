@@ -102,7 +102,7 @@ Save a file and the running game uses it, usually within a second.
 | You change | What happens |
 | --- | --- |
 | Code, including the body of a mixin handler | The next call runs the new code. |
-| Files in `assets`, `data` or `generated` | Textures, models, sounds, text, recipes, tags and loot reload in the open world. |
+| Files in `assets`, `data`, `resourcepacks` or `generated` | Textures, models, sounds, text, recipes, tags and loot reload in the open world. |
 | Which hooks a mixin has, or `arc.mod.json` | The game restarts by itself. |
 
 Code that already ran, such as `OnInitialize`, doesn't run again. Press Ctrl+R in the terminal to
