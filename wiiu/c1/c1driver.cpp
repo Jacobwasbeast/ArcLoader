@@ -1536,7 +1536,7 @@ int c1Compile(const C1Input& in, C1Output& out)
     {
         uint32_t n = textLen(out.error);
         int depth = 0;
-        for (Method* m = sCompiling; m && depth < 8; m = m->requestedBy, ++depth)
+        for (Method* m = sCompiling; m && (depth < 8 || out.errorMod < 0); m = m->requestedBy, ++depth)
         {
             if (out.errorMod < 0 && m->asmb && m->asmb->isMod)
             {
@@ -1547,6 +1547,8 @@ int c1Compile(const C1Input& in, C1Output& out)
                         break;
                     }
             }
+            if (depth >= 8)
+                continue;
             Text label;
             label.add(m->owner ? fullName(m->owner) : "?");
             label.add("::");
