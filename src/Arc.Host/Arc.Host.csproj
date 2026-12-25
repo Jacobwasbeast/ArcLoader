@@ -19,7 +19,7 @@
   <ItemGroup>
     <None Include="../Arc.Game/assets/**/*" Link="builtin/assets/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../sdk/templates/**/*" Exclude="../../sdk/templates/**/bin/**;../../sdk/templates/**/obj/**" Link="sdk/templates/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="../../LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../LICENSE;../../LICENSE-EXCEPTION.md" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../sdk/Arc.Mod.*" Link="sdk/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="ArcStageBuiltin" AfterTargets="ResolveProjectReferences">

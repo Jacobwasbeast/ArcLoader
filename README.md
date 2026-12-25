@@ -672,4 +672,5 @@ assembly. For a console check, it reads the version embedded in that game.
 
 ## License
 
-GNU General Public License, version 3 or later. See [LICENSE](LICENSE).
+GNU General Public License, version 3 or later. See [LICENSE](LICENSE). Mods can use any license: see the
+[mod license exception](LICENSE-EXCEPTION.md).
