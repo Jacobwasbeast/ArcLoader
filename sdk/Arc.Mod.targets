@@ -1,6 +1,7 @@
 <Project>
   <Target Name="ArcValidateInputs" BeforeTargets="ResolveAssemblyReferences" Condition="'$(DesignTimeBuild)' != 'true'">
     <Error Condition="'$(ArcSide)' != 'client' and '$(ArcSide)' != 'server'" Text="ArcSide must be client or server." />
+    <Error Condition="'$(ArcDevice)' != '' and '$(ArcDevice)' != 'touch'" Text="ArcDevice must be touch." />
     <Error Condition="!Exists('$(MSBuildProjectDirectory)/arc.mod.json')" Text="Create arc.mod.json beside $(MSBuildProjectFile)." />
     <Error Condition="!Exists('$(ArcGameDir)/ConsolesForever.Common.dll')" Text="Set ArcGameDir to the folder containing ConsolesForever.Common.dll." />
     <Error Condition="!Exists('$(ArcHostDir)/ArcLoader.dll')" Text="Set ArcHostDir to the folder containing ArcLoader.dll." />
@@ -48,11 +49,12 @@
     <PropertyGroup>
       <_ArcRunFlags Condition="'$(ArcSide)' == 'server'">--server</_ArcRunFlags>
       <_ArcRunFlags Condition="'$(ArcDebug)' == 'true'">$(_ArcRunFlags) --wait-for-debugger</_ArcRunFlags>
+      <_ArcDeviceArgs Condition="'$(ArcDevice)' == 'touch'">--touch on</_ArcDeviceArgs>
       <_ArcResources Condition="'$(ArcSide)' == 'client' and Exists('$(ArcGameDir)/resources')">--resource-dir &quot;$(ArcGameDir)/resources&quot;</_ArcResources>
       <_ArcJavaFiles Condition="'$(ArcJavaDir)' != ''">--java-dir &quot;$(ArcJavaDir)/.&quot;</_ArcJavaFiles>
       <RunCommand>dotnet</RunCommand>
       <RunWorkingDirectory>$(ArcRunDir)</RunWorkingDirectory>
-      <RunArguments>&quot;$(ArcHostDir)/ArcLoader.dll&quot; --game &quot;$(ArcGameDir)/.&quot; $(_ArcRunFlags) --mods &quot;$(ArcRunDir)/mods&quot; @(_ArcRunMods->'--mod &quot;%(FullPath)/.&quot;', ' ') -- --save-dir &quot;$(ArcRunDir)/saves&quot; $(_ArcResources) $(_ArcJavaFiles) $(ArcGameArgs)</RunArguments>
+      <RunArguments>&quot;$(ArcHostDir)/ArcLoader.dll&quot; --game &quot;$(ArcGameDir)/.&quot; --project &quot;$(MSBuildProjectDirectory)/.&quot; $(_ArcRunFlags) --mods &quot;$(ArcRunDir)/mods&quot; @(_ArcRunMods->'--mod &quot;%(FullPath)/.&quot;', ' ') -- --save-dir &quot;$(ArcRunDir)/saves&quot; $(_ArcResources) $(_ArcJavaFiles) $(_ArcDeviceArgs) $(ArcGameArgs)</RunArguments>
     </PropertyGroup>
     <MakeDir Directories="$(ArcRunDir)/mods;$(ArcRunDir)/saves" />
   </Target>

@@ -7,6 +7,7 @@
     <ArcUseApi Condition="'$(ArcUseApi)' == ''">true</ArcUseApi>
     <ArcSide Condition="'$(ArcSide)' == ''">client</ArcSide>
     <GenerateDependencyFile>false</GenerateDependencyFile>
+    <HotReloadAutoRestart Condition="'$(HotReloadAutoRestart)' == ''">true</HotReloadAutoRestart>
     <ArcRunDir Condition="'$(ArcRunDir)' == ''">$(MSBuildProjectDirectory)/run</ArcRunDir>
     <ArcPackageDir Condition="'$(ArcPackageDir)' == ''">$(MSBuildProjectDirectory)/release</ArcPackageDir>
     <PathMap Condition="'$(Configuration)' == 'Release' and '$(PathMap)' == ''">$(MSBuildProjectDirectory)=/$(MSBuildProjectName)</PathMap>
@@ -25,6 +26,7 @@
     <Reference Include="ConsolesForever" Condition="'$(ArcSide)' == 'client'" HintPath="$(ArcGameDir)/ConsolesForever.dll" Private="false" />
     <Reference Include="ConsolesForeverServer" Condition="'$(ArcSide)' == 'server'" HintPath="$(ArcGameDir)/ConsolesForeverServer.dll" Private="false" />
     <None Update="arc.mod.json;assets/**/*;data/**/*;runtimes/*/native/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <Watch Include="arc.mod.json" />
     <None Include="$(ArcGeneratedDir)/**/*" Link="%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Import Project="$(MSBuildThisFileDirectory)Arc.Mod.targets" />

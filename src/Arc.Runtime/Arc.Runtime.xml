@@ -75,6 +75,9 @@
     <member name="P:Arc.ModContainer.RootPath">
       <summary>Root of this mod’s resources for the current installation.</summary>
     </member>
+    <member name="E:Arc.ModContainer.FilesChanged">
+      <summary>Raised when files under assets or data change while the game runs from this mod's project. The paths start at the mod folder. It can run on any thread.</summary>
+    </member>
     <member name="P:Arc.ModMetadata.Id">
       <summary>Stable mod ID used in dependencies. Use this as the namespace for your content.</summary>
     </member>

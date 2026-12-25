@@ -40,7 +40,7 @@ Save this as `arc.mod.json` next to the project.
   "version": "1.0.0",
   "assembly": "Example.dll",
   "entrypoints": { "main": ["Example.ExampleMod"] },
-  "depends": { "consolesforever": ">=0.1.0", "arcloader": ">=0.14.0", "arc-api": ">=0.60.0" }
+  "depends": { "consolesforever": ">=0.1.0", "arcloader": ">=0.15.0", "arc-api": ">=0.62.0" }
 }
 ```
 
@@ -88,6 +88,34 @@ dotnet run -- --world my-world
 | `-p:ArcSide=server` | Run the dedicated server. |
 | `-p:ArcJavaDir="..."` | Use this `.minecraft` folder when it isn't in the usual place. |
 | `-p:ArcGameArgs="..."` | Pass the same game arguments on every run. |
+
+### Changing a mod while the game runs
+
+Start the game with `dotnet watch` in place of `dotnet run` (ArcLoader 0.15 and Arc API 0.62):
+
+```sh
+dotnet watch -- --world my-world
+```
+
+Save a file and the running game uses it, usually within a second.
+
+| You change | What happens |
+| --- | --- |
+| Code, including the body of a mixin handler | The next call runs the new code. |
+| Files in `assets`, `data` or `generated` | Textures, models, sounds, text, recipes, tags and loot reload in the open world. |
+| Which hooks a mixin has, or `arc.mod.json` | The game restarts by itself. |
+
+Code that already ran, such as `OnInitialize`, doesn't run again. Press Ctrl+R in the terminal to
+restart when you change what it registers. A mistake in the code or a JSON file is printed in the
+terminal, and the game keeps the last version that worked.
+
+Hot reload in an IDE updates code in the same way. Restart from the IDE after changing hooks.
+
+A mod that reads its own files can listen to `ModContainer.FilesChanged`.
+
+### Trying touch controls
+
+`dotnet run -p:ArcDevice=touch` starts the game with the touch controls. The mouse acts as a finger.
 
 ### Generating data files
 

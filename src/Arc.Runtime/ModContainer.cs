@@ -18,6 +18,13 @@ public sealed class ModContainer
     internal string ParentId { get; set; }
     internal List<KeyValuePair<string, object>> Entrypoints { get; } = new List<KeyValuePair<string, object>>();
 
+    public event Action<List<string>> FilesChanged;
+
+    internal void ReportFilesChanged(List<string> paths)
+    {
+        FilesChanged?.Invoke(paths);
+    }
+
     public string FindPath(string path)
     {
         if (string.IsNullOrEmpty(path) || path[0] == '/' || path.IndexOf('\\') >= 0 || path.IndexOf(':') >= 0)

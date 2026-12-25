@@ -20,6 +20,7 @@ internal sealed class DesktopLaunch
     public bool Server { get; init; }
     public bool Check { get; init; }
     public string Dump { get; init; }
+    public string ProjectFolder { get; init; }
     public List<string> GameArgs { get; init; }
 
     private static Type EntrypointType(string key)
@@ -186,7 +187,19 @@ internal sealed class DesktopLaunch
                               + woven.Unused.Count + " unused hooks left out");
         if (!Check)
             CrashSection.Add(context, plan, assemblies, woven.Injections);
-        return RegisterMods(plan, assemblies, context, diagnostics, references);
+        int code = RegisterMods(plan, assemblies, context, diagnostics, references);
+        if (code == 0 && ProjectFolder != null && Mods.Count != 0)
+            WatchProject(found[0].Manifest, assemblies, context);
+        return code;
+    }
+
+    private void WatchProject(Manifest project, ModAssemblies assemblies, GameContext context)
+    {
+        string folder = Path.GetFullPath(ProjectFolder);
+        GameRestart.WatchedFile = Path.Combine(folder, "arc.mod.json");
+        ProjectFiles.Watch(folder, ModLoader.Find(project.Id));
+        if (!string.IsNullOrEmpty(project.Assembly))
+            CodeUpdates.Track(context.LoadFromAssemblyName(assemblies.Identity(project.Id)));
     }
 
     private GameContext CreateContext(string gameDir, WeaveSetResult woven)

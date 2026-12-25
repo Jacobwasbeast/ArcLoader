@@ -14,7 +14,7 @@ public static class Program
     {
         Console.Error.WriteLine(
             "usage: ArcLoader --game <folder> [--server] [--mods <folder>] [--mod <built mod folder>] " +
-            "[--wait-for-debugger] [--dump <folder>] [-- game arguments]");
+            "[--project <mod project folder>] [--wait-for-debugger] [--dump <folder>] [-- game arguments]");
         Console.Error.WriteLine(
             "       ArcLoader --check --game <folder> [--server] (--mods <folder> | --mod <built mod folder> [--mod <dependency folder>]) [--report <file>]");
         Console.Error.WriteLine(
@@ -79,6 +79,8 @@ public static class Program
             return ApiComparison.Run(args[1], args[2]);
         if (args.Length == 3 && args[0] == "--package")
             return ModPackage.Run(args[1], args[2]);
+        if (args.Length == 3 && args[0] == GameRestart.Option)
+            return GameRestart.Signal(args[1], args[2]);
         if (args.Length >= 2 && args[0] == "--include")
             return IncludedMods.Run(args[1], args[2..]);
         if (args.Length >= 3 && args.Length <= 4 && ManageMods(args) is int managed)
@@ -94,6 +96,7 @@ public static class Program
         string target = null;
         string compiler = null;
         string api = null;
+        string projectFolder = null;
         bool project = false;
         bool projectServer = false;
         List<string> mods = new List<string>();
@@ -129,6 +132,8 @@ public static class Program
                 mods.Add(args[++i]);
             else if (a == "--report" && i + 1 < args.Length)
                 report = args[++i];
+            else if (a == "--project" && i + 1 < args.Length)
+                projectFolder = args[++i];
             else if (a == "--check-project")
                 project = true;
             else if (a == "--check-server")
@@ -208,6 +213,7 @@ public static class Program
             Server = server,
             Check = check,
             Dump = dump,
+            ProjectFolder = projectFolder,
             GameArgs = gameArgs
         };
         return diagnostics.Finish(launch.Run(diagnostics), server);
