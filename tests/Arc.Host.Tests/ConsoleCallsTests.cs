@@ -48,6 +48,13 @@ public sealed class ConsoleCallsTests
         return aes.EncryptCbc(new byte[1], aes.IV);
     }
 
+    private static Task Saved(string path)
+    {
+        if (File.Exists(path))
+            File.WriteAllText(path, File.ReadAllText(path));
+        return File.WriteAllTextAsync(path, "");
+    }
+
     private static string[] Report(string code)
     {
         string path = typeof(ConsoleCallsTests).Assembly.Location;
@@ -65,6 +72,7 @@ public sealed class ConsoleCallsTests
         {
             new ConsoleCalls(mod, new Module(Image.Read("game", assembly)), "Wii U", new LaunchDiagnostics())
                 .Report();
+            FileWrites.Report(mod, new LaunchDiagnostics());
         }
         finally
         {
@@ -92,5 +100,13 @@ public sealed class ConsoleCallsTests
         Assert.Single(lines, line => line.Contains("SymmetricAlgorithm.EncryptCbc does not work on Wii U"));
         Assert.Single(lines, line => line.Contains("SymmetricAlgorithm.get_IV does not work on Wii U"));
         Assert.All(lines, line => Assert.Matches(@"ConsoleCallsTests\.cs\(\d+,\d+\) : warning ARC034", line));
+    }
+
+    [Fact]
+    public void WritingAFileOnTheGameThreadIsReportedAtItsLine()
+    {
+        string line = Assert.Single(Report("ARC035"));
+        Assert.Contains("System.IO.File.WriteAllText holds up the game", line);
+        Assert.Matches(@"ConsoleCallsTests\.cs\(\d+,\d+\) : warning ARC035", line);
     }
 }

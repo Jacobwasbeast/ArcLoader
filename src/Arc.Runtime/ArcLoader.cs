@@ -23,6 +23,8 @@ public sealed class ArcLoader
 
     public List<ModContainer> AllMods => ModLoader.Mods.GetRange(0, ModLoader.Mods.Count);
 
+    public ModContainer InitializingMod => ModLoader.Initializing;
+
     public EnvType EnvironmentType => ModLoader.Environment;
 
     public string Platform => ModLoader.Platform;

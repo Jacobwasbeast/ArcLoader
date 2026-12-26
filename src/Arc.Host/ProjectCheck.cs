@@ -42,6 +42,7 @@ internal static class ProjectCheck
 
         if (!ContentCheck.Run(mods[0]))
             return 3;
+        ReportFileWrites(mods[0]);
 
         if (desktop)
         {
@@ -64,6 +65,13 @@ internal static class ProjectCheck
             Console.WriteLine("Not checked for " + string.Join(" or ", skipped.ConvertAll(device => device.Name)) +
                               ". " + SetGame(skipped) + " to check it.");
         return 0;
+    }
+
+    private static void ReportFileWrites(string mod)
+    {
+        foreach (ModEntry entry in Discovery.ReadMods(new DiskFiles(), new List<string> { mod }, new List<string>()))
+            if (entry.Assembly != null)
+                FileWrites.Report(entry, new LaunchDiagnostics());
     }
 
     private static string SetGame(List<ConsoleDevice> devices)

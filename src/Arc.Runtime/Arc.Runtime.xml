@@ -24,6 +24,9 @@
     <member name="P:Arc.ArcLoader.EnvironmentType">
       <summary>Physical client or dedicated server. An integrated server runs in the client process.</summary>
     </member>
+    <member name="P:Arc.ArcLoader.InitializingMod">
+      <summary>The mod whose initializer is running, or null.</summary>
+    </member>
     <member name="M:Arc.ArcLoader.IsModLoaded(System.String)">
       <summary>Check whether a mod ID is present before using an optional integration.</summary>
     </member>

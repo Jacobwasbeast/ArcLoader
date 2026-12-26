@@ -591,6 +591,11 @@ cmake --build out/host --config Release
 cmake --install out/host --config Release --prefix src/Arc.Host/bin/Release/net10.0
 ```
 
+## Saving without stutters
+
+Writing a file can take tens of milliseconds on a console's SD card, and the game cannot draw meanwhile. Save with
+`SavedFiles.Write` from Arc API, which writes in the background. ARC035 points at code that writes a file directly.
+
 ## Console compatibility
 
 The SDK checks your mod for each console in its `platforms` list. Use `ArcSide=server` for a dedicated

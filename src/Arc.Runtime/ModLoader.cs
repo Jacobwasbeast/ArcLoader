@@ -20,6 +20,8 @@ internal static class ModLoader
         }
     }
 
+    internal static ModContainer Initializing { get; private set; }
+
     internal static EnvType Environment { get; private set; } = EnvType.Client;
     internal static string GameDir { get; private set; } = "";
     internal static string InstallationId { get; set; }
@@ -161,6 +163,7 @@ internal static class ModLoader
                 if (entries[e].Key != key)
                     continue;
                 object instance = entries[e].Value;
+                Initializing = mod;
                 try
                 {
                     if (key == "main")
@@ -174,6 +177,10 @@ internal static class ModLoader
                 {
                     string entry = Describe(mod, key, instance);
                     throw Failure("Could not initialize " + entry, error);
+                }
+                finally
+                {
+                    Initializing = null;
                 }
 
                 Log.Info("arcloader", "ran " + key + " entrypoint of " + mod.Metadata.Id);
