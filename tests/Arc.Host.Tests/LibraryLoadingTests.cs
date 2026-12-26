@@ -9,6 +9,7 @@ namespace Arc.Host.Tests;
 
 public sealed class LibraryLoadingTests : IDisposable
 {
+    private const string AbsentSide = "Arc.Tests.Target";
     private static readonly string s_fixtures = Path.Combine(AppContext.BaseDirectory, "fixtures");
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("arc-library-test-");
 
@@ -36,6 +37,12 @@ public sealed class LibraryLoadingTests : IDisposable
         return new ModAssemblies(_root.FullName, new List<ModEntry>(entries), "ConsolesForeverServer");
     }
 
+    private ModAssemblies ResolveWithoutTarget()
+    {
+        ModEntry consumer = Mod("consumer", "Arc.Tests.Consumer.dll", "Arc.Tests.Mod.dll");
+        return new ModAssemblies(_root.FullName, new List<ModEntry> { consumer }, AbsentSide);
+    }
+
     [Fact]
     public void LoadsAConsumerAndItsDependencies()
     {
@@ -49,12 +56,14 @@ public sealed class LibraryLoadingTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Hub", "Wanted")]
-    [InlineData("Shelf`1", "Kept")]
-    public void PreflightNamesTheConsumerOfARemovedField(string owner, string field)
+    [InlineData("Hub", "Wanted", false)]
+    [InlineData("Shelf`1", "Kept", false)]
+    [InlineData("Shelf`1", "Kept", true)]
+    public void PreflightNamesTheConsumerOfARemovedField(string owner, string field, bool otherSideAbsent)
     {
-        ModEntry consumer = Entry("consumer", "Arc.Tests.Consumer.dll", s_fixtures);
-        ModAssemblies assemblies = Resolve(consumer);
+        ModAssemblies assemblies = otherSideAbsent
+            ? ResolveWithoutTarget()
+            : Resolve(Entry("consumer", "Arc.Tests.Consumer.dll", s_fixtures));
         GameContext context = new(_root.FullName);
         assemblies.Register(context);
 
@@ -77,21 +86,33 @@ public sealed class LibraryLoadingTests : IDisposable
         Assert.Contains("::" + field + " from Arc.Tests.Mod", result);
     }
 
+    [Fact]
+    public void PreflightAcceptsSharedGenericsOfTheAbsentSide()
+    {
+        ModAssemblies assemblies = ResolveWithoutTarget();
+        GameContext context = new(_root.FullName);
+        assemblies.Register(context);
+
+        string report = Path.Combine(_root.FullName, "check.json");
+        LaunchDiagnostics diagnostics = new(report);
+        Assert.True(assemblies.CheckGame(context, new[] { "Arc.Tests.Mod" }, diagnostics));
+        diagnostics.Finish(0, true);
+        Assert.DoesNotContain("ARC0", File.ReadAllText(report));
+    }
+
     [Theory]
     [InlineData(typeof(IModInitializer), true, null)]
     [InlineData(typeof(IClientModInitializer), false, "ARC020")]
     [InlineData(typeof(IDedicatedServerModInitializer), true, "ARC021")]
     public void TracesOnlyTheSelectedOverloadInAHelper(Type contract, bool accepted, string code)
     {
-        const string absent = "Arc.Tests.Target";
-        ModEntry consumer = Mod("consumer", "Arc.Tests.Consumer.dll", "Arc.Tests.Mod.dll");
-        ModAssemblies assemblies = new(_root.FullName, new List<ModEntry> { consumer }, absent);
+        ModAssemblies assemblies = ResolveWithoutTarget();
         GameContext context = new(_root.FullName);
         assemblies.Register(context);
         Type type = context.LoadFromAssemblyName(assemblies.Identity("consumer")).GetType("Arc.Tests.Consumer.SideConsumer", true);
         string report = Path.Combine(_root.FullName, "check.json");
         var diagnostics = new LaunchDiagnostics(report);
-        var references = new SideReferences(absent, diagnostics, assemblies.Managed, context);
+        var references = new SideReferences(AbsentSide, diagnostics, assemblies.Managed, context);
 
         Assert.Equal(accepted, references.ValidateEntrypoint("consumer", type, contract));
         diagnostics.Finish(accepted ? 0 : 5, true);

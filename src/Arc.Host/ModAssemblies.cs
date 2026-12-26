@@ -10,6 +10,7 @@ namespace Arc.Host;
 internal sealed class ModAssemblies
 {
     private readonly NativeLibraries _native;
+    private readonly string _absentSide;
     private readonly Dictionary<string, ModAssembly> _mods = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, ModAssembly> _libraries = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _provided = new(StringComparer.OrdinalIgnoreCase);
@@ -18,6 +19,7 @@ internal sealed class ModAssemblies
     public ModAssemblies(string gameDir, List<ModEntry> mods, string absentSide)
     {
         _native = new NativeLibraries(gameDir);
+        _absentSide = absentSide;
         _provided.Add(absentSide);
         foreach (string file in Directory.EnumerateFiles(gameDir, "*.dll"))
             _provided.Add(Path.GetFileNameWithoutExtension(file));
@@ -115,7 +117,7 @@ internal sealed class ModAssemblies
     {
         var targets = new HashSet<string>(names, StringComparer.OrdinalIgnoreCase) { "Arc.Runtime" };
         foreach (ModAssembly assembly in Managed)
-            if (!GameReferences.Check(assembly, context, targets, diagnostics))
+            if (!GameReferences.Check(assembly, context, targets, _absentSide, diagnostics))
                 return false;
         return true;
     }

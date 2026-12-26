@@ -11,7 +11,8 @@ namespace Arc.Host;
 
 internal static class GameReferences
 {
-    public static bool Check(ModAssembly source, GameContext context, HashSet<string> targets, LaunchDiagnostics diagnostics)
+    public static bool Check(ModAssembly source, GameContext context, HashSet<string> targets, string absent,
+        LaunchDiagnostics diagnostics)
     {
         if (!source.References.Exists(reference => targets.Contains(reference.Name)))
             return true;
@@ -45,6 +46,10 @@ internal static class GameReferences
                 {
                     module.ResolveMember(MetadataTokens.GetToken(handle));
                 }
+                catch (FileNotFoundException error) when (IsAssembly(error.FileName, absent))
+                {
+                    continue;
+                }
                 catch (Exception error) when (error is MissingMemberException or TypeLoadException or ArgumentException)
                 {
                     diagnostics.Error("ARC022", source.Identity.Name + " needs " + metadata.GetString(type.Name) + "::" +
@@ -60,6 +65,11 @@ internal static class GameReferences
             diagnostics.Error("ARC017", source + ": " + error.Message, "Check the mod assembly and its dependencies.", source.Owner);
             return false;
         }
+    }
+
+    private static bool IsAssembly(string file, string name)
+    {
+        return file != null && string.Equals(new AssemblyName(file).Name, name, StringComparison.OrdinalIgnoreCase);
     }
 
     private static EntityHandle DeclaringType(MetadataReader metadata, EntityHandle parent)
