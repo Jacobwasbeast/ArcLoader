@@ -13,8 +13,18 @@ internal static class IncludedMods
             string nested = Path.Combine(Path.GetFullPath(modDir), Discovery.NestedFolder);
             if (Directory.Exists(nested))
                 Directory.Delete(nested, true);
-            foreach (string library in libraries)
+            for (int index = 0; index < libraries.Length; ++index)
             {
+                string library = libraries[index];
+                if (library == PackagedLibrary.Option && index + 2 < libraries.Length)
+                {
+                    var package = new PackagedLibrary(libraries[index + 1], libraries[index + 2]);
+                    package.Write(Path.Combine(nested, package.Id));
+                    Console.WriteLine("Included " + package.Id + " " + package.Version);
+                    index += 2;
+                    continue;
+                }
+
                 string source = Path.TrimEndingDirectorySeparator(Path.GetFullPath(library));
                 string manifestPath = Path.Combine(source, Discovery.ManifestName);
                 Manifest manifest = Manifest.Parse(File.ReadAllText(manifestPath), manifestPath);

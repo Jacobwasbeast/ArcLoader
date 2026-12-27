@@ -164,6 +164,20 @@ The build copies each one to `mods/<id>` in your output. Outside a project, run
   include that.
 - `ModContainer.Parent` returns the mod that carried it.
 
+### Libraries from NuGet
+
+Add a package to your project as usual (ArcLoader 0.18 or later):
+
+```xml
+<ItemGroup>
+  <PackageReference Include="Concentus" Version="2.2.2" />
+</ItemGroup>
+```
+
+The build puts each DLL of the package, and of the packages it needs, in a small mod inside yours. When several mods
+carry the same library, the newest one loads. The build checks a library for the consoles as it checks your own code.
+Choose libraries without native code, as only their .NET code is included. Follow the library's license.
+
 ## Managing installed mods
 
 ```bash

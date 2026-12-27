@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using Arc.Loader;
 
 namespace Arc.Host.Tests;
 
@@ -62,5 +63,18 @@ public sealed class InstalledModsTests : IDisposable
         Assert.Equal(0, Program.Main(new[] { "--include", mod, tools }));
         Assert.False(Directory.Exists(Path.Combine(mod, "mods", "slots")));
         Assert.True(File.Exists(Path.Combine(mod, "mods", "tools", "arc.mod.json")));
+    }
+
+    [Fact]
+    public void ALibraryIsIncludedAsAModOfItsOwn()
+    {
+        string mod = Write("build", "packs", "1.0.0");
+        string library = Path.Combine(_root, "Example.Sounds.dll");
+        File.Copy(typeof(InstalledModsTests).Assembly.Location, library);
+        Assert.Equal(0, Program.Main(new[] { "--include", mod, "--library", library, "1.2.3.4" }));
+        string manifest = Path.Combine(mod, "mods", "example-sounds", "arc.mod.json");
+        Manifest made = Manifest.Parse(File.ReadAllText(manifest), manifest);
+        Assert.Equal(("example-sounds", "1.2.3", "Example.Sounds.dll"), (made.Id, made.Version, made.Assembly));
+        Assert.True(File.Exists(Path.Combine(mod, "mods", "example-sounds", made.Assembly)));
     }
 }

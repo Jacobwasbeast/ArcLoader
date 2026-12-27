@@ -65,8 +65,15 @@
     <Exec Command="dotnet &quot;$(ArcHostDir)/ArcLoader.dll&quot; --package &quot;$(TargetDir).&quot; &quot;$(ArcPackageDir)&quot;" />
   </Target>
 
-  <Target Name="ArcIncludeMods" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true' and ('@(ArcIncludedMod)' != '' or Exists('$(TargetDir)mods'))">
-    <Exec Command="dotnet &quot;$(ArcHostDir)/ArcLoader.dll&quot; --include &quot;$(TargetDir).&quot; @(ArcIncludedMod->'&quot;%(FullPath)/.&quot;', ' ')" />
+  <Target Name="ArcFindPackages" DependsOnTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <_ArcPackage Include="@(RuntimeCopyLocalItems)" Condition="'%(Extension)' == '.dll'" />
+    </ItemGroup>
+    <Warning Code="ARC038" Condition="'@(NativeCopyLocalItems)' != ''" Text="A package used by $(MSBuildProjectName) has native code: @(NativeCopyLocalItems->'%(Filename)%(Extension)', ', '). Only its .NET code is included. See Libraries from NuGet in the ArcLoader README." />
+  </Target>
+
+  <Target Name="ArcIncludeMods" AfterTargets="Build" DependsOnTargets="ArcFindPackages" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec Condition="'@(ArcIncludedMod)@(_ArcPackage)' != '' or Exists('$(TargetDir)mods')" Command="dotnet &quot;$(ArcHostDir)/ArcLoader.dll&quot; --include &quot;$(TargetDir).&quot; @(ArcIncludedMod->'&quot;%(FullPath)/.&quot;', ' ') @(_ArcPackage->'--library &quot;%(FullPath)&quot; %(NuGetPackageVersion)', ' ')" />
   </Target>
 
   <Target Name="ArcCheckMod" AfterTargets="Build;ArcIncludeMods" Condition="'$(DesignTimeBuild)' != 'true' and '$(IsCrossTargetingBuild)' != 'true'">

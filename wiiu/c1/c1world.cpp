@@ -513,6 +513,7 @@ Type* baseOf(Type* t)
     if (t->baseDone)
         return t->base;
     t->baseDone = true;
+    UnfinishedType unfinished(t);
     if (t->kind == kArray || t->kind == kMdArray)
     {
         t->base = gWorld->array;
@@ -612,6 +613,7 @@ void requireFields(Type* t)
     if (t->fieldsDone)
         return;
     t->fieldsDone = true;
+    UnfinishedType unfinished(t);
     if (t->kind != kClass && t->kind != kValue)
         return;
     Assembly* a = t->asmb;
@@ -714,6 +716,7 @@ void requireLayout(Type* t)
     if (t->layoutDone)
         return;
     t->layoutDone = true;
+    UnfinishedType unfinished(t);
     if (t->kind == kPrim)
     {
         t->size = primSize(t->prim);
@@ -1152,10 +1155,10 @@ Method* methodFromDef(Type* owner, uint32_t row, Type** margs, uint32_t margCoun
                 m->nativeAddr = linkedFunction(entry);
         }
     }
-    gWorld->methodByKey.put(m->key, m);
     if (!(owner->key[0] == 'o'))
         m->known = (const MapMethod*)gWorld->map.methods.get(m->key);
     decodeSig(m);
+    gWorld->methodByKey.put(m->key, m);
     return m;
 }
 
@@ -1485,6 +1488,7 @@ Vec<SlotInfo>& slotsOf(Type* t)
     if (t->slotsDone)
         return t->slots;
     t->slotsDone = true;
+    UnfinishedType unfinished(t);
     Type* b = baseOf(t);
     if (b)
     {
@@ -1554,6 +1558,7 @@ Vec<Type*>& interfacesOf(Type* t)
     if (t->ifacesDone)
         return t->ifaces;
     t->ifacesDone = true;
+    UnfinishedType unfinished(t);
     if (t->kind != kClass && t->kind != kValue)
         return t->ifaces;
     Type* b = baseOf(t);

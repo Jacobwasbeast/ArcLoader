@@ -145,9 +145,19 @@ struct World
     Type* valueType;
     Type* array;
     const Target* target;
+    struct UnfinishedType* unfinished;
 };
 
 extern World* gWorld;
+
+struct UnfinishedType
+{
+    Type* type;
+    UnfinishedType* outer;
+
+    explicit UnfinishedType(Type* t) : type(t), outer(gWorld->unfinished) { gWorld->unfinished = this; }
+    ~UnfinishedType() { gWorld->unfinished = outer; }
+};
 
 Type* primType(Prim p);
 Type* typeFromDef(Assembly* a, uint32_t row, Type** args, uint32_t argCount);

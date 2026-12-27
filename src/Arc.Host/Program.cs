@@ -25,7 +25,8 @@ public static class Program
             "       ArcLoader --check-console <wiiu|switch2> <game file> --mod <built mod folder> [--mod <dependency folder>] [--c1host <executable>] [--report <file>]");
         Console.Error.WriteLine("       ArcLoader --export-console <wiiu|switch2> <game file> <output folder>");
         Console.Error.WriteLine("       ArcLoader --package <built mod folder> <output folder>");
-        Console.Error.WriteLine("       ArcLoader --include <built mod folder> <library mod folder>...");
+        Console.Error.WriteLine(
+            "       ArcLoader --include <built mod folder> [<library mod folder> | --library <file> <version>]...");
         Console.Error.WriteLine("       ArcLoader --list <mods folder> <game folder> [--server]");
         Console.Error.WriteLine("       ArcLoader --disable <mods folder> <mod id>");
         Console.Error.WriteLine("       ArcLoader --enable <mods folder> <mod id>");

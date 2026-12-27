@@ -1974,6 +1974,40 @@ static void layoutFrame(G& g)
         fail("stack frame too large in", g.m->key);
 }
 
+static void append(G& g)
+{
+    Compiler& c = *g.c;
+    uint32_t base = c.out.code.count * 4;
+    g.m->codeOffset = base;
+    for (uint32_t i = 0; i < g.words.count; ++i)
+        c.out.code.push(g.words[i]);
+    for (uint32_t i = 0; i < g.fixes.count; ++i)
+    {
+        Fix f = g.fixes[i];
+        f.at += base;
+        c.out.codeFix.push(f);
+    }
+}
+
+void compileUnavailable(Compiler& c, Method* m)
+{
+    G g{};
+    g.c = &c;
+    g.t = c.w->target;
+    g.m = m;
+    g.emit = true;
+    Text what;
+    what.add(fullName(m->owner));
+    what.add("::");
+    what.add(m->name);
+    g.frameSize = g.t->frameSave + 16;
+    g.t->enterFrame(g, g.frameSize);
+    loadAddr(g, rArg0, c.dataText(what.intern()));
+    callAbs(g, c.rt.stubFail);
+    g.t->trap(g);
+    append(g);
+}
+
 void compileMethod(Compiler& c, Method* m)
 {
     if (m->owner->isDelegate && sameText(m->name, "Invoke"))
@@ -1988,35 +2022,9 @@ void compileMethod(Compiler& c, Method* m)
     }
     if (!m->asmb->col(tMethodDef, m->row, 0))
     {
-        G g{};
-        g.c = &c;
-        g.t = c.w->target;
-        g.m = m;
-        g.emit = true;
         if (c.diagnostics)
             c.diagnostics->unavailable(m);
-        Text what;
-        what.add("runtime method missing on ");
-        what.add(g.t->name);
-        what.add(": ");
-        what.add(fullName(m->owner));
-        what.add("::");
-        what.add(m->name);
-        g.frameSize = g.t->frameSave + 16;
-        g.t->enterFrame(g, g.frameSize);
-        loadAddr(g, rArg0, c.dataText(what.intern()));
-        callAbs(g, c.rt.stubFail);
-        g.t->trap(g);
-        uint32_t base = c.out.code.count * 4;
-        m->codeOffset = base;
-        for (uint32_t i = 0; i < g.words.count; ++i)
-            c.out.code.push(g.words[i]);
-        for (uint32_t i = 0; i < g.fixes.count; ++i)
-        {
-            Fix f = g.fixes[i];
-            f.at += base;
-            c.out.codeFix.push(f);
-        }
+        compileUnavailable(c, m);
         return;
     }
     G g{};
@@ -2070,16 +2078,7 @@ void compileMethod(Compiler& c, Method* m)
     g.emit = true;
     g.fixes.clear();
     run(g);
-    uint32_t base = c.out.code.count * 4;
-    m->codeOffset = base;
-    for (uint32_t i = 0; i < g.words.count; ++i)
-        c.out.code.push(g.words[i]);
-    for (uint32_t i = 0; i < g.fixes.count; ++i)
-    {
-        Fix f = g.fixes[i];
-        f.at += base;
-        c.out.codeFix.push(f);
-    }
+    append(g);
     c.methodsCompiled++;
     c.ilBytes += g.body.ilSize;
 }

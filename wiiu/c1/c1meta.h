@@ -62,6 +62,7 @@ struct Assembly
     const char* id;
     bool isGame;
     bool isMod;
+    bool isLibrary;
     const uint8_t* file;
     uint32_t fileSize;
     struct Section

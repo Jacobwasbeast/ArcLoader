@@ -113,8 +113,10 @@ struct Diagnostics
 {
     uint32_t instruction = 0;
     Method* failed = nullptr;
+    Type* failedType = nullptr;
     virtual void reference(Method* caller, Method* callee) = 0;
     virtual void unavailable(Method* method) = 0;
+    virtual void skipped(Method* method, const char* reason) = 0;
 };
 
 struct Compiler
@@ -158,6 +160,7 @@ struct Compiler
 
 uint32_t runtimeSymbol(const char* name);
 void compileMethod(Compiler& c, Method* m);
+void compileUnavailable(Compiler& c, Method* m);
 void initRuntime(Compiler& c);
 void finishTypes(Compiler& c);
 

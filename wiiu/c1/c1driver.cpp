@@ -9,10 +9,15 @@ namespace c1
 {
 
 #if defined(_MSC_VER)
-static jmp_buf sJump;
+using JumpPoint = jmp_buf;
+#define C1_JUMP_POINT(point) setjmp(point)
 #else
-static void* sJump[5];
+using JumpPoint = void*[5];
+#define C1_JUMP_POINT(point) __builtin_setjmp(point)
 #endif
+static JumpPoint sJump;
+static JumpPoint sMethodJump;
+static bool sCanSkipMethod;
 static C1Output* sOut;
 
 static void setError(const char* what, const char* detail)
@@ -30,13 +35,20 @@ static void setError(const char* what, const char* detail)
     sOut->error[n] = 0;
 }
 
-[[noreturn]] static void jumpToDriver()
+[[noreturn]] static void jumpTo(JumpPoint& point)
 {
 #if defined(_MSC_VER)
-    longjmp(sJump, 1);
+    longjmp(point, 1);
 #else
-    __builtin_longjmp(sJump, 1);
+    __builtin_longjmp(point, 1);
 #endif
+}
+
+[[noreturn]] static void jumpToDriver()
+{
+    if (sCanSkipMethod && !gWorld->unfinished)
+        jumpTo(sMethodJump);
+    jumpTo(sJump);
 }
 
 void fail(const char* what, const char* detail)
@@ -252,6 +264,7 @@ bool Compiler::cctorOf(Type* t, uint32_t* state, Method** fn)
     if (!t->cctorDone)
     {
         t->cctorDone = true;
+        UnfinishedType unfinished(t);
         Assembly* a = t->asmb;
         for (uint32_t m = a->typeMethodStart(t->row); m < a->typeMethodEnd(t->row); ++m)
             if (sameText(a->str(a->col(tMethodDef, m, 3)), ".cctor"))
@@ -1289,6 +1302,76 @@ static void trace(const C1Input& in, const char* stage)
         in.trace(stage, gArena->used);
 }
 
+static int32_t modIndex(const Assembly* a)
+{
+    for (uint32_t i = 0; i < gWorld->mods.count; ++i)
+        if (gWorld->mods[i] == a)
+            return static_cast<int32_t>(i);
+    return -1;
+}
+
+static Type* unfinishedModType()
+{
+    for (UnfinishedType* u = gWorld ? gWorld->unfinished : 0; u; u = u->outer)
+        if (u->type->asmb && u->type->asmb->isMod)
+            return u->type;
+    return 0;
+}
+
+static bool startsWith(const char* text, const char* start)
+{
+    while (*start)
+        if (*text++ != *start++)
+            return false;
+    return true;
+}
+
+static bool usesOnlyLibraries(const Assembly& a)
+{
+    for (uint32_t i = 1; i <= a.rows[tAssemblyRef]; ++i)
+    {
+        const char* name = a.str(a.col(tAssemblyRef, i, 6));
+        if (startsWith(name, "Arc.") || startsWith(name, "ConsolesForever"))
+            return false;
+    }
+    return true;
+}
+
+static bool isForLibrary(Method* m)
+{
+    if (m->replace)
+        return false;
+    while (m && !m->asmb->isMod)
+        m = m->requestedBy;
+    return m && m->asmb->isLibrary;
+}
+
+#if defined(_MSC_VER)
+__declspec(noinline)
+#else
+__attribute__((noinline))
+#endif
+static bool tryCompile(Compiler& c, Method* m)
+{
+    if (C1_JUMP_POINT(sMethodJump))
+    {
+        sCanSkipMethod = false;
+        return false;
+    }
+    sCanSkipMethod = isForLibrary(m);
+    compileMethod(c, m);
+    sCanSkipMethod = false;
+    return true;
+}
+
+static void skipMethod(Compiler& c, Method* m)
+{
+    if (c.diagnostics)
+        c.diagnostics->skipped(m, sOut->error);
+    sOut->error[0] = 0;
+    compileUnavailable(c, m);
+}
+
 static int run(const C1Input& in, C1Output& out)
 {
     uint64_t t0 = in.ticks();
@@ -1335,6 +1418,7 @@ static int run(const C1Input& in, C1Output& out)
         id.addU32(i);
         a->id = id.intern();
         a->isMod = true;
+        a->isLibrary = usesOnlyLibraries(*a);
         w->mods.push(a);
     }
     trace(in, "assemblies");
@@ -1417,7 +1501,8 @@ static int run(const C1Input& in, C1Output& out)
         while (done < c->queue.count)
         {
             sCompiling = c->queue[done++];
-            compileMethod(*c, sCompiling);
+            if (!tryCompile(*c, sCompiling))
+                skipMethod(*c, sCompiling);
             clearScratch();
         }
         sCompiling = 0;
@@ -1530,27 +1615,30 @@ int c1Compile(const C1Input& in, C1Output& out)
     gArena = &arena;
     resetInterned();
     sCompiling = 0;
-#if defined(_MSC_VER)
-    if (setjmp(sJump))
-#else
-    if (__builtin_setjmp(sJump))
-#endif
+    sCanSkipMethod = false;
+    gWorld = 0;
+    if (C1_JUMP_POINT(sJump))
     {
+        Type* unfinished = unfinishedModType();
         if (in.diagnostics)
+        {
             in.diagnostics->failed = sCompiling;
+            in.diagnostics->failedType = unfinished;
+        }
+        if (unfinished && !sCompiling)
+        {
+            out.errorMod = modIndex(unfinished->asmb);
+            Text what;
+            what.add(out.error);
+            what.add(" in");
+            setError(what.data, fullName(unfinished));
+        }
         uint32_t n = textLen(out.error);
         int depth = 0;
         for (Method* m = sCompiling; m && (depth < 8 || out.errorMod < 0); m = m->requestedBy, ++depth)
         {
             if (out.errorMod < 0 && m->asmb && m->asmb->isMod)
-            {
-                for (uint32_t i = 0; i < gWorld->mods.count; ++i)
-                    if (gWorld->mods[i] == m->asmb)
-                    {
-                        out.errorMod = static_cast<int32_t>(i);
-                        break;
-                    }
-            }
+                out.errorMod = modIndex(m->asmb);
             if (depth >= 8)
                 continue;
             Text label;

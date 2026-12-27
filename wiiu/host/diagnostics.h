@@ -1,5 +1,6 @@
 #pragma once
 #include "../c1/c1target.h"
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <map>
@@ -22,6 +23,8 @@ class CallDiagnostics final : public c1::Diagnostics
 
     std::unordered_map<Method*, std::vector<Step>> callers;
     std::vector<Method*> missing;
+    std::unordered_map<Method*, std::string> reasons;
+    std::map<std::string, std::vector<std::string>> inLibraries;
     std::unordered_set<Method*> seen;
     const std::vector<std::string>& ids;
     const std::string& image;
@@ -76,6 +79,19 @@ class CallDiagnostics final : public c1::Diagnostics
         return result;
     }
 
+    static void reportLibrary(const std::string& library, std::vector<std::string>& calls)
+    {
+        constexpr size_t namedCalls = 5;
+        std::sort(calls.begin(), calls.end());
+        std::string names;
+        for (size_t i = 0; i < calls.size() && i < namedCalls; ++i)
+            names += (i ? ", " : "") + calls[i];
+        if (calls.size() > namedCalls)
+            names += " and " + std::to_string(calls.size() - namedCalls) + " more";
+        std::fprintf(stderr, "%s : warning ARC001: %s cannot execute parts of this library: %s\n", library.c_str(), console(),
+                     names.c_str());
+    }
+
     void report(Method* target)
     {
         Path next{{target, {nullptr, 0}}};
@@ -103,10 +119,17 @@ class CallDiagnostics final : public c1::Diagnostics
         }
         for (auto* source : sources)
         {
+            if (source->asmb->isLibrary)
+            {
+                inLibraries[location(source, {nullptr, 0})].push_back(describe(target));
+                continue;
+            }
             const char* severity = shared ? "shared target dependency" : "warning ARC001";
-            std::fprintf(shared ? stdout : stderr, "%s : %s: %s cannot execute %s. Call path in %s: %s\n",
-                         location(source, next.at(source)).c_str(), severity, console(), describe(target).c_str(), source->asmb->assemblyName(),
-                         chain(source, next).c_str());
+            auto reason = reasons.find(target);
+            std::string because = reason == reasons.end() ? "" : " (" + reason->second + ")";
+            std::fprintf(shared ? stdout : stderr, "%s : %s: %s cannot execute %s%s. Call path in %s: %s\n",
+                         location(source, next.at(source)).c_str(), severity, console(), describe(target).c_str(), because.c_str(),
+                         source->asmb->assemblyName(), chain(source, next).c_str());
         }
         if (sources.empty())
             std::printf("  %s target: unavailable %s (no external mod caller identified)\n", console(), describe(target).c_str());
@@ -128,6 +151,12 @@ class CallDiagnostics final : public c1::Diagnostics
             missing.push_back(method);
     }
 
+    void skipped(Method* method, const char* reason) override
+    {
+        reasons.emplace(method, reason);
+        unavailable(method);
+    }
+
     std::string failureLocation()
     {
         Method* method = failed;
@@ -140,7 +169,12 @@ class CallDiagnostics final : public c1::Diagnostics
                     at = {method, step.offset};
             method = caller;
         }
-        return method ? location(method, at) : console();
+        if (method)
+            return location(method, at);
+        for (uint32_t i = 0; failedType && i < ids.size(); ++i)
+            if (c1::gWorld->mods[i] == failedType->asmb)
+                return ids[i];
+        return console();
     }
 
     static const char* console()
@@ -152,5 +186,7 @@ class CallDiagnostics final : public c1::Diagnostics
     {
         for (auto* method : missing)
             report(method);
+        for (auto& [library, calls] : inLibraries)
+            reportLibrary(library, calls);
     }
 };
