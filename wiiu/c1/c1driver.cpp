@@ -1478,7 +1478,7 @@ static int run(const C1Input& in, C1Output& out)
             label.add(fullName(m->owner));
             label.add("::");
             label.add(m->name);
-            in.listing(in.listingContext, label.data, c->out.textBase + m->codeOffset, end - m->codeOffset);
+            in.listing(in.listingContext, label.data, sImage->place(c->out.textBase + m->codeOffset), end - m->codeOffset);
         }
     uint8_t* text = allocArray<uint8_t>(textSize + 4);
     for (uint32_t i = 0; i < c->out.code.count; ++i)
