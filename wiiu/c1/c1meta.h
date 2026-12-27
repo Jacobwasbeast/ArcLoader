@@ -100,6 +100,8 @@ struct Assembly
     uint32_t fieldOwner(uint32_t fieldRow) const;
     uint32_t fieldRva(uint32_t fieldRow) const;
     uint32_t classSize(uint32_t typeRow) const;
+    uint32_t classPacking(uint32_t typeRow) const;
+    uint32_t fieldOffset(uint32_t fieldRow) const;
     MethodBody body(uint32_t methodRow) const;
     uint32_t findType(const char* ns, const char* name) const;
     uint32_t findNested(uint32_t outerRow, const char* name) const;

@@ -691,6 +691,24 @@ static void fieldShape(Type* ft, uint32_t* size, uint32_t* align)
     *align = *size;
 }
 
+static uint32_t declaredOffset(Type* t, Field* f)
+{
+    if (gWorld->target->bigEndian && t->fullName && sameText(t->fullName, "System.Decimal+DecCalc"))
+    {
+        if (sameText(f->name, "ulo"))
+            return 12;
+        if (sameText(f->name, "umid"))
+            return 8;
+    }
+    return t->asmb->fieldOffset(f->token & 0xFFFFFF);
+}
+
+static bool highHalfFirst(Type* t)
+{
+    return gWorld->target->bigEndian && t->fullName &&
+           (sameText(t->fullName, "System.Int128") || sameText(t->fullName, "System.UInt128"));
+}
+
 void requireLayout(Type* t)
 {
     if (t->layoutDone)
@@ -760,28 +778,35 @@ void requireLayout(Type* t)
             align = offset;
         }
     }
-    bool any = false;
+    const uint32_t start = offset;
+    const bool isExplicit = (t->asmb->col(tTypeDef, t->row, 0) & 0x10) != 0;
+    const uint32_t packing = t->asmb->classPacking(t->row);
+    const bool isReversed = highHalfFirst(t);
     for (uint32_t i = 0; i < t->fields.count; ++i)
     {
-        Field* f = t->fields[i];
+        Field* f = t->fields[isReversed ? t->fields.count - 1 - i : i];
         if (f->isStatic)
             continue;
-        any = true;
         uint32_t fs, fa;
         fieldShape(f->type, &fs, &fa);
         if (f->inlineLength > 1)
             fs *= f->inlineLength;
-        offset = (offset + fa - 1) & ~(fa - 1);
-        f->offset = offset;
+        if (packing && fa > packing && !containsRefs(f->type) && !isRef(f->type))
+            fa = packing;
+        f->offset = isExplicit ? start + declaredOffset(t, f) : (offset + fa - 1) & ~(fa - 1);
         f->placed = true;
-        offset += fs;
+        if (f->offset + fs > offset)
+            offset = f->offset + fs;
         if (fa > align)
             align = fa;
     }
-    if (t->kind == kValue && !any)
+    if (t->kind == kValue)
     {
-        uint32_t layout = t->asmb->classSize(t->row);
-        offset = layout > 1 ? layout : 1;
+        uint32_t declared = t->asmb->classSize(t->row);
+        if (offset < declared)
+            offset = declared;
+        if (!offset)
+            offset = 1;
     }
     t->size = (offset + align - 1) & ~(align - 1);
     t->align = align;

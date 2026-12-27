@@ -237,6 +237,18 @@ uint32_t Assembly::classSize(uint32_t typeRow) const
     return r ? col(tClassLayout, r, 1) : 0;
 }
 
+uint32_t Assembly::classPacking(uint32_t typeRow) const
+{
+    uint32_t r = sortedFind(*this, tClassLayout, 2, typeRow);
+    return r ? col(tClassLayout, r, 0) : 0;
+}
+
+uint32_t Assembly::fieldOffset(uint32_t fieldRow) const
+{
+    uint32_t r = sortedFind(*this, tFieldLayout, 1, fieldRow);
+    return r ? col(tFieldLayout, r, 0) : 0;
+}
+
 MethodBody Assembly::body(uint32_t methodRow) const
 {
     MethodBody b{};
