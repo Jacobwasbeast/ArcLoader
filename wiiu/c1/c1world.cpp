@@ -1708,8 +1708,9 @@ Method* findInterfaceImpl(Type* t, Method* decl)
             if (!decl->isStatic && !(flags & 0x40))
                 continue;
             GenCtx ctx{x->args, x->argCount, 0, 0};
-            if (sameText(sigKeyFrom(a, a->blob(a->col(tMethodDef, m, 4)), &ctx, 0), key))
-                return methodFromDef(x, m, 0, 0);
+            uint32_t generic;
+            if (sameText(sigKeyFrom(a, a->blob(a->col(tMethodDef, m, 4)), &ctx, &generic), key) && generic == decl->genericParams)
+                return methodFromDef(x, m, decl->margs, decl->margCount);
         }
     }
     if (!decl->isAbstract)
