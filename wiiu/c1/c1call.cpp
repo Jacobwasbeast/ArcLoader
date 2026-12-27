@@ -112,6 +112,20 @@ static void blobInit(G& g, Field* f, Type* elem, uint32_t arrDepth, bool md)
     callAbs(g, g.c->rt.memCopy);
 }
 
+static bool startsWith(const char* text, const char* start)
+{
+    uint32_t length = textLen(start);
+    return textLen(text) >= length && sameBytes(text, start, length);
+}
+
+static bool asksForVectorHardware(Method* t, const char* owner)
+{
+    if (!startsWith(owner, "System.Runtime.Intrinsics") && !startsWith(owner, "System.Numerics.Vector"))
+        return false;
+    return sameText(t->name, "get_IsHardwareAccelerated") ||
+           (sameText(t->name, "get_IsSupported") && !t->owner->argCount);
+}
+
 bool emitIntrinsic(G& g, Method* t, bool isNew)
 {
     if (isNew)
@@ -119,16 +133,7 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
     const char* owner = fullName(t->owner);
     const char* n = t->name;
     uint32_t argc = t->paramCount + (t->isStatic ? 0 : 1);
-    if ((sameText(n, "get_IsSupported") || sameText(n, "get_IsHardwareAccelerated")) &&
-        (textLen(owner) >= 25 && sameBytes(owner, "System.Runtime.Intrinsics", 25)))
-    {
-        uint32_t d = g.stack.count;
-        push(g, SType{skI4, primType(pI4)});
-        g.t->constant(g, rArg0, 0);
-        storeSlotPointer(g, rArg0, d);
-        return true;
-    }
-    if ((sameText(n, "get_IsSupported") || sameText(n, "get_IsHardwareAccelerated")) && (textLen(owner) >= 21 && sameBytes(owner, "System.Numerics.Vector", 21)))
+    if (asksForVectorHardware(t, owner))
     {
         uint32_t d = g.stack.count;
         push(g, SType{skI4, primType(pI4)});
