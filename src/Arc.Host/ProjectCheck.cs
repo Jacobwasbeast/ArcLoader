@@ -42,7 +42,7 @@ internal static class ProjectCheck
 
         if (!ContentCheck.Run(mods[0]))
             return 3;
-        ReportFileWrites(mods[0]);
+        ReportCalls(mods[0], consoles);
 
         if (desktop)
         {
@@ -67,11 +67,18 @@ internal static class ProjectCheck
         return 0;
     }
 
-    private static void ReportFileWrites(string mod)
+    private static void ReportCalls(string mod, List<ConsoleDevice> consoles)
     {
+        var diagnostics = new LaunchDiagnostics();
         foreach (ModEntry entry in Discovery.ReadMods(new DiskFiles(), new List<string> { mod }, new List<string>()))
-            if (entry.Assembly != null)
-                FileWrites.Report(entry, new LaunchDiagnostics());
+        {
+            if (entry.Assembly == null)
+                continue;
+            FileWrites.Report(entry, diagnostics);
+            if (consoles.Count != 0)
+                TestedCalls.Report(entry, string.Join(" and ", consoles.ConvertAll(device => device.Name)),
+                    diagnostics);
+        }
     }
 
     private static string SetGame(List<ConsoleDevice> devices)

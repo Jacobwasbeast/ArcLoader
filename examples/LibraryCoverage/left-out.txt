@@ -1,0 +1,24 @@
+string.Trim(System.ReadOnlySpan<char>) : not in C#
+string.TrimStart(System.ReadOnlySpan<char>) : not in C#
+string.TrimEnd(System.ReadOnlySpan<char>) : not in C#
+System.Buffers.Binary.BinaryPrimitives.ReadIntPtrBigEndian(System.ReadOnlySpan<byte>) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Buffers.Binary.BinaryPrimitives.TryReadIntPtrBigEndian(System.ReadOnlySpan<byte>, nint) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Buffers.Binary.BinaryPrimitives.WriteIntPtrBigEndian(System.Span<byte>, nint) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Buffers.Binary.BinaryPrimitives.TryWriteIntPtrBigEndian(System.Span<byte>, nint) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Buffers.Binary.BinaryPrimitives.ReadIntPtrLittleEndian(System.ReadOnlySpan<byte>) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Buffers.Binary.BinaryPrimitives.TryReadIntPtrLittleEndian(System.ReadOnlySpan<byte>, nint) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Buffers.Binary.BinaryPrimitives.WriteIntPtrLittleEndian(System.Span<byte>, nint) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Buffers.Binary.BinaryPrimitives.TryWriteIntPtrLittleEndian(System.Span<byte>, nint) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(nint) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Buffers.Binary.BinaryPrimitives.ReadUIntPtrBigEndian(System.ReadOnlySpan<byte>) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Buffers.Binary.BinaryPrimitives.TryReadUIntPtrBigEndian(System.ReadOnlySpan<byte>, nuint) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Buffers.Binary.BinaryPrimitives.WriteUIntPtrBigEndian(System.Span<byte>, nuint) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Buffers.Binary.BinaryPrimitives.TryWriteUIntPtrBigEndian(System.Span<byte>, nuint) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Buffers.Binary.BinaryPrimitives.ReadUIntPtrLittleEndian(System.ReadOnlySpan<byte>) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Buffers.Binary.BinaryPrimitives.TryReadUIntPtrLittleEndian(System.ReadOnlySpan<byte>, nuint) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Buffers.Binary.BinaryPrimitives.WriteUIntPtrLittleEndian(System.Span<byte>, nuint) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Buffers.Binary.BinaryPrimitives.TryWriteUIntPtrLittleEndian(System.Span<byte>, nuint) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(nuint) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Numerics.BitOperations.RotateLeft(nuint, int) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.Numerics.BitOperations.RotateRight(nuint, int) : a pointer-sized number is 4 bytes on Wii U and 8 elsewhere
+System.IO.Path.GetTempFileName() : consoles have no folder for temporary files

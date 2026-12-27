@@ -81,13 +81,15 @@ public sealed class ConsoleCallsTests
             new ConsoleCalls(mod, new Module(Image.Read("game", assembly)), ConsoleDevice.Find(device),
                 new LaunchDiagnostics()).Report();
             FileWrites.Report(mod, new LaunchDiagnostics());
+            TestedCalls.Report(mod, "Wii U", new LaunchDiagnostics());
         }
         finally
         {
             Console.SetError(original);
         }
 
-        return output.ToString().Split('\n').Where(line => line.Contains("ConsoleCallsTests") && line.Contains(code)).ToArray();
+        return output.ToString().Split('\n').Where(line => line.Contains("ConsoleCallsTests") && line.Contains(code))
+            .ToArray();
     }
 
     [Fact]
@@ -101,13 +103,13 @@ public sealed class ConsoleCallsTests
     }
 
     [Fact]
-    public void OnlyMissingLibrariesAreReportedAtTheirLine()
+    public void CallsNobodyTestedOnAConsoleAreReportedAtTheirLine()
     {
-        string[] lines = Report("ARC034");
-        Assert.Equal(2, lines.Length);
-        Assert.Single(lines, line => line.Contains("SymmetricAlgorithm.EncryptCbc does not work on Wii U"));
-        Assert.Single(lines, line => line.Contains("SymmetricAlgorithm.get_IV does not work on Wii U"));
-        Assert.All(lines, line => Assert.Matches(@"ConsoleCallsTests\.cs\(\d+,\d+\) : warning ARC034", line));
+        string[] lines = Report("ARC037");
+        Assert.Single(lines, line => line.Contains("SymmetricAlgorithm::EncryptCbc(") &&
+                                     line.Contains("is not known to work on Wii U"));
+        Assert.DoesNotContain(lines, line => line.Contains("System.IO.File::Exists(string)"));
+        Assert.All(lines, line => Assert.Matches(@"ConsoleCallsTests\.cs\(\d+,\d+\) : warning ARC037", line));
     }
 
     [Fact]

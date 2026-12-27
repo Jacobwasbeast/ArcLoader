@@ -15,8 +15,11 @@ public sealed class SelfTest : IClientModInitializer
         CollectionCalls.Run();
         QueryCalls.Run();
         TypeCalls.Run();
+        SystemCalls.Run();
         TimeCalls.Run();
+        LoopCalls.Run();
         StreamCalls.Run();
+        FileCalls.Run();
         ThreadCalls.Run();
         Log.Info(Results.LogName, "finished " + Results.Count);
     }

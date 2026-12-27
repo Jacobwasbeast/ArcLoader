@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ArcUseApi>false</ArcUseApi>
+    <MSBuildWarningsAsMessages>ARC033;ARC036</MSBuildWarningsAsMessages>
+    <ArcHostDir Condition="'$(ArcHostDir)' == ''">$(MSBuildThisFileDirectory)../../src/Arc.Host/bin/Release/net10.0</ArcHostDir>
+    <CoverageFile>$(MSBuildThisFileDirectory)obj/Coverage.cs</CoverageFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../LibrarySelfTest/Results.cs" Link="Results.cs" />
+  </ItemGroup>
+  <Import Project="../../sdk/Arc.Mod.props" />
+  <Target Name="WriteCoverage" BeforeTargets="CoreCompile">
+    <Exec Command="dotnet run --project &quot;$(MSBuildThisFileDirectory)../../tools/CallCoverage&quot; -c Release -- &quot;$(CoverageFile)&quot; &quot;$(MSBuildThisFileDirectory)left-out.txt&quot;" />
+    <ItemGroup>
+      <Compile Include="$(CoverageFile)" />
+    </ItemGroup>
+  </Target>
+</Project>

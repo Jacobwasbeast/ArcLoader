@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "librarycoverage",
+  "name": "Library Coverage",
+  "version": "1.0.0",
+  "description": "Runs every call of the common .NET types",
+  "license": "GPL-3.0-or-later",
+  "assembly": "LibraryCoverage.dll",
+  "platforms": ["pc", "wiiu", "switch2"],
+  "entrypoints": { "client": ["LibraryCoverage.CoverageTest"] },
+  "depends": { "arcloader": ">=0.17.0" }
+}

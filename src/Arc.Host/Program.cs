@@ -27,6 +27,7 @@ public static class Program
         Console.Error.WriteLine("       ArcLoader --package <built mod folder> <output folder>");
         Console.Error.WriteLine(
             "       ArcLoader --include <built mod folder> [<library mod folder> | --library <file> <version>]...");
+        Console.Error.WriteLine("       ArcLoader --list-calls <built mod folder>...");
         Console.Error.WriteLine("       ArcLoader --list <mods folder> <game folder> [--server]");
         Console.Error.WriteLine("       ArcLoader --disable <mods folder> <mod id>");
         Console.Error.WriteLine("       ArcLoader --enable <mods folder> <mod id>");
@@ -85,6 +86,8 @@ public static class Program
             return GameRestart.Signal(args[1], args[2]);
         if (args.Length >= 2 && args[0] == "--include")
             return IncludedMods.Run(args[1], args[2..]);
+        if (args.Length >= 2 && args[0] == "--list-calls")
+            return TestedCalls.List(args[1..]);
         if (args.Length == 4 && args[0] == "--export-console" && ConsoleDevice.Find(args[1]) is ConsoleDevice exported)
             return ConsoleTarget.Export(exported, args[2], args[3]);
         if (args.Length >= 3 && args.Length <= 4 && ManageMods(args) is int managed)

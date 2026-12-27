@@ -7,11 +7,13 @@ namespace LibrarySelfTest;
 internal static class Results
 {
     public const string LogName = "librarytest";
+    private const int Longest = 90;
 
     public static int Count { get; private set; }
 
     public static void Add(string name, Func<object> call)
     {
+        name = Shortened(name);
         Log.Info(LogName, "try " + name);
         string result;
         try
@@ -24,7 +26,17 @@ internal static class Results
         }
 
         ++Count;
-        Log.Info(LogName, name + " = " + result);
+        Log.Info(LogName, name + " = " + Shortened(result.Replace("\n", "\\n")));
+    }
+
+    private static string Shortened(string text)
+    {
+        if (text.Length <= Longest)
+            return text;
+        uint sum = 0;
+        foreach (char letter in text)
+            sum = sum * 31 + letter;
+        return text[..Longest] + "... " + text.Length + " letters, sum " + sum;
     }
 
     public static string Round(double value)

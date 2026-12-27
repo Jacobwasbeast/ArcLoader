@@ -631,28 +631,34 @@ four background tasks at once and share the processor with the game, so keep the
 the game's thread with Arc API's `Execute` before you touch the world. `Parallel` works too, but it makes
 preparing the mod on Wii U much slower, so prefer `Task.Run` there.
 
-These library parts do not work on either console: `Regex`, `JsonSerializer`, `HttpClient`, encryption,
-signing and secure random numbers from `System.Security.Cryptography`, and the immutable collections.
-`JsonDocument` works on Switch 2 only. The check stops the build or shows ARC034 at the line. Use
-`ConsolesForever.Util.Io.Json` for data.
+ArcLoader knows about 4,600 .NET calls that give the same answer on PC, Wii U and Switch 2, because its self-tests
+run each of them on all three. ARC037 points at a call in your mod that is not one of them. Test that call on a
+console, or use another way:
+
+| Instead of | Use |
+| --- | --- |
+| `HttpClient` and sockets | `ArcHttp` in Arc API |
+| `Marshal` and `NativeMemory` | `ArcBuffer` in Arc API |
+| Writing files with `File` | `SavedFiles` in Arc API |
+| `JsonSerializer` | `ConsolesForever.Util.Io.Json` |
+| `Regex` | `string` and `span` methods |
+
+Encryption, signing and secure random numbers do not work on either console. A call a console does not have throws
+`PlatformNotSupportedException`, which your mod can catch. Its text names the call.
 
 Consoles keep no enum names. An enum in text shows its number, and calls such as `Enum.TryParse`
 and `Enum.GetNames` do not work. ARC033 points at each place. Use a switch or a table for the
 names. `HasFlag`, comparisons and enum dictionary keys work.
-
-These single calls do not work on either console: `Array.Sort` with a second array, `DateTime.Parse`,
-`Delegate.GetInvocationList`, `string.Normalize`, `Marshal.SizeOf`, `Marshal.StructureToPtr`,
-`Marshal.PtrToStructure` and `NativeMemory.Realloc`. `sizeof` works for structs without references.
-`Uri` works on Switch 2 only.
 
 Wii U stores the highest byte of a number first. Use `BinaryPrimitives` for bytes that go into a file
 or a packet. `BitConverter`, `MemoryMarshal`, `Buffer.BlockCopy`, `new BitArray(int[])` and pointers into
 a number give the console's own order. ARC036 points at the calls it can find.
 
 To see whether a .NET call gives the same answer on a console as on PC, add it to the
-[library self-test](examples/LibrarySelfTest/README.md).
+[library self-test](examples/LibrarySelfTest/README.md). [LibraryCoverage](examples/LibraryCoverage/README.md) makes
+tests for every public call of a list of .NET types.
 
-ARC001 identifies a call that can stop the game if executed. Keep the matching portable PDB beside your DLL or embed it to get the C# file, line and column in build output. The call path identifies the mod method even without symbols. Shared target dependencies also have a path from game code. ARC002 means compilation failed. ARC003 means the target or tooling could not be used.
+ARC001 identifies a call that always fails on the console. Keep the matching portable PDB beside your DLL or embed it to get the C# file, line and column in build output. The call path identifies the mod method even without symbols. Shared target dependencies also have a path from game code. ARC002 means compilation failed. ARC003 means the target or tooling could not be used.
 
 ## Manifest rules
 
