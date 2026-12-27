@@ -112,6 +112,7 @@ struct Runtime
 struct Diagnostics
 {
     uint32_t instruction = 0;
+    Method* failed = nullptr;
     virtual void reference(Method* caller, Method* callee) = 0;
     virtual void unavailable(Method* method) = 0;
 };

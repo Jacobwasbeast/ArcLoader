@@ -128,6 +128,21 @@ class CallDiagnostics final : public c1::Diagnostics
             missing.push_back(method);
     }
 
+    std::string failureLocation()
+    {
+        Method* method = failed;
+        Step at{method, instruction};
+        while (method && !method->asmb->isMod)
+        {
+            Method* caller = method->requestedBy;
+            for (const Step& step : callers[method])
+                if (step.method == caller)
+                    at = {method, step.offset};
+            method = caller;
+        }
+        return method ? location(method, at) : console();
+    }
+
     static const char* console()
     {
         return c1::gWorld && c1::gWorld->target ? c1::gWorld->target->name : "console";

@@ -1536,6 +1536,8 @@ int c1Compile(const C1Input& in, C1Output& out)
     if (__builtin_setjmp(sJump))
 #endif
     {
+        if (in.diagnostics)
+            in.diagnostics->failed = sCompiling;
         uint32_t n = textLen(out.error);
         int depth = 0;
         for (Method* m = sCompiling; m && (depth < 8 || out.errorMod < 0); m = m->requestedBy, ++depth)

@@ -220,9 +220,7 @@ int main(int argc, char** argv)
     {
         if (!check)
             remove(argv[4]);
-        const char* source =
-            out.errorMod >= 0 && static_cast<size_t>(out.errorMod) < ids.size() ? ids[out.errorMod].c_str() : CallDiagnostics::console();
-        fprintf(stderr, "%s : error ARC002: %s\n", source, out.error);
+        fprintf(stderr, "%s : error ARC002: %s\n", diagnostics.failureLocation().c_str(), out.error);
         fprintf(stderr, "peak memory %u\n", out.peakMemory);
         return 1;
     }
