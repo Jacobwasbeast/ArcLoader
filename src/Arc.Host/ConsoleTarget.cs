@@ -190,7 +190,7 @@ internal static class ConsoleTarget
             diagnostics.ReportMatches(woven.Injections);
             var names = new Arc.Metadata.Module(Arc.Metadata.Image.Read(gamePath, game));
             foreach (ModEntry mod in wovenMods)
-                new ConsoleCalls(mod, names, device.Name, diagnostics).Report();
+                new ConsoleCalls(mod, names, device, diagnostics).Report();
         }
 
         Console.WriteLine("wove " + woven.Injections.Count + " injections into " + woven.ChangedMethods.Count +

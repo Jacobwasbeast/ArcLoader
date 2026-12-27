@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -55,7 +56,14 @@ public sealed class ConsoleCallsTests
         return File.WriteAllTextAsync(path, "");
     }
 
-    private static string[] Report(string code)
+    private static byte[] Packed(int number)
+    {
+        var bytes = new byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(bytes, number);
+        return BitConverter.ToString(bytes).Length > 0 ? BitConverter.GetBytes(number) : bytes;
+    }
+
+    private static string[] Report(string code, string device = "wiiu")
     {
         string path = typeof(ConsoleCallsTests).Assembly.Location;
         byte[] assembly = File.ReadAllBytes(path);
@@ -70,8 +78,8 @@ public sealed class ConsoleCallsTests
         Console.SetError(output);
         try
         {
-            new ConsoleCalls(mod, new Module(Image.Read("game", assembly)), "Wii U", new LaunchDiagnostics())
-                .Report();
+            new ConsoleCalls(mod, new Module(Image.Read("game", assembly)), ConsoleDevice.Find(device),
+                new LaunchDiagnostics()).Report();
             FileWrites.Report(mod, new LaunchDiagnostics());
         }
         finally
@@ -100,6 +108,15 @@ public sealed class ConsoleCallsTests
         Assert.Single(lines, line => line.Contains("SymmetricAlgorithm.EncryptCbc does not work on Wii U"));
         Assert.Single(lines, line => line.Contains("SymmetricAlgorithm.get_IV does not work on Wii U"));
         Assert.All(lines, line => Assert.Matches(@"ConsoleCallsTests\.cs\(\d+,\d+\) : warning ARC034", line));
+    }
+
+    [Fact]
+    public void BytesInTheOrderOfTheConsoleAreReportedOnWiiUOnly()
+    {
+        string line = Assert.Single(Report("ARC036"));
+        Assert.Contains("System.BitConverter.GetBytes gives the bytes of a number in reverse on Wii U", line);
+        Assert.Matches(@"ConsoleCallsTests\.cs\(\d+,\d+\) : warning ARC036", line);
+        Assert.Empty(Report("ARC036", "switch2"));
     }
 
     [Fact]

@@ -626,6 +626,10 @@ Consoles keep no enum names. An enum in text shows its number, and calls such as
 and `Enum.GetNames` do not work. ARC033 points at each place. Use a switch or a table for the
 names. `HasFlag`, comparisons and enum dictionary keys work.
 
+Wii U stores the highest byte of a number first. Use `BinaryPrimitives` for bytes that go into a file
+or a packet. `BitConverter`, `MemoryMarshal`, `Buffer.BlockCopy`, `new BitArray(int[])` and pointers into
+a number give the console's own order. ARC036 points at the calls it can find.
+
 Name the byte order when you turn a `Guid` into bytes or back: `uuid.ToByteArray(true)` and
 `new Guid(bytes, true)`. The forms without it give different bytes on Wii U and PC.
 

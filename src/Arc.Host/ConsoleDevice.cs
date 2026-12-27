@@ -10,6 +10,7 @@ internal sealed class ConsoleDevice
         new ConsoleDevice
         {
             Id = "wiiu", Name = "Wii U", Property = "ArcWiiU", Assembly = "T4WiiU", Program = "game.rpl", PackagesProgram = true,
+            IsBigEndian = true,
             PackagedFolder = "content/arc", GameRoot = "/vol/external01/wiiu/ConsolesForever"
         },
         new ConsoleDevice
@@ -33,6 +34,8 @@ internal sealed class ConsoleDevice
     public string Program { get; private init; }
 
     public bool PackagesProgram { get; private init; }
+
+    public bool IsBigEndian { get; private init; }
 
     public string PackagedFolder { get; private init; }
 
