@@ -626,12 +626,17 @@ Consoles keep no enum names. An enum in text shows its number, and calls such as
 and `Enum.GetNames` do not work. ARC033 points at each place. Use a switch or a table for the
 names. `HasFlag`, comparisons and enum dictionary keys work.
 
+These single calls do not work on either console: `Array.Sort` with a second array, `DateTime.Parse`,
+`Delegate.GetInvocationList`, `string.Normalize`, `Marshal.SizeOf`, `Marshal.StructureToPtr`,
+`Marshal.PtrToStructure` and `NativeMemory.Realloc`. `sizeof` works for structs without references.
+`Uri` works on Switch 2 only.
+
 Wii U stores the highest byte of a number first. Use `BinaryPrimitives` for bytes that go into a file
 or a packet. `BitConverter`, `MemoryMarshal`, `Buffer.BlockCopy`, `new BitArray(int[])` and pointers into
 a number give the console's own order. ARC036 points at the calls it can find.
 
-Name the byte order when you turn a `Guid` into bytes or back: `uuid.ToByteArray(true)` and
-`new Guid(bytes, true)`. The forms without it give different bytes on Wii U and PC.
+To see whether a .NET call gives the same answer on a console as on PC, add it to the
+[library self-test](examples/LibrarySelfTest/README.md).
 
 ARC001 identifies a call that can stop the game if executed. Keep the matching portable PDB beside your DLL or embed it to get the C# file, line and column in build output. The call path identifies the mod method even without symbols. Shared target dependencies also have a path from game code. ARC002 means compilation failed. ARC003 means the target or tooling could not be used.
 

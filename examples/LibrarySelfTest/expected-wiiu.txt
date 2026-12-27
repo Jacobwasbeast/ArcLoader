@@ -1,0 +1,9 @@
+Marshal first byte of int = 0
+MemoryMarshal cast to bytes = 0000000100000002
+BitConverter bytes = 00000001
+BitConverter is little endian = False
+Buffer block copy = 0000000100000002
+BitArray from numbers = 0000000000000000000000001000000000000000000000001000000000000000
+char categories = TrueTrueTrueTrueTrue25
+type tests = TrueFalseTrue
+enum text = 1

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ArcUseApi>false</ArcUseApi>
+    <MSBuildWarningsAsMessages>ARC033;ARC036</MSBuildWarningsAsMessages>
+    <ArcHostDir Condition="'$(ArcHostDir)' == ''">$(MSBuildThisFileDirectory)../../src/Arc.Host/bin/Release/net10.0</ArcHostDir>
+  </PropertyGroup>
+  <Import Project="../../sdk/Arc.Mod.props" />
+</Project>

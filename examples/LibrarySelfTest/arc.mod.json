@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "librarytest",
+  "name": "Library Self Test",
+  "version": "1.0.0",
+  "description": "Runs .NET calls so that a console can be compared with PC",
+  "license": "GPL-3.0-or-later",
+  "assembly": "LibrarySelfTest.dll",
+  "platforms": ["pc", "wiiu", "switch2"],
+  "entrypoints": { "client": ["LibrarySelfTest.SelfTest"] },
+  "depends": { "arcloader": ">=0.17.0" }
+}

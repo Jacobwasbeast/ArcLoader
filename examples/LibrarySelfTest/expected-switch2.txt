@@ -1,0 +1,3 @@
+char categories = TrueTrueTrueTrueTrue25
+type tests = TrueFalseTrue
+enum text = 1
