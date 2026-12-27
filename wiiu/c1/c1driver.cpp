@@ -617,7 +617,9 @@ static Vec<Type*>& gameInstantiated()
             continue;
         const char* p = s.key;
         Type* t = typeFromKey(p);
-        if (t->kind == kClass || t->kind == kValue)
+        if (t->kind == kPrim)
+            t = holderOf(t->prim);
+        if (sameText(t->key, s.key))
             sGameInstantiated->push(t);
     }
     return *sGameInstantiated;
