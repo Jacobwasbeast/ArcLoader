@@ -781,7 +781,8 @@ void emitCall(G& g, Method* target, bool isNew, bool isVirt)
 {
     Type* constrained = g.constrained;
     g.constrained = 0;
-    uint32_t argc = target->paramCount + (target->isStatic || isNew ? 0 : 1);
+    const uint32_t made = isNew && target->isStatic ? 1 : 0;
+    uint32_t argc = target->paramCount + (target->isStatic || isNew ? 0 : 1) - made;
     const char* ownerName = fullName(target->owner);
     if (target->owner->kind == kMdArray)
     {
@@ -865,7 +866,7 @@ void emitCall(G& g, Method* target, bool isNew, bool isVirt)
     bool isDelegateInvoke = !isNew && sameText(target->name, "Invoke") && target->owner->isDelegate;
     if (isNew)
     {
-        Type* owner = target->owner;
+        Type* owner = made ? target->params[0]->elem : target->owner;
         if (owner->kind == kValue || owner->kind == kPrim)
         {
             uint32_t size = valueSize(owner);
@@ -877,7 +878,7 @@ void emitCall(G& g, Method* target, bool isNew, bool isVirt)
             ArgSrc* src = scratchArray<ArgSrc>(argc + 2);
             src[0] = ArgSrc{SType{skPtr, byRefOf(owner)}, ptr, 0};
             for (uint32_t i = 0; i < argc; ++i)
-                src[i + 1] = ArgSrc{g.stack[d + i], slotAt(g, d + i), target->params[i]};
+                src[i + 1] = ArgSrc{g.stack[d + i], slotAt(g, d + i), target->params[i + made]};
             g.t->marshal(g, src, argc + 1, false, 0);
             callMethod(g, target);
             for (uint32_t i = 0; i < argc; ++i)

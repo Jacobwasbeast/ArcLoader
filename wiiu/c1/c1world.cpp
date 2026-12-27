@@ -983,7 +983,8 @@ static uint32_t paramCountOf(Assembly* a, uint32_t row, uint32_t* generic)
 
 static bool patchParamsAgree(Assembly* ta, uint32_t trow, uint32_t tflags, Assembly* pa, uint32_t prow)
 {
-    if (!(tflags & 0x10))
+    const bool isConstructor = sameText(ta->str(ta->col(tMethodDef, trow, 3)), ".ctor");
+    if (!isConstructor && !(tflags & 0x10))
         return true;
     Blob tb = ta->blob(ta->col(tMethodDef, trow, 4));
     Blob pb = pa->blob(pa->col(tMethodDef, prow, 4));
@@ -996,10 +997,14 @@ static bool patchParamsAgree(Assembly* ta, uint32_t trow, uint32_t tflags, Assem
     uint32_t tn = tr.compressed(), pn = pr.compressed();
     typeFromSig(tr, ta, 0);
     typeFromSig(pr, pa, 0);
+    if (isConstructor)
+        typeFromSig(pr, pa, 0);
     for (uint32_t i = 0; i < tn && i < pn; ++i)
     {
         Type* t = typeFromSig(tr, ta, 0);
         Type* p = typeFromSig(pr, pa, 0);
+        if (isConstructor && t != p)
+            return false;
         if (t->kind == kByRef && p->kind == kByRef && t->elem->kind == kPrim && p->elem->kind == kPrim && t->elem != p->elem)
             return false;
     }
