@@ -51,14 +51,13 @@ static bool hasRefsType(Type* t)
     return isRef(t) || (t->kind == kValue && containsRefs(t));
 }
 
-static void singleton(G& g, const char* yes, const char* no, const char* iface, Type* arg)
+static void singleton(G& g, const char* yes, const char* no, const char* iface, Type* t)
 {
-    const char* name = implementsGeneric(arg, iface) ? yes : no;
+    const char* name = implementsGeneric(t->args[0], iface) ? yes : no;
     Type* core = findCore("System.Collections.Generic", name);
     if (!core)
         fail("framework lacks", name);
-    Type* args[1] = {arg};
-    Type* inst = typeFromDef(core->asmb, core->row, args, 1);
+    Type* inst = typeFromDef(core->asmb, core->row, t->args, t->argCount);
     g.c->instantiate(inst);
     requireLayout(inst);
     uint32_t* known = (uint32_t*)g.c->w->map.singletons.get(inst->key);
@@ -82,6 +81,8 @@ static void singleton(G& g, const char* yes, const char* no, const char* iface, 
 
 static uint32_t dataBlob(G& g, Field* f, uint32_t elemSize)
 {
+    if (f->blobAddr && f->blobElement == elemSize)
+        return f->blobAddr;
     uint32_t size = valueSize(f->type);
     const uint8_t* raw = f->owner->asmb->rva(f->rva);
     uint32_t at = g.c->dataAlloc(size ? size : 1, 8);
@@ -89,7 +90,9 @@ static uint32_t dataBlob(G& g, Field* f, uint32_t elemSize)
     for (uint32_t i = 0; i + elemSize <= size; i += elemSize)
         for (uint32_t b = 0; b < elemSize; ++b)
             data[i + b] = raw[g.t->bigEndian ? i + elemSize - 1 - b : i + b];
-    return g.c->out.dataBase + at;
+    f->blobAddr = g.c->out.dataBase + at;
+    f->blobElement = elemSize;
+    return f->blobAddr;
 }
 
 static void blobInit(G& g, Field* f, Type* elem, uint32_t arrDepth, bool md)
@@ -163,17 +166,22 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
     }
     if (sameText(k, "System.Collections.Generic.EqualityComparer`1.get_Default"))
     {
-        singleton(g, "GenericEqualityComparer`1", "ObjectEqualityComparer`1", "IEquatable`1", t->owner->args[0]);
+        singleton(g, "GenericEqualityComparer`1", "ObjectEqualityComparer`1", "IEquatable`1", t->owner);
         return true;
     }
     if (sameText(k, "System.Collections.Generic.Comparer`1.get_Default"))
     {
-        singleton(g, "GenericComparer`1", "ObjectComparer`1", "IComparable`1", t->owner->args[0]);
+        singleton(g, "GenericComparer`1", "ObjectComparer`1", "IComparable`1", t->owner);
         return true;
     }
     if (sameText(k, "System.Collections.Generic.ArraySortHelper`1.get_Default"))
     {
-        singleton(g, "GenericArraySortHelper`1", "ArraySortHelper`1", "IComparable`1", t->owner->args[0]);
+        singleton(g, "GenericArraySortHelper`1", "ArraySortHelper`1", "IComparable`1", t->owner);
+        return true;
+    }
+    if (sameText(k, "System.Collections.Generic.ArraySortHelper`2.get_Default"))
+    {
+        singleton(g, "GenericArraySortHelper`2", "ArraySortHelper`2", "IComparable`1", t->owner);
         return true;
     }
     if (sameText(k, "System.Collections.Generic.EqualityComparer`1.Equals") && argc == 3)
@@ -284,6 +292,8 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
         storeSlotPointer(g, rArg0, d);
         return true;
     }
+    if (argc == 1 && topAt(g, 0).k == skVal)
+        return false;
     if (sameText(k, "System.Math.Abs") || sameText(k, "System.MathF.Abs"))
     {
         g.t->absolute(g, topAt(g, 0).k, slotAt(g, g.stack.count - 1));
@@ -419,9 +429,19 @@ bool emitIntrinsic(G& g, Method* t, bool isNew)
             zeroMem(g, rFrame, (int32_t)slotAt(g, d), stSize(stOf(made)));
             return true;
         }
-        Method* ctor = findMethodByName(made, ".ctor", 0);
+        Method* ctor = made->kind == kClass ? findMethodByName(made, ".ctor", 0) : 0;
         if (!ctor)
-            fail("CreateInstance without a default constructor:", made->key);
+        {
+            Text what;
+            what.add("creating ");
+            what.add(made->kind == kClass ? fullName(made) : "an array");
+            what.add(" without a constructor");
+            push(g, SType{skRef, made});
+            loadAddr(g, rArg0, g.c->dataText(what.intern()));
+            callAbs(g, g.c->rt.stubFail);
+            storeSlotPointer(g, rArg0, d);
+            return true;
+        }
         g.c->instantiate(made);
         requireLayout(made);
         push(g, SType{skRef, made});
@@ -681,6 +701,8 @@ static bool interlocked(G& g, Method* t, uint32_t argc)
     else if (sameText(t->name, "Or")) fn = "or";
     else return false;
     SType vs = stOf(vt);
+    if (vs.k == skR4 || vs.k == skR8)
+        return false;
     const char* width = vs.k == skI8 ? "64" : vs.k == skRef || vs.k == skPtr ? "p" : 0;
     bool swaps = sameText(fn, "cas") || sameText(fn, "xchg");
     if (vs.k == skI4)

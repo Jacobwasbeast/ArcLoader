@@ -234,7 +234,7 @@ uint32_t Compiler::staticAddr(Field* f)
     uint32_t size = valueSize(f->type);
     uint32_t align = valueAlign(f->type);
     uint32_t at = dataAlloc(size < 4 ? 4 : size, align < 4 ? 4 : align);
-    if (f->rva && f->type->kind != kPrim)
+    if (f->rva)
     {
         const uint8_t* raw = f->owner->asmb->rva(f->rva);
         copyBytes(out.data.items + at, raw, size);

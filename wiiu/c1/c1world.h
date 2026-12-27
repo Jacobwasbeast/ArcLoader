@@ -88,6 +88,8 @@ struct Field
     bool threadRaw;
     uint32_t threadIndex;
     uint32_t rva;
+    uint32_t blobAddr;
+    uint32_t blobElement;
 };
 
 struct Method
