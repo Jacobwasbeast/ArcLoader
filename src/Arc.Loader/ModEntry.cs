@@ -13,7 +13,12 @@ public sealed class ModEntry
     {
         return new ModEntry
         {
-            Manifest = Manifest, Folder = Folder, Assembly = assembly, BuiltIn = BuiltIn, Parent = Parent, Order = Order
+            Manifest = Manifest,
+            Folder = Folder,
+            Assembly = assembly,
+            BuiltIn = BuiltIn,
+            Parent = Parent,
+            Order = Order
         };
     }
 }

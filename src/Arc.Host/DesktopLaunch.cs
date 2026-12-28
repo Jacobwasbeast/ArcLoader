@@ -79,6 +79,7 @@ internal sealed class DesktopLaunch
             diagnostics.Error("ARC004", "Mods folder not found: " + modsDir, "Pass an existing Mods folder.");
             return 2;
         }
+
         if (modsDir == null)
             modsDir = Path.Combine(Directory.GetCurrentDirectory(), "mods");
         modsDir = Path.GetFullPath(modsDir).Replace('\\', '/');
@@ -89,7 +90,8 @@ internal sealed class DesktopLaunch
             string path = Path.Combine(gameDir, names[i] + ".dll");
             if (!File.Exists(path))
             {
-                diagnostics.Error("ARC004", path + " was not found", "Use a complete game folder for the selected side.");
+                diagnostics.Error("ARC004", path + " was not found",
+                    "Use a complete game folder for the selected side.");
                 return 2;
             }
 
@@ -99,7 +101,8 @@ internal sealed class DesktopLaunch
         string installation = Server ? null : Environment.GetEnvironmentVariable("ARC_INSTALLATION_ID");
         if (!string.IsNullOrEmpty(installation) && !Manifest.ValidId(installation))
         {
-            diagnostics.Error("ARC004", "Invalid ARC_INSTALLATION_ID.", "Use up to 64 lowercase letters, digits, underscores or dashes.");
+            diagnostics.Error("ARC004", "Invalid ARC_INSTALLATION_ID.",
+                "Use up to 64 lowercase letters, digits, underscores or dashes.");
             return 2;
         }
 
@@ -116,6 +119,7 @@ internal sealed class DesktopLaunch
             diagnostics.Error("ARC004", "Missing " + loaderPath, "Restore the complete loader folder.");
             return 2;
         }
+
         List<string> scanErrors = new List<string>();
         List<ModEntry> found = Discovery.ReadMods(new DiskFiles(), Mods, scanErrors);
         if (Mods.Count == 0 || !Check)
@@ -128,9 +132,10 @@ internal sealed class DesktopLaunch
         catch (BadImageFormatException ex)
         {
             diagnostics.Error("ARC004", "Cannot read " + CommonAssembly + ".dll in " + gameDir + ". " + ex.Message,
-                              "Restore the complete game folder.");
+                "Restore the complete game folder.");
             return 2;
         }
+
         List<ModEntry> builtIn = BuiltInMods.Create(ArcVersion.Value, build.GameVersion,
             Path.GetDirectoryName(loaderPath).Replace('\\', '/'), Path.GetFileName(loaderPath),
             File.ReadAllBytes(loaderPath));
@@ -142,7 +147,8 @@ internal sealed class DesktopLaunch
 
         if (Mods.Count != 0 && !plan.Mods.Contains(found[0]))
         {
-            diagnostics.Error("ARC019", found[0].Manifest.Id + " is excluded from this side", "Check the mod on its declared side.", found[0].Manifest.Id);
+            diagnostics.Error("ARC019", found[0].Manifest.Id + " is excluded from this side",
+                "Check the mod on its declared side.", found[0].Manifest.Id);
             return 3;
         }
 
@@ -232,7 +238,8 @@ internal sealed class DesktopLaunch
             Manifest m = e.Manifest;
             ModLoader.Register(m.Id, m.Name, m.Version, m.Description, e.Folder, Person.Encode(m.Authors), m.Icon,
                 ModDependency.Encode(m.Depends));
-            ModLoader.SetDetails(m.Id, Person.Encode(m.Contributors), e.Parent?.Manifest.Id, m.License, m.ContactText(), m.Custom);
+            ModLoader.SetDetails(m.Id, Person.Encode(m.Contributors), e.Parent?.Manifest.Id, m.License, m.ContactText(),
+                m.Custom);
             for (int p = 0; p < m.Provides.Count; ++p)
                 ModLoader.Provide(m.Id, m.Provides[p]);
         }
@@ -266,8 +273,9 @@ internal sealed class DesktopLaunch
                 {
                     string side = Server ? "server" : "client";
                     diagnostics.Error("ARC012", manifest.Version + " (" + side + ", " + key + " entrypoint " +
-                                      className + "): " + error.GetBaseException().Message,
-                                      NativeLibraries.Remedy(error) ?? "Check the entrypoint class, interface and constructor.", manifest.Id);
+                                                className + "): " + error.GetBaseException().Message,
+                        NativeLibraries.Remedy(error) ?? "Check the entrypoint class, interface and constructor.",
+                        manifest.Id);
                     if (!Check)
                         diagnostics.Print(error.ToString());
                     return 5;

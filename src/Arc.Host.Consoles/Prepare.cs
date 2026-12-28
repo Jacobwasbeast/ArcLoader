@@ -26,7 +26,8 @@ public static unsafe class Prepare
     private static extern void Report(int level, byte* text, int length);
 
     [DllImport("cafe", EntryPoint = "arc_compile")]
-    private static extern int Compile(byte* image, int imageLength, uint* changed, int changedCount, byte* mods, int* modOffsets, int modCount, byte* error, int errorSize);
+    private static extern int Compile(byte* image, int imageLength, uint* changed, int changedCount, byte* mods,
+        int* modOffsets, int modCount, byte* error, int errorSize);
 
     private sealed class Sink : ILogSink
     {
@@ -98,7 +99,8 @@ public static unsafe class Prepare
         long started = DateTime.UtcNow.Ticks;
         List<ModEntry> wovenMods = new List<ModEntry>();
         string gameDir = Path.GetDirectoryName(modsDir.TrimEnd('/')).Replace('\\', '/');
-        WeaveResult woven = Pipeline.WeaveBundled(Path.GetFileNameWithoutExtension(gamePath), game, ConsoleAssemblies.Aliases(builtIn),
+        WeaveResult woven = Pipeline.WeaveBundled(Path.GetFileNameWithoutExtension(gamePath), game,
+            ConsoleAssemblies.Aliases(builtIn),
             plan, wovenMods, gameDir, gameDir + "/config");
         if (!woven.Ok)
         {
@@ -106,6 +108,7 @@ public static unsafe class Prepare
                 Say(2, woven.Errors[i]);
             return 5;
         }
+
         long wove = DateTime.UtcNow.Ticks;
         Say(0, "wove " + woven.Injections.Count + " injections into " + woven.ChangedMethods.Count + " methods in "
                + ((wove - started) / 10000) + " ms");
@@ -123,6 +126,7 @@ public static unsafe class Prepare
             Array.Copy(wovenMods[i].Assembly, 0, mods, at, wovenMods[i].Assembly.Length);
             at += wovenMods[i].Assembly.Length;
         }
+
         offsets[wovenMods.Count] = at;
         byte[] error = new byte[1024];
         int code;
@@ -144,6 +148,7 @@ public static unsafe class Prepare
             Say(2, problem + Encoding.UTF8.GetString(error, 0, length));
             return 6;
         }
+
         Say(0, "compiled in " + ((DateTime.UtcNow.Ticks - wove) / 10000) + " ms");
         return 0;
     }
