@@ -2,8 +2,17 @@ namespace Arc.Metadata;
 
 public sealed class ByteBuffer
 {
-    private byte[] _data = new byte[256];
+    private byte[] _data;
     private int _length;
+
+    public ByteBuffer() : this(256)
+    {
+    }
+
+    public ByteBuffer(int capacity)
+    {
+        _data = new byte[capacity];
+    }
 
     public int Length => _length;
 
@@ -17,6 +26,11 @@ public sealed class ByteBuffer
         byte[] grown = new byte[size];
         System.Array.Copy(_data, grown, _length);
         _data = grown;
+    }
+
+    public void Write(ByteBuffer src)
+    {
+        Write(src._data, 0, src._length);
     }
 
     public void U8(uint v)
@@ -94,6 +108,11 @@ public sealed class ByteBuffer
     public void PatchU32(int at, uint v)
     {
         Bytes.Put32(_data, at, v);
+    }
+
+    public byte[] Take()
+    {
+        return _length == _data.Length ? _data : ToArray();
     }
 
     public byte[] ToArray()

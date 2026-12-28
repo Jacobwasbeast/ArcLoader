@@ -5,6 +5,8 @@ namespace Arc.Metadata;
 
 public sealed class Image
 {
+    private static readonly string[] s_heapNames = { "#~", "#Strings", "#US", "#GUID", "#Blob" };
+
     public string Name { get; private set; }
     public string AssemblyName => RowCount(TableId.Assembly) > 0 ? String(Row(TableId.Assembly, 1)[7]) : Name;
     public byte[] File { get; private set; }
@@ -412,28 +414,51 @@ public sealed class Image
         }
     }
 
-    private byte[] WriteTables()
+    private uint[] CountRows()
     {
         uint[] counts = new uint[64];
-        ulong valid = 0;
         for (int t = 0; t < Schema.TableCount; ++t)
-        {
             counts[t] = (uint)Rows[t].Count;
-            if (counts[t] != 0)
-                valid |= 1ul << t;
-        }
+        return counts;
+    }
 
-        int stringsSize = _strings.Length + _extraStrings.Length;
-        int blobsSize = _blobs.Length + _extraBlobs.Length;
+    private int HeapSizes()
+    {
         int heapSizes = 0;
-        if (stringsSize >= 0x10000)
+        if (_strings.Length + _extraStrings.Length >= 0x10000)
             heapSizes |= 1;
         if (_guids.Length >= 0x10000)
             heapSizes |= 2;
-        if (blobsSize >= 0x10000)
+        if (_blobs.Length + _extraBlobs.Length >= 0x10000)
             heapSizes |= 4;
+        return heapSizes;
+    }
+
+    private static int TablesLength(uint[] counts, int heapSizes)
+    {
         int sw = HeapWidth(heapSizes, 1), gw = HeapWidth(heapSizes, 2), bw = HeapWidth(heapSizes, 4);
-        ByteBuffer b = new ByteBuffer();
+        int length = 24;
+        for (int t = 0; t < Schema.TableCount; ++t)
+        {
+            if (counts[t] == 0)
+                continue;
+            int row = 0;
+            int[] sizes = ColumnSizes((TableId)t, counts, sw, gw, bw);
+            for (int c = 0; c < sizes.Length; ++c)
+                row += sizes[c];
+            length += 4 + row * (int)counts[t];
+        }
+
+        return Align4(length);
+    }
+
+    private void WriteTables(ByteBuffer b, uint[] counts, int heapSizes)
+    {
+        int sw = HeapWidth(heapSizes, 1), gw = HeapWidth(heapSizes, 2), bw = HeapWidth(heapSizes, 4);
+        ulong valid = 0;
+        for (int t = 0; t < Schema.TableCount; ++t)
+            if (counts[t] != 0)
+                valid |= 1ul << t;
         b.U32(0);
         b.U8(2);
         b.U8(0);
@@ -479,33 +504,42 @@ public sealed class Image
         }
 
         b.AlignTo(4);
-        return b.ToArray();
     }
 
-    private static byte[] Concat(byte[] a, ByteBuffer extra)
+    private static int Align4(int length)
     {
-        ByteBuffer b = new ByteBuffer();
-        b.Write(a);
-        b.Write(extra.ToArray());
+        return (length + 3) & ~3;
+    }
+
+    private static void WriteHeap(ByteBuffer b, byte[] heap, ByteBuffer extra)
+    {
+        b.Write(heap);
+        b.Write(extra);
         b.AlignTo(4);
-        return b.ToArray();
     }
 
-    private byte[] WriteMetadata()
+    private int[] HeapLengths(uint[] counts, int heapSizes)
     {
-        byte[] tables = WriteTables();
-        byte[] strings = Concat(_strings, _extraStrings);
-        byte[] us = Concat(_userStrings, _extraUserStrings);
-        byte[] blobs = Concat(_blobs, _extraBlobs);
-        byte[] guids = _guids;
-        string[] names = { "#~", "#Strings", "#US", "#GUID", "#Blob" };
-        byte[][] datas = { tables, strings, us, guids, blobs };
+        return new[]
+        {
+            TablesLength(counts, heapSizes), Align4(_strings.Length + _extraStrings.Length),
+            Align4(_userStrings.Length + _extraUserStrings.Length), _guids.Length,
+            Align4(_blobs.Length + _extraBlobs.Length)
+        };
+    }
+
+    private int MetadataHeaderLength()
+    {
+        int length = 20 + Align4(Encoding.ASCII.GetByteCount(MetadataVersion) + 1);
+        for (int i = 0; i < s_heapNames.Length; ++i)
+            length += 8 + Align4(s_heapNames[i].Length + 1);
+        return length;
+    }
+
+    private void WriteMetadata(ByteBuffer b, uint[] counts, int heapSizes, int[] lengths)
+    {
         byte[] version = Encoding.ASCII.GetBytes(MetadataVersion);
-        int versionLength = (version.Length + 1 + 3) & ~3;
-        int header = 16 + versionLength + 4;
-        for (int i = 0; i < names.Length; ++i)
-            header += 8 + ((names[i].Length + 1 + 3) & ~3);
-        ByteBuffer b = new ByteBuffer();
+        int versionLength = Align4(version.Length + 1);
         b.U32(0x424A5342);
         b.U16(1);
         b.U16(1);
@@ -514,21 +548,23 @@ public sealed class Image
         b.Write(version);
         b.Zeros(versionLength - version.Length);
         b.U16(0);
-        b.U16((uint)names.Length);
-        int offset = header;
-        for (int i = 0; i < names.Length; ++i)
+        b.U16((uint)s_heapNames.Length);
+        int offset = MetadataHeaderLength();
+        for (int i = 0; i < s_heapNames.Length; ++i)
         {
             b.U32((uint)offset);
-            b.U32((uint)datas[i].Length);
-            byte[] nb = Encoding.ASCII.GetBytes(names[i]);
-            b.Write(nb);
-            b.Zeros(((nb.Length + 1 + 3) & ~3) - nb.Length);
-            offset += datas[i].Length;
+            b.U32((uint)lengths[i]);
+            byte[] name = Encoding.ASCII.GetBytes(s_heapNames[i]);
+            b.Write(name);
+            b.Zeros(Align4(name.Length + 1) - name.Length);
+            offset += lengths[i];
         }
 
-        for (int i = 0; i < datas.Length; ++i)
-            b.Write(datas[i]);
-        return b.ToArray();
+        WriteTables(b, counts, heapSizes);
+        WriteHeap(b, _strings, _extraStrings);
+        WriteHeap(b, _userStrings, _extraUserStrings);
+        b.Write(_guids);
+        WriteHeap(b, _blobs, _extraBlobs);
     }
 
     private byte[] WithHeaderRoom(byte[] f, int needEnd)
@@ -639,29 +675,41 @@ public sealed class Image
 
         uint sectionRva = Bytes.Align(lastEnd, sectionAlign);
 
-        ByteBuffer content = new ByteBuffer();
         List<uint> rows = new List<uint>(_newBodies.Keys);
         rows.Sort();
+        int bodiesLength = 0;
         for (int i = 0; i < rows.Count; ++i)
         {
-            byte[] body = _newBodies[rows[i]];
+            bodiesLength = Align4(bodiesLength);
+            Row(TableId.MethodDef, rows[i])[0] = sectionRva + (uint)bodiesLength;
+            bodiesLength += _newBodies[rows[i]].Length;
+        }
+
+        bodiesLength = Align4(bodiesLength);
+        uint[] counts = CountRows();
+        int heapSizes = HeapSizes();
+        int[] heapLengths = HeapLengths(counts, heapSizes);
+        int metadataLength = MetadataHeaderLength();
+        for (int i = 0; i < heapLengths.Length; ++i)
+            metadataLength += heapLengths[i];
+        uint metadataRva = sectionRva + (uint)bodiesLength;
+        int sectionLength = bodiesLength + metadataLength;
+
+        uint rawPointer = Bytes.Align((uint)f.Length, fileAlign);
+        uint rawSize = Bytes.Align((uint)sectionLength, fileAlign);
+        ByteBuffer content = new ByteBuffer((int)(rawPointer + rawSize));
+        content.Write(f);
+        content.Zeros((int)rawPointer - f.Length);
+        for (int i = 0; i < rows.Count; ++i)
+        {
             content.AlignTo(4);
-            uint rva = sectionRva + (uint)content.Length;
-            content.Write(body);
-            Row(TableId.MethodDef, rows[i])[0] = rva;
+            content.Write(_newBodies[rows[i]]);
         }
 
         content.AlignTo(4);
-        uint metadataRva = sectionRva + (uint)content.Length;
-        byte[] metadata = WriteMetadata();
-        content.Write(metadata);
-        byte[] section = content.ToArray();
-
-        uint rawPointer = Bytes.Align((uint)f.Length, fileAlign);
-        uint rawSize = Bytes.Align((uint)section.Length, fileAlign);
-        byte[] output = new byte[rawPointer + rawSize];
-        System.Array.Copy(f, output, f.Length);
-        System.Array.Copy(section, 0, output, rawPointer, section.Length);
+        WriteMetadata(content, counts, heapSizes, heapLengths);
+        content.Zeros((int)rawSize - sectionLength);
+        byte[] output = content.Take();
 
         output[newHeader] = (byte)'.';
         output[newHeader + 1] = (byte)'a';
@@ -669,7 +717,7 @@ public sealed class Image
         output[newHeader + 3] = (byte)'c';
         for (int i = 4; i < 8; ++i)
             output[newHeader + i] = 0;
-        Bytes.Put32(output, newHeader + 8, (uint)section.Length);
+        Bytes.Put32(output, newHeader + 8, (uint)sectionLength);
         Bytes.Put32(output, newHeader + 12, sectionRva);
         Bytes.Put32(output, newHeader + 16, rawSize);
         Bytes.Put32(output, newHeader + 20, rawPointer);
@@ -677,12 +725,12 @@ public sealed class Image
             output[newHeader + i] = 0;
         Bytes.Put32(output, newHeader + 36, 0x40000040);
         Bytes.Put16(output, pe + 6, (uint)(sectionCount + 1));
-        Bytes.Put32(output, opt + 56, Bytes.Align(sectionRva + (uint)section.Length, sectionAlign));
+        Bytes.Put32(output, opt + 56, Bytes.Align(sectionRva + (uint)sectionLength, sectionAlign));
         Bytes.Put32(output, opt + 64, 0);
 
         int cli = RvaToOffset(CliRva);
         Bytes.Put32(output, cli + 8, metadataRva);
-        Bytes.Put32(output, cli + 12, (uint)metadata.Length);
+        Bytes.Put32(output, cli + 12, (uint)metadataLength);
         uint flags = Bytes.U32(output, cli + 16);
         flags &= ~0x8u;
         flags &= ~0x4u;
