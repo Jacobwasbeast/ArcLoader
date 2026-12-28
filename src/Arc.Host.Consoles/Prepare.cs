@@ -29,6 +29,9 @@ public static unsafe class Prepare
     private static extern int Compile(byte* image, int imageLength, uint* changed, int changedCount, byte* mods,
         int* modOffsets, int modCount, byte* error, int errorSize);
 
+    [DllImport("cafe", EntryPoint = "arc_name_mods")]
+    private static extern void NameMods(byte* names, int length);
+
     private sealed class Sink : ILogSink
     {
         public void Write(string level, string source, string message)
@@ -42,6 +45,19 @@ public static unsafe class Prepare
         byte[] bytes = Encoding.UTF8.GetBytes(text);
         fixed (byte* p = bytes)
             Report(level, p, bytes.Length);
+    }
+
+    private static void NameMods(List<ModEntry> compiled, List<ModEntry> all)
+    {
+        List<string> labels = new List<string>();
+        for (int i = 0; i < compiled.Count; ++i)
+            labels.Add((compiled[i].Parent ?? compiled[i]).Label);
+        for (int i = 0; i < all.Count; ++i)
+            if (all[i].Parent == null && !labels.Contains(all[i].Label))
+                labels.Add(all[i].Label);
+        byte[] bytes = Encoding.UTF8.GetBytes(string.Join('\0', labels) + '\0');
+        fixed (byte* p = bytes)
+            NameMods(p, bytes.Length);
     }
 
     private static string Arg(int which)
@@ -128,6 +144,7 @@ public static unsafe class Prepare
         }
 
         offsets[wovenMods.Count] = at;
+        NameMods(wovenMods, plan.Mods);
         byte[] error = new byte[1024];
         int code;
         fixed (byte* image = woven.Image)

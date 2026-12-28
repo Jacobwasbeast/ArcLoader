@@ -1553,7 +1553,7 @@ static int run(const C1Input& in, C1Output& out)
             value = sImage->place(value);
         patches.push(ImagePatch{p.addr, value, p.pointer});
         if (in.listing && !p.branch)
-            in.listing(in.listingContext, p.pointer ? "patch pointer" : "patch word", p.addr, value);
+            in.listing(in.listingContext, p.pointer ? "patch pointer" : "patch word", p.addr, value, -1);
     }
     uint32_t textSize = c->out.code.count * 4;
     if (in.listing)
@@ -1565,7 +1565,8 @@ static int run(const C1Input& in, C1Output& out)
             label.add(fullName(m->owner));
             label.add("::");
             label.add(m->name);
-            in.listing(in.listingContext, label.data, sImage->place(c->out.textBase + m->codeOffset), end - m->codeOffset);
+            in.listing(in.listingContext, label.data, sImage->place(c->out.textBase + m->codeOffset), end - m->codeOffset,
+                       modIndex(m->owner->asmb));
         }
     uint8_t* text = allocArray<uint8_t>(textSize + 4);
     for (uint32_t i = 0; i < c->out.code.count; ++i)

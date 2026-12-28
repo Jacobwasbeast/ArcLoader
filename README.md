@@ -263,8 +263,11 @@ Dedicated servers use the config folder under their working directory.
 
 Mod messages are saved in the game's `logs/latest.log` under the mod ID. When ArcLoader stops
 before the game starts, the reasons are in `logs/arcloader.log`.
-Crash reports have a `Mods` section. It names the mods whose code or changed methods were in
-the stack trace, followed by every loaded mod and its version.
+
+A crash writes `logs/crash-<date>.txt` on every device. It starts in plain words: which mod
+crashed the game, what went wrong, the open screen, what was running and the installed mods.
+The full stack trace is under `Details for developers`. A mod that fails while starting gets
+the same report.
 
 ## Checking an installation
 

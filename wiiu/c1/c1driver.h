@@ -33,7 +33,7 @@ struct C1Input
     uint64_t (*ticks)(void);
     void (*trace)(const char* stage, uint32_t arenaUsed);
     int (*write)(void* ctx, const uint8_t* data, uint32_t size);
-    void (*listing)(void* ctx, const char* name, uint32_t address, uint32_t size);
+    void (*listing)(void* ctx, const char* name, uint32_t address, uint32_t size, int32_t mod);
     void* listingContext;
     void* writeContext;
     c1::Diagnostics* diagnostics;

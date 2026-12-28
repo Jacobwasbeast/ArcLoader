@@ -300,7 +300,7 @@ internal sealed class DesktopLaunch
             string remedy = NativeLibraries.Remedy(failure);
             if (remedy != null)
                 Console.Error.WriteLine("ArcLoader : error ARC024: " + remedy);
-            Log.Error("arcloader", failure.InnerException.ToString());
+            CrashSection.Write(failure);
             return 5;
         }
         catch (TargetInvocationException e) when (e.InnerException != null)

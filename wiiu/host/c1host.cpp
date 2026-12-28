@@ -55,7 +55,7 @@ static int writeOut(void* ctx, const uint8_t* data, uint32_t size)
     return !ctx || fwrite(data, 1, size, (FILE*)ctx) == size;
 }
 
-static void listMethod(void* ctx, const char* name, uint32_t address, uint32_t size)
+static void listMethod(void* ctx, const char* name, uint32_t address, uint32_t size, int32_t)
 {
     fprintf((FILE*)ctx, "%08x %6x %s\n", address, size, name);
 }

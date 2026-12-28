@@ -13,6 +13,8 @@ internal sealed class CrashSection
 {
     private const string Platform = "ConsolesForever.Platform.Pc";
 
+    private static Action<Exception> s_write;
+
     private readonly LoadPlan _plan;
     private readonly ModAssemblies _assemblies;
     private readonly List<Injection> _injections;
@@ -27,18 +29,42 @@ internal sealed class CrashSection
 
     public static void Add(GameContext context, LoadPlan plan, ModAssemblies assemblies, List<Injection> injections)
     {
-        MethodInfo add = context.LoadFromAssemblyName(new AssemblyName(Platform))
-            .GetType(Platform + ".PcCrashReport")
-            ?.GetMethod("AddSection", new[] { typeof(string), typeof(Action<StringBuilder>) });
-        if (add == null)
+        Type report = context.LoadFromAssemblyName(new AssemblyName(Platform)).GetType(Platform + ".PcCrashReport");
+        MethodInfo add = report?.GetMethod("AddSection", new[] { typeof(string), typeof(Action<StringBuilder>) });
+        MethodInfo name = report?.GetMethod("SetMods",
+            new[] { typeof(Func<string, string>), typeof(IReadOnlyList<string>) });
+        s_write = report?.GetMethod("Write", new[] { typeof(Exception) })?.CreateDelegate<Action<Exception>>();
+        if (add == null || name == null)
         {
-            Log.Warn("arcloader", "This game build cannot list mods in crash reports");
+            Log.Warn("arcloader", "This game build cannot name mods in crash reports");
             return;
         }
 
         var section = new CrashSection(plan, assemblies, injections);
         AppDomain.CurrentDomain.UnhandledException += section.Remember;
         add.CreateDelegate<Action<string, Action<StringBuilder>>>()("Mods", section.Write);
+        name.CreateDelegate<Action<Func<string, string>, IReadOnlyList<string>>>()(section.Label, section.Labels());
+    }
+
+    public static void Write(Exception error)
+    {
+        s_write?.Invoke(error);
+    }
+
+    private string Label(string assembly)
+    {
+        string owner = _assemblies.Owner(assembly);
+        ModEntry mod = owner == null ? null : _plan.Mods.Find(entry => entry.Manifest.Id == owner);
+        return (mod?.Parent ?? mod)?.Label;
+    }
+
+    private List<string> Labels()
+    {
+        var labels = new List<string>();
+        foreach (ModEntry mod in _plan.Mods)
+            if (mod.Parent == null)
+                labels.Add(mod.Label);
+        return labels;
     }
 
     private void Remember(object sender, UnhandledExceptionEventArgs args)
