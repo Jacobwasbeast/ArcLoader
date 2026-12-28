@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using Arc.Loader;
 
 namespace Arc.Host.Tests;
@@ -35,6 +37,42 @@ public sealed class InstalledModsTests : IDisposable
         Assert.False(File.Exists(off));
         Assert.Equal(2, Program.Main(new[] { "--enable", Mods, "slots" }));
         Assert.Equal(2, Program.Main(new[] { "--disable", Mods, "missing" }));
+    }
+
+    [Fact]
+    public void AddingAPackageReplacesOldAndDamagedVersions()
+    {
+        Write("mods", "slots", "1.0.0");
+        string made = Path.Combine(_root, "packages");
+        Directory.CreateDirectory(made);
+        Assert.Equal(0, Program.Main(new[] { "--package", Write("build", "slots", "1.1.0"), made }));
+        ModsFolder mods = new ModsFolder(Mods);
+        mods.SetEnabled("slots", false);
+        byte[] package = File.ReadAllBytes(Path.Combine(made, "slots-1.1.0.zip"));
+        Assert.Equal("1.1.0", Assert.Single(mods.Add(new MemoryStream(package))).Manifest.Version);
+        File.WriteAllText(Path.Combine(Mods, "slots", Discovery.ManifestName), "damaged");
+        Assert.Empty(mods.Read(new List<string>()));
+        mods.Add(new MemoryStream(package));
+        ModEntry installed = Assert.Single(mods.Read(new List<string>()));
+        Assert.Equal("1.1.0", installed.Manifest.Version);
+        Assert.Equal("slots", Assert.Single(mods.Disabled()));
+        mods.Remove(installed);
+        Assert.Empty(mods.Read(new List<string>()));
+        Assert.Empty(mods.Disabled());
+    }
+
+    [Fact]
+    public void AFileThatIsNotAModChangesNothing()
+    {
+        Write("mods", "slots", "1.0.0");
+        ModsFolder mods = new ModsFolder(Mods);
+        Assert.Throws<LoadException>(() => mods.Add(new MemoryStream(new byte[100])));
+        MemoryStream picture = new MemoryStream();
+        using (var archive = new ZipArchive(picture, ZipArchiveMode.Create, true))
+            archive.CreateEntry("photo.png");
+        Assert.Throws<LoadException>(() => mods.Add(picture));
+        Assert.Equal("1.0.0", Assert.Single(mods.Read(new List<string>())).Manifest.Version);
+        Assert.Single(Directory.GetFileSystemEntries(Mods));
     }
 
     [Fact]

@@ -37,27 +37,22 @@ internal static class InstalledMods
             List<string> disabled = Discovery.ReadDisabled(new DiskFiles(), root);
             if (enabled)
             {
-                if (!disabled.Remove(id))
+                if (!disabled.Contains(id))
                     return Failed(id + " is not turned off");
             }
             else
             {
-                if (!Scan(root).Exists(mod => mod.Manifest.Id == id))
+                List<ModEntry> installed = Scan(root);
+                if (!installed.Exists(mod => mod.Manifest.Id == id))
                     return Failed(id + " is not in " + root);
-                if (!disabled.Contains(id))
-                    disabled.Add(id);
-                foreach (ModEntry mod in Scan(root))
-                    foreach (ModDependency need in mod.Manifest.Depends)
-                        if (need.Kind == DependencyKind.Required && need.ModId == id &&
-                            !disabled.Contains(mod.Manifest.Id))
-                            Console.WriteLine(mod.Manifest.Id + " needs " + id + ". Turn it off too.");
+                foreach (ModEntry mod in installed)
+                foreach (ModDependency need in mod.Manifest.Depends)
+                    if (need.Kind == DependencyKind.Required && need.ModId == id &&
+                        !disabled.Contains(mod.Manifest.Id))
+                        Console.WriteLine(mod.Manifest.Id + " needs " + id + ". Turn it off too.");
             }
 
-            string path = root + "/" + Discovery.DisabledName;
-            if (disabled.Count == 0)
-                File.Delete(path);
-            else
-                File.WriteAllText(path, string.Join("\n", disabled) + "\n");
+            new ModsFolder(root).SetEnabled(id, enabled);
             Console.WriteLine(id + (enabled ? " is on" : " is off"));
             return 0;
         }
