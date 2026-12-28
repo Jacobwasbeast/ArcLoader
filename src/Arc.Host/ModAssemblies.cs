@@ -37,7 +37,8 @@ internal sealed class ModAssemblies
             if (_provided.Contains(name))
                 throw new LoadException(mod + " uses a game or runtime assembly name. Change AssemblyName.");
             if (!_mods.TryAdd(name, mod))
-                throw new LoadException(mod + " and " + _mods[name] + " use the same assembly name. Change AssemblyName.");
+                throw new LoadException(mod + " and " + _mods[name] +
+                                        " use the same assembly name. Change AssemblyName.");
             _byModId.Add(mod.Owner, mod);
         }
 

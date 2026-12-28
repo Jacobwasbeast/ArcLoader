@@ -21,7 +21,8 @@ internal static class ConsoleTarget
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or LoadException
                                        or BadImageFormatException or System.ComponentModel.Win32Exception)
         {
-            diagnostics.Error("ARC003", ex.Message, "Check " + device.Property + "Game and the mod compiler.", device.Name);
+            diagnostics.Error("ARC003", ex.Message, "Check " + device.Property + "Game and the mod compiler.",
+                device.Name);
             result = 2;
         }
 
@@ -47,7 +48,8 @@ internal static class ConsoleTarget
         compiler ??= Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "c1host.exe" : "c1host");
         if (mods.Count == 0)
         {
-            diagnostics.Error("ARC003", "Supply at least one --mod folder.", "Select the built mod folder.", game.Device.Name);
+            diagnostics.Error("ARC003", "Supply at least one --mod folder.", "Select the built mod folder.",
+                game.Device.Name);
             return 2;
         }
 
@@ -167,7 +169,8 @@ internal static class ConsoleTarget
         WeaveResult woven;
         try
         {
-            woven = Pipeline.WeaveBundled(Path.GetFileNameWithoutExtension(gamePath), game, ConsoleAssemblies.Aliases(builtIn),
+            woven = Pipeline.WeaveBundled(Path.GetFileNameWithoutExtension(gamePath), game,
+                ConsoleAssemblies.Aliases(builtIn),
                 plan, wovenMods, device.GameRoot, device.GameRoot + "/config");
         }
         catch (Arc.Metadata.MetadataException error)

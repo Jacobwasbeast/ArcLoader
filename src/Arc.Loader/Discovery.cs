@@ -88,7 +88,11 @@ public static class Discovery
 
             ModEntry mod = new ModEntry
             {
-                Manifest = m, Folder = dir, BuiltIn = bundled, Assembly = image, Parent = parent
+                Manifest = m,
+                Folder = dir,
+                BuiltIn = bundled,
+                Assembly = image,
+                Parent = parent
             };
             found.Add(mod);
             if (!bundled)

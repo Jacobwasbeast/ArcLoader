@@ -42,17 +42,20 @@ internal sealed class LaunchDiagnostics
         {
             if (injection.SkippedReturns != 0 && injection.ExpectedMatches < 0)
                 Warning("ARC028", injection.Where + " uses At.Tail, which misses " + injection.SkippedReturns +
-                    " of the " + (injection.SkippedReturns + 1) + " returns in " + injection.TargetType + "::" +
-                    injection.Method, "Use At.Return, or set ExpectedMatches = 1 if only the last return is meant.");
+                                  " of the " + (injection.SkippedReturns + 1) + " returns in " + injection.TargetType +
+                                  "::" +
+                                  injection.Method,
+                    "Use At.Return, or set ExpectedMatches = 1 if only the last return is meant.");
             if (injection.ExpectedMatches < 0 || injection.ExpectedMatches == injection.MatchCount)
                 continue;
             Warning("ARC013", injection.Where + " targeting " + injection.TargetType + "::" +
-                  injection.Method + " expected " + injection.ExpectedMatches + " matches, found " +
-                  injection.MatchCount, "Review the injection target and expected match count.");
+                              injection.Method + " expected " + injection.ExpectedMatches + " matches, found " +
+                              injection.MatchCount, "Review the injection target and expected match count.");
         }
     }
 
-    public void ReportPlan(LoadPlan plan, List<ModEntry> candidates, string gameBuild, string loaderVersion = ArcVersion.Value)
+    public void ReportPlan(LoadPlan plan, List<ModEntry> candidates, string gameBuild,
+        string loaderVersion = ArcVersion.Value)
     {
         if (_path != null)
         {
@@ -61,6 +64,7 @@ internal sealed class LaunchDiagnostics
             _candidates = candidates;
             _selected = plan.Mods;
         }
+
         foreach (string warning in plan.Warnings)
             Warning("ARC010", warning, "Check the installed mod versions.");
         foreach (string error in plan.Errors)
@@ -136,7 +140,10 @@ internal sealed class LaunchDiagnostics
         };
         try
         {
-            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
+            var options = new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true
+            };
             File.WriteAllText(_path, JsonSerializer.Serialize(report, options));
             Console.WriteLine("ArcLoader report: " + Path.GetFullPath(_path));
             return exitCode;
