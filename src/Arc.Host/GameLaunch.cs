@@ -6,20 +6,22 @@ using Arc.Loader;
 
 namespace Arc.Host;
 
-internal sealed class DesktopLaunch
+internal sealed class GameLaunch
 {
     private const string ClientAssembly = "ConsolesForever";
     private const string ServerAssembly = "ConsolesForeverServer";
     private const string CommonAssembly = "ConsolesForever.Common";
 
-    private const string StartupLog = "logs/arcloader.log";
+    public const string StartupLog = "logs/arcloader.log";
 
     public string GameDir { get; init; }
+    public string LoaderDir { get; init; } = AppContext.BaseDirectory;
+    public string BundledDir { get; init; }
     public string ModsDir { get; init; }
-    public List<string> Mods { get; init; }
+    public List<string> Mods { get; init; } = new List<string>();
     public bool Server { get; init; }
     public bool Check { get; init; }
-    public ConsoleDevice Device { get; init; }
+    public string Platform { get; init; } = "pc";
     public string Dump { get; init; }
     public string ProjectFolder { get; init; }
     public List<string> GameArgs { get; init; }
@@ -35,7 +37,6 @@ internal sealed class DesktopLaunch
         return null;
     }
 
-    private string Platform => Device?.Id ?? "pc";
     private string AbsentAssembly => Server ? ClientAssembly : ServerAssembly;
     private string EntryAssembly => Server ? ServerAssembly : ClientAssembly;
 
@@ -50,7 +51,7 @@ internal sealed class DesktopLaunch
         return code;
     }
 
-    private int TryPrepare(LaunchDiagnostics diagnostics, out GameContext context)
+    public int TryPrepare(LaunchDiagnostics diagnostics, out GameContext context)
     {
         context = null;
         try
@@ -113,7 +114,7 @@ internal sealed class DesktopLaunch
         ModLoader.IsDevelopment = Mods.Count != 0;
         ModLoader.SetPaths(runDir.Replace('\\', '/'), Path.Combine(runDir, "config").Replace('\\', '/'));
 
-        string loaderPath = Path.Combine(AppContext.BaseDirectory, "builtin", "Arc.Game.dll");
+        string loaderPath = Path.Combine(LoaderDir, "builtin", "Arc.Game.dll");
         if (!File.Exists(loaderPath))
         {
             diagnostics.Error("ARC004", "Missing " + loaderPath, "Restore the complete loader folder.");
@@ -139,6 +140,8 @@ internal sealed class DesktopLaunch
         List<ModEntry> builtIn = BuiltInMods.Create(ArcVersion.Value, build.GameVersion,
             Path.GetDirectoryName(loaderPath).Replace('\\', '/'), Path.GetFileName(loaderPath),
             File.ReadAllBytes(loaderPath));
+        if (BundledDir != null)
+            builtIn.AddRange(Discovery.ScanBundled(new DiskFiles(), BundledDir, scanErrors, true));
         LoadPlan plan = Planner.Plan(builtIn, found, Platform, scanErrors, Server, build.GameId,
             Mods.Count == 0 || !Check ? Discovery.ReadDisabled(new DiskFiles(), modsDir) : null);
         diagnostics.ReportPlan(plan, found, build.GameId);

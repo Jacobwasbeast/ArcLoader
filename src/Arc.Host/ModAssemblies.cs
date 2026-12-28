@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.Loader;
 using Arc.Loader;
 
 namespace Arc.Host;
@@ -23,9 +24,6 @@ internal sealed class ModAssemblies
         _provided.Add(absentSide);
         foreach (string file in Directory.EnumerateFiles(gameDir, "*.dll"))
             _provided.Add(Path.GetFileNameWithoutExtension(file));
-        if (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") is string platform)
-            foreach (string file in platform.Split(Path.PathSeparator))
-                _provided.Add(Path.GetFileNameWithoutExtension(file));
 
         foreach (ModEntry entry in mods)
         {
@@ -34,7 +32,7 @@ internal sealed class ModAssemblies
             string file = Path.Combine(entry.Folder, entry.Manifest.Assembly);
             ModAssembly mod = ModAssembly.Read(entry.Manifest.Id, file, entry.Assembly);
             string name = mod.Identity.Name;
-            if (_provided.Contains(name))
+            if (_provided.Contains(name) || IsRuntime(name))
                 throw new LoadException(mod + " uses a game or runtime assembly name. Change AssemblyName.");
             if (!_mods.TryAdd(name, mod))
                 throw new LoadException(mod + " and " + _mods[name] +
@@ -49,6 +47,19 @@ internal sealed class ModAssemblies
                 Resolve(assembly, pending);
     }
 
+    private static bool IsRuntime(string name)
+    {
+        try
+        {
+            AssemblyLoadContext.Default.LoadFromAssemblyName(new AssemblyName(name));
+            return true;
+        }
+        catch (Exception error) when (error is IOException or ArgumentException or BadImageFormatException)
+        {
+            return false;
+        }
+    }
+
     private void Resolve(ModAssembly assembly, Queue<ModAssembly> pending)
     {
         _native.Register(assembly);
@@ -56,7 +67,7 @@ internal sealed class ModAssemblies
         foreach (AssemblyName reference in assembly.References)
         {
             string name = reference.Name;
-            if (_provided.Contains(name))
+            if (_provided.Contains(name) || IsRuntime(name))
                 continue;
             if (string.IsNullOrEmpty(name) || name.AsSpan().IndexOfAny('/', '\\', ':') >= 0)
                 throw new LoadException(assembly + " has an invalid assembly reference " + name);

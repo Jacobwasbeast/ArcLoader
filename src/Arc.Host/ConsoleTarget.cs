@@ -143,7 +143,7 @@ internal static class ConsoleTarget
         if (bundledDir != null)
         {
             List<ModEntry> bundled = Discovery.ScanBundled(new DiskFiles(),
-                Path.GetFullPath(bundledDir).Replace('\\', '/'), scanErrors);
+                Path.GetFullPath(bundledDir).Replace('\\', '/'), scanErrors, false);
             builtIn.AddRange(bundled);
         }
 

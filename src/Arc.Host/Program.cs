@@ -39,14 +39,6 @@ public static class Program
             "       ArcLoader --bundled <game assembly with Arc inside> [--bundled-mods <folder>] [--mods <folder>] [--dump <file>]");
     }
 
-    private sealed class ConsoleSink : ILogSink
-    {
-        public void Write(string level, string source, string message)
-        {
-            Console.WriteLine("[" + level + "] [" + source + "] " + message);
-        }
-    }
-
     private static void WaitForDebugger()
     {
         Console.WriteLine("Attach a debugger to process " + Environment.ProcessId + " to continue.");
@@ -226,14 +218,14 @@ public static class Program
         }
 
         var diagnostics = new LaunchDiagnostics(report);
-        var launch = new DesktopLaunch
+        var launch = new GameLaunch
         {
             GameDir = gameDir,
             ModsDir = modsDir,
             Mods = mods,
             Server = server,
             Check = check,
-            Device = playedConsole,
+            Platform = playedConsole?.Id ?? "pc",
             Dump = dump,
             ProjectFolder = projectFolder,
             GameArgs = gameArgs

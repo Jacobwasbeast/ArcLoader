@@ -117,7 +117,7 @@ internal static class ProjectCheck
         if (api != null)
             inputs.Add(api);
         var diagnostics = new LaunchDiagnostics();
-        var launch = new DesktopLaunch
+        var launch = new GameLaunch
         {
             GameDir = game,
             Mods = inputs,

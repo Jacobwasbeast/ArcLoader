@@ -11,12 +11,13 @@ public static class Discovery
 
     public static List<ModEntry> Scan(IModFiles files, string modsDir, List<string> errors)
     {
-        return Scan(files, modsDir, errors, false);
+        return Scan(files, modsDir, errors, false, true);
     }
 
-    public static List<ModEntry> ScanBundled(IModFiles files, string bundledDir, List<string> errors)
+    public static List<ModEntry> ScanBundled(IModFiles files, string bundledDir, List<string> errors,
+        bool readAssemblies)
     {
-        return Scan(files, bundledDir, errors, true);
+        return Scan(files, bundledDir, errors, true, readAssemblies);
     }
 
     public static List<string> ReadDisabled(IModFiles files, string modsDir)
@@ -36,15 +37,16 @@ public static class Discovery
         return ids;
     }
 
-    private static List<ModEntry> Scan(IModFiles files, string modsDir, List<string> errors, bool bundled)
+    private static List<ModEntry> Scan(IModFiles files, string modsDir, List<string> errors, bool bundled,
+        bool readAssemblies)
     {
         List<ModEntry> found = new List<ModEntry>();
-        ReadFolder(files, modsDir, null, bundled, found, errors);
+        ReadFolder(files, modsDir, null, bundled, readAssemblies, found, errors);
         return found;
     }
 
     private static void ReadFolder(IModFiles files, string modsDir, ModEntry parent, bool bundled,
-        List<ModEntry> found, List<string> errors)
+        bool readAssemblies, List<ModEntry> found, List<string> errors)
     {
         if (!files.Exists(modsDir))
             return;
@@ -52,7 +54,7 @@ public static class Discovery
         dirs.Sort(string.CompareOrdinal);
         for (int i = 0; i < dirs.Count; ++i)
             if (files.Exists(dirs[i] + "/" + ManifestName))
-                ReadMod(files, dirs[i], parent, bundled, found, errors);
+                ReadMod(files, dirs[i], parent, bundled, readAssemblies, found, errors);
     }
 
     public static List<ModEntry> ReadMods(IModFiles files, List<string> directories, List<string> errors)
@@ -64,21 +66,21 @@ public static class Discovery
             if (!files.Exists(folder + "/" + ManifestName))
                 errors.Add("Missing manifest " + folder + "/" + ManifestName);
             else
-                ReadMod(files, folder, null, false, found, errors);
+                ReadMod(files, folder, null, false, true, found, errors);
         }
 
         return found;
     }
 
-    private static void ReadMod(IModFiles files, string dir, ModEntry parent, bool bundled, List<ModEntry> found,
-        List<string> errors)
+    private static void ReadMod(IModFiles files, string dir, ModEntry parent, bool bundled, bool readAssemblies,
+        List<ModEntry> found, List<string> errors)
     {
         string manifestPath = dir + "/" + ManifestName;
         try
         {
             Manifest m = Manifest.Parse(Encoding.UTF8.GetString(files.Read(manifestPath)), manifestPath);
             byte[] image = null;
-            if (m.Assembly != null && !bundled)
+            if (m.Assembly != null && readAssemblies)
             {
                 string asm = dir + "/" + m.Assembly;
                 if (!files.Exists(asm))
@@ -96,7 +98,7 @@ public static class Discovery
             };
             found.Add(mod);
             if (!bundled)
-                ReadFolder(files, dir + "/" + NestedFolder, mod, false, found, errors);
+                ReadFolder(files, dir + "/" + NestedFolder, mod, false, true, found, errors);
         }
         catch (LoadException ex)
         {

@@ -208,7 +208,7 @@ returned for mods, authors, dependencies and entrypoints are snapshots. Write me
 through `Log.Info`, `Log.Warn` and `Log.Error` with your mod ID as the source.
 
 ArcLoader 0.12 adds `ArcLoader.Instance.Platform`, which holds the same ID as the manifest's
-`platforms` list, such as `pc`, `wiiu` or `switch2`. `IsDevelopment` is true when the game was started
+`platforms` list: `pc`, `android`, `wiiu` or `switch2`. `IsDevelopment` is true when the game was started
 from a mod project.
 
 `Metadata.License` and `Metadata.Contact` return the manifest's `license` and `contact`
@@ -673,7 +673,7 @@ ARC001 identifies a call that always fails on the console. Keep the matching por
 - `recommends` warns when missing or incompatible. `suggests` warns only for an incompatible installed version.
 - `breaks` rejects a matching installed version. `conflicts` warns.
 - A range such as `>=0.2.0 <0.3.0` requires both conditions. Use an array of ranges or `||` for alternatives. Partial wildcards such as `1.2.*` match that series.
-- `environment` selects `*`, `client` or `server`. Use `platforms` to limit the supported platforms.
+- `environment` selects `*`, `client` or `server`. Use `platforms` to limit the supported platforms: `pc`, `android`, `wiiu` and `switch2`.
 - Give each assembly a unique file name and use stable mod IDs. Load executable mods only from sources you trust.
 
 ### Targeting a game version

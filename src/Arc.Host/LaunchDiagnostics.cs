@@ -28,6 +28,9 @@ internal sealed class LaunchDiagnostics
 
     public bool HasReport => _path != null;
 
+    public IReadOnlyList<string> Problems =>
+        _issues.Where(issue => issue.Severity == "error").Select(issue => issue.Message).ToList();
+
     public void RecordHooks(Arc.Metadata.Module game, WeaveResult result)
     {
         foreach (Injection hook in result.Injections)
@@ -84,8 +87,7 @@ internal sealed class LaunchDiagnostics
     private void Write(string severity, string code, string message, string remedy, string source = "ArcLoader")
     {
         Print(source + " : " + severity + " " + code + ": " + message.TrimEnd('.') + ". " + remedy);
-        if (_path != null)
-            _issues.Add(new LaunchDiagnostic(severity, code, source, message, remedy));
+        _issues.Add(new LaunchDiagnostic(severity, code, source, message, remedy));
     }
 
     public void Print(string line)

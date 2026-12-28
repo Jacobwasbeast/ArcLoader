@@ -97,7 +97,8 @@ public static unsafe class Prepare
         string arcDir = Path.GetDirectoryName(gamePath).Replace('\\', '/');
         List<ModEntry> builtIn = BuiltInMods.Create(ArcVersion.Value, BuildInfo.LCE_BUILD_VERSION, arcDir + "/builtin");
         List<string> scanErrors = new List<string>();
-        List<ModEntry> bundled = Discovery.ScanBundled(new DiskFiles(), arcDir + "/bundled", scanErrors);
+        List<ModEntry> bundled = Discovery.ScanBundled(new DiskFiles(), arcDir + "/bundled", scanErrors,
+            false);
         builtIn.AddRange(bundled);
         List<ModEntry> found = Discovery.Scan(new DiskFiles(), modsDir, scanErrors);
         LoadPlan plan = Planner.Plan(builtIn, found, Arg(ArgPlatform), scanErrors,
