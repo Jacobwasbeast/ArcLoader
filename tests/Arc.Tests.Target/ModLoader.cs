@@ -34,6 +34,11 @@ public static class ModLoader
         Calls.Add("details " + id + " " + contributors + " " + parent + " " + license + " " + contact.Replace('\t', ' ') + " " + custom);
     }
 
+    public static void SetOlderGame(string id, string version)
+    {
+        Calls.Add("older " + id + " " + version);
+    }
+
     public static void AddEntrypoint(string id, string key, object instance)
     {
         Calls.Add("entrypoint " + id + " " + key + " " + instance.GetType().Name);

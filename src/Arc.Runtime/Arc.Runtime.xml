@@ -93,6 +93,9 @@
     <member name="P:Arc.ModMetadata.Version">
       <summary>The version declared by the installed mod.</summary>
     </member>
+    <member name="P:Arc.ModMetadata.OlderGameVersion">
+      <summary>The Minecraft version this mod was made for, such as 1.16, when the running game has moved on to a newer one. Otherwise null.</summary>
+    </member>
     <member name="P:Arc.ModMetadata.Authors">
       <summary>Snapshot of the people credited by this mod.</summary>
     </member>

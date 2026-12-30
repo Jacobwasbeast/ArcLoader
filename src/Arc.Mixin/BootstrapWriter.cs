@@ -39,6 +39,7 @@ internal sealed class BootstrapWriter
         uint constructing = 0;
         uint setPlatform = 0;
         uint setDetails = 0;
+        uint setOlderGame = 0;
         for (uint row = loader.MethodStart; row < loader.MethodEnd; ++row)
         {
             string name = _game.MethodName(row);
@@ -61,6 +62,8 @@ internal sealed class BootstrapWriter
                 setPlatform = row;
             else if (name == "SetDetails" && count == 6)
                 setDetails = row;
+            else if (name == "SetOlderGame" && count == 2)
+                setOlderGame = row;
         }
 
         if (boot == 0 || bootEntrypoints == 0 || register == 0 || addEntrypoint == 0 || setPaths == 0)
@@ -102,6 +105,13 @@ internal sealed class BootstrapWriter
                 body.Code.Add(Text(e.Contact ?? ""));
                 body.Code.Add(Text(e.Custom ?? ""));
                 body.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, setDetails)));
+            }
+
+            if (setOlderGame != 0 && e.OlderGameVersion != null)
+            {
+                body.Code.Add(Text(e.Id));
+                body.Code.Add(Text(e.OlderGameVersion));
+                body.Code.Add(Instr.Tok(OpCodes.Call, Token.Make(TableId.MethodDef, setOlderGame)));
             }
 
             if (provide == 0 && e.Provides.Count != 0)

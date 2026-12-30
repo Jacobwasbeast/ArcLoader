@@ -21,4 +21,5 @@ public sealed class BootEntry
     public string Depends { get; init; }
     public List<KeyValuePair<string, string>> Entrypoints { get; init; } = new List<KeyValuePair<string, string>>();
     public Image Assembly { get; init; }
+    public string OlderGameVersion { get; init; }
 }

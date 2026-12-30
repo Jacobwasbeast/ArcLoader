@@ -243,6 +243,8 @@ internal sealed class GameLaunch
                 ModDependency.Encode(m.Depends));
             ModLoader.SetDetails(m.Id, Person.Encode(m.Contributors), e.Parent?.Manifest.Id, m.License, m.ContactText(),
                 m.Custom);
+            if (e.OlderGameVersion != null)
+                ModLoader.SetOlderGame(m.Id, e.OlderGameVersion);
             for (int p = 0; p < m.Provides.Count; ++p)
                 ModLoader.Provide(m.Id, m.Provides[p]);
         }

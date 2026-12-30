@@ -8,6 +8,7 @@ public sealed class ModEntry
     public bool BuiltIn { get; init; }
     public ModEntry Parent { get; init; }
     public int Order { get; internal set; }
+    public string OlderGameVersion { get; internal set; }
     public string Label => Manifest.Name + " " + Manifest.Version;
 
     internal ModEntry WithAssembly(byte[] assembly)
@@ -19,7 +20,8 @@ public sealed class ModEntry
             Assembly = assembly,
             BuiltIn = BuiltIn,
             Parent = Parent,
-            Order = Order
+            Order = Order,
+            OlderGameVersion = OlderGameVersion
         };
     }
 }

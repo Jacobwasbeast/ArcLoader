@@ -40,7 +40,7 @@ Save this as `arc.mod.json` next to the project.
   "version": "1.0.0",
   "assembly": "Example.dll",
   "entrypoints": { "main": ["Example.ExampleMod"] },
-  "depends": { "consolesforever": ">=0.1.0", "arcloader": ">=0.15.0", "arc-api": ">=0.62.0" }
+  "depends": { "consolesforever": ">=1.16.0", "arcloader": ">=1.16.0", "arc-api": ">=0.74.0" }
 }
 ```
 
@@ -679,11 +679,18 @@ ARC001 identifies a call that always fails on the console. Keep the matching por
 ### Targeting a game version
 
 The game has the ID `consolesforever`, so a mod asks for a version as it does for another mod.
-The title screen shows the version you are running.
+The title screen shows the version you are running. It starts with the Minecraft version the game follows
+and ends with a count of our stable builds, so 1.16.4 is the fourth update of the 1.16 game.
 
 ```json
-"depends": { "consolesforever": ">=0.1.0 <0.2.0" }
+"depends": { "consolesforever": ">=1.16.0 <1.17.0" }
 ```
+
+An upper limit such as `<1.17.0` stops the mod from loading on a newer game. Without one, the mod still loads after the
+game moves to a newer Minecraft version, and the player is told that it was made for the older one and may not work as
+expected. Rebuild the mod with the newer game to clear that message. ArcLoader reads the version from the
+`ConsolesForever` references in your DLL, or from the lowest version in `depends` for a mod without one. In code, use
+`ModMetadata.OlderGameVersion`.
 
 `breaks` and `conflicts` accept it too. In code, read it with
 `ArcLoader.Instance.GetModContainer("consolesforever").Metadata.Version`.

@@ -27,6 +27,7 @@ public sealed class ModMetadata
     public string Name { get; }
     public string Description { get; }
     public string IconPath { get; }
+    public string OlderGameVersion { get; internal set; }
     public string License { get; private set; } = "";
     public string CustomJson { get; private set; } = "{}";
     public List<Person> Authors => _authors.GetRange(0, _authors.Count);

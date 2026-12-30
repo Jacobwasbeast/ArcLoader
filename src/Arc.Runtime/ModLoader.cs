@@ -71,6 +71,11 @@ internal static class ModLoader
         mod.Metadata.SetDetails(Person.Decode(contributors), license, contact, custom);
     }
 
+    public static void SetOlderGame(string id, string version)
+    {
+        Find(id).Metadata.OlderGameVersion = version;
+    }
+
     public static void ConstructingEntrypoint(string id, string key, string typeName)
     {
         ModContainer mod = Find(id);

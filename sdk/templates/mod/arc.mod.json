@@ -6,5 +6,5 @@
   "version": "1.0.0",
   "assembly": "ArcStarter.dll",
   "entrypoints": { "main": ["ArcStarter.Mod"] },
-  "depends": { "consolesforever": ">=0.1.0", "arcloader": ">=0.15.0", "arc-api": ">=0.62.0" }
+  "depends": { "consolesforever": ">=1.16.0", "arcloader": ">=1.16.0", "arc-api": ">=0.74.0" }
 }

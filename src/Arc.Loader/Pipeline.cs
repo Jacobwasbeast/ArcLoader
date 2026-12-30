@@ -232,6 +232,7 @@ public static class Pipeline
                 Depends = ModDependency.Encode(e.Manifest.Depends),
                 Entrypoints = e.Manifest.Entrypoints,
                 Assembly = image,
+                OlderGameVersion = e.OlderGameVersion,
             });
         }
 

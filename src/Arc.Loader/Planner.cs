@@ -54,7 +54,24 @@ public static class Planner
             Visit(ids[i], byId, state, plan, new List<string>());
         for (int i = 0; i < plan.Mods.Count; ++i)
             plan.Mods[i].Order = i;
+        if (byId.TryGetValue(BuiltInMods.GameId, out ModEntry game))
+            MarkOlderMods(plan, GameLine.Of(game.Manifest.Version));
         return plan;
+    }
+
+    private static void MarkOlderMods(LoadPlan plan, string running)
+    {
+        if (running == GameLine.First)
+            return;
+        foreach (ModEntry mod in plan.Mods)
+        {
+            string made = mod.BuiltIn ? null : GameLine.MadeFor(mod);
+            if (!GameLine.IsOlder(made, running))
+                continue;
+            mod.OlderGameVersion = made;
+            plan.Warnings.Add(mod.Manifest.Id + " " + mod.Manifest.Version + " was made for Consoles Forever " + made +
+                              " and may not work as expected in " + running);
+        }
     }
 
     private static void CheckDependency(string owner, ModDependency dependency, ModSelection selection,
