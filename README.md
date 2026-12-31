@@ -600,7 +600,7 @@ the total falls outside its limits.
 
 For separate installations, set `ArcGameDir` to the game directory, `ArcHostDir` to the loader directory and `ArcApiPath` to the installed API mod directory. Set `ArcUseApi` to `false` for a loader-only mod. Put overrides above the import. Add each extra mod folder with `<ArcModDependency Include="path/to/mod/output" />` in an item group, along with the normal C# project or assembly reference.
 
-Build the loader from source with `dotnet build src/Arc.Host -c Release -p:ArcGameDir=PATH`. The SDK is in the host output. Build the native checker with CMake, a C++17 compiler and zlib.
+Build the loader from source with `dotnet build src/Arc.Host -c Release -p:ArcGameDir=PATH`. The SDK is in the host output. Build the native checker once with CMake, a C++17 compiler and zlib. Later loader builds update it.
 
 ```sh
 cmake -S wiiu/host -B out/host -DCMAKE_BUILD_TYPE=Release

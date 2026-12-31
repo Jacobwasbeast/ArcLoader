@@ -28,4 +28,17 @@
       <ContentWithTargetPath Include="@(ArcGameAssembly)" TargetPath="builtin/Arc.Game.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
+  <PropertyGroup>
+    <ModCheckerName>c1host</ModCheckerName>
+    <ModCheckerName Condition="$([MSBuild]::IsOSPlatform('Windows'))">c1host.exe</ModCheckerName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ModCheckerInput Include="../../wiiu/c1/*;../../wiiu/host/CMakeLists.txt;../../wiiu/host/*.cpp;../../wiiu/host/*.h" />
+  </ItemGroup>
+  <Target Name="ArcUpdateModChecker" AfterTargets="Build" Condition="Exists('$(OutDir)$(ModCheckerName)')" Inputs="@(ModCheckerInput)" Outputs="$(OutDir)$(ModCheckerName)">
+    <Exec Command="cmake -S ../../wiiu/host -B &quot;$(BaseIntermediateOutputPath)c1host&quot; -DCMAKE_BUILD_TYPE=Release" StandardOutputImportance="low" />
+    <Exec Command="cmake --build &quot;$(BaseIntermediateOutputPath)c1host&quot; --config Release --parallel 4" StandardOutputImportance="low" />
+    <Exec Command="cmake --install &quot;$(BaseIntermediateOutputPath)c1host&quot; --config Release --prefix &quot;$(OutDir).&quot;" StandardOutputImportance="low" />
+    <Touch Files="$(OutDir)$(ModCheckerName)" />
+  </Target>
 </Project>
