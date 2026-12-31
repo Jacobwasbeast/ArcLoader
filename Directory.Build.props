@@ -8,6 +8,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <ArcGameDir Condition="'$(ArcGameDir)' == ''">$(MSBuildThisFileDirectory)..\ConsolesForever\src\ConsolesForever.Client\bin\Release\net10.0</ArcGameDir>
+    <ArcGameRepository>$(MSBuildThisFileDirectory)..\ConsolesForever\</ArcGameRepository>
+    <ArcGameDir Condition="'$(ArcGameDir)' == ''">$(ArcGameRepository)src\ConsolesForever.Client\bin\Release\net10.0</ArcGameDir>
   </PropertyGroup>
 </Project>
