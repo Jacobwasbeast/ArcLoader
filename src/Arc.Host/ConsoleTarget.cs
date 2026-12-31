@@ -80,7 +80,7 @@ internal static class ConsoleTarget
             int result = Weave(game.Device, game.Assembly, game.Bundled, null, image, mods, diagnostics);
             if (result != 0)
                 return result;
-            ProcessStartInfo start = new ProcessStartInfo(Path.GetFullPath(compiler)) { UseShellExecute = false };
+            ProcessStartInfo start = new ProcessStartInfo(Runnable(compiler, work)) { UseShellExecute = false };
             start.ArgumentList.Add("--check");
             start.ArgumentList.Add(game.Folder);
             start.ArgumentList.Add(game.Program);
@@ -93,6 +93,16 @@ internal static class ConsoleTarget
         {
             work.Delete(true);
         }
+    }
+
+    private static string Runnable(string compiler, DirectoryInfo work)
+    {
+        if (OperatingSystem.IsWindows() || File.GetUnixFileMode(compiler).HasFlag(UnixFileMode.UserExecute))
+            return Path.GetFullPath(compiler);
+        string copy = Path.Combine(work.FullName, Path.GetFileName(compiler));
+        File.Copy(compiler, copy);
+        File.SetUnixFileMode(copy, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        return copy;
     }
 
     private static void CheckHookSupport(ConsoleDevice device, WeaveResult woven, string loaderVersion)
