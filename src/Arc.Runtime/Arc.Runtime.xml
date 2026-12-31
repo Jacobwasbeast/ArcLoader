@@ -315,5 +315,32 @@
     <member name="P:Arc.ModifyConstantAttribute.To">
       <summary>Match only before the next call to this Type::method.</summary>
     </member>
+    <member name="T:Arc.At">
+      <summary>Where in a method a hook runs.</summary>
+    </member>
+    <member name="T:Arc.DependencyKind">
+      <summary>How a mod depends on another: needs, recommends, suggests, conflicts or breaks.</summary>
+    </member>
+    <member name="T:Arc.EnvType">
+      <summary>Client or dedicated server.</summary>
+    </member>
+    <member name="T:Arc.Log">
+      <summary>Write to the game's log under your mod's name.</summary>
+    </member>
+    <member name="T:Arc.ModDependency">
+      <summary>Another mod named in a manifest, and the versions that fit.</summary>
+    </member>
+    <member name="T:Arc.ModMetadata">
+      <summary>What a mod's manifest says: its name, version, authors, license and more.</summary>
+    </member>
+    <member name="T:Arc.OverwriteAttribute">
+      <summary>Replace a whole method of the game.</summary>
+    </member>
+    <member name="T:Arc.Person">
+      <summary>An author or contributor from a manifest.</summary>
+    </member>
+    <member name="T:Arc.Version">
+      <summary>A version that can be compared or matched with a range.</summary>
+    </member>
   </members>
 </doc>
