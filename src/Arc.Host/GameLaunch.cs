@@ -25,6 +25,7 @@ internal sealed class GameLaunch
     public string Dump { get; init; }
     public string ProjectFolder { get; init; }
     public List<string> GameArgs { get; init; }
+    public Action<string, int, int> Progress { get; init; }
 
     private static Type EntrypointType(string key)
     {
@@ -121,6 +122,7 @@ internal sealed class GameLaunch
             return 2;
         }
 
+        Progress?.Invoke("scan", 0, 1);
         List<string> scanErrors = new List<string>();
         List<ModEntry> found = Discovery.ReadMods(new DiskFiles(), Mods, scanErrors);
         if (Mods.Count == 0 || !Check)
@@ -155,6 +157,7 @@ internal sealed class GameLaunch
             return 3;
         }
 
+        Progress?.Invoke("scan", 1, 1);
         ModAssemblies assemblies;
         WeaveSetResult woven;
         DateTime started;
@@ -162,8 +165,15 @@ internal sealed class GameLaunch
         {
             assemblies = new ModAssemblies(gameDir, plan.Mods, AbsentAssembly);
             started = DateTime.UtcNow;
+            Progress?.Invoke("weave", 0, games.Length);
+            int finished = 0;
             woven = Pipeline.WeaveSet(names, games, plan, new[] { AbsentAssembly }, assemblies.Libraries(),
-                diagnostics.HasReport ? diagnostics.RecordHooks : null);
+                (game, result) =>
+                {
+                    if (diagnostics.HasReport)
+                        diagnostics.RecordHooks(game, result);
+                    Progress?.Invoke("weave", ++finished, games.Length);
+                });
         }
         catch (LoadException error)
         {
@@ -179,6 +189,7 @@ internal sealed class GameLaunch
         }
 
         double ms = (DateTime.UtcNow - started).TotalMilliseconds;
+        Progress?.Invoke("load", 0, 1);
         context = CreateContext(gameDir, woven);
         assemblies.Register(context);
         if (!assemblies.CheckGame(context, names, diagnostics))
@@ -199,9 +210,12 @@ internal sealed class GameLaunch
         if (!Check)
             CrashSection.Add(context, plan, assemblies, woven.Injections);
         int code = RegisterMods(plan, assemblies, context, diagnostics, references);
-        if (code == 0 && ProjectFolder != null && Mods.Count != 0)
+        if (code != 0)
+            return code;
+        if (ProjectFolder != null && Mods.Count != 0)
             WatchProject(found[0].Manifest, assemblies, context);
-        return code;
+        Progress?.Invoke("load", 1, 1);
+        return 0;
     }
 
     private void WatchProject(Manifest project, ModAssemblies assemblies, GameContext context)

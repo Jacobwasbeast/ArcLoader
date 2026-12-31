@@ -39,6 +39,11 @@ public static class Program
             "       ArcLoader --bundled <game assembly with Arc inside> [--bundled-mods <folder>] [--mods <folder>] [--dump <file>]");
     }
 
+    private static void PrintProgress(string stage, int done, int total)
+    {
+        Console.WriteLine("@progress " + stage + " " + done + " " + total);
+    }
+
     private static void WaitForDebugger()
     {
         Console.WriteLine("Attach a debugger to process " + Environment.ProcessId + " to continue.");
@@ -228,7 +233,8 @@ public static class Program
             Platform = playedConsole?.Id ?? "pc",
             Dump = dump,
             ProjectFolder = projectFolder,
-            GameArgs = gameArgs
+            GameArgs = gameArgs,
+            Progress = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ARC_PROGRESS")) ? null : PrintProgress
         };
         return diagnostics.Finish(launch.Run(diagnostics), server);
     }

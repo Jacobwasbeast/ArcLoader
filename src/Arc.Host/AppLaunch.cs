@@ -26,7 +26,7 @@ public sealed class AppLaunch
     }
 
     public static AppLaunch Prepare(string platform, string filesDir, string modsDir,
-        out IReadOnlyList<string> problems)
+        out IReadOnlyList<string> problems, Action<string, int, int> progress = null)
     {
         ModLoader.SetLog(new ConsoleSink());
         var diagnostics = new LaunchDiagnostics();
@@ -36,7 +36,8 @@ public sealed class AppLaunch
             LoaderDir = filesDir,
             BundledDir = Path.Combine(filesDir, "bundled"),
             ModsDir = modsDir,
-            Platform = platform
+            Platform = platform,
+            Progress = progress
         };
         int code = launch.TryPrepare(diagnostics, out GameContext context);
         problems = diagnostics.Problems;

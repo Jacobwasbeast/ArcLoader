@@ -259,6 +259,10 @@ launches, set this environment variable to a stable ID of up to 64 lowercase
 letters, digits, underscores or dashes. The default is the shared config folder.
 Dedicated servers use the config folder under their working directory.
 
+A launcher can set `ARC_PROGRESS=1` to follow the start. ArcLoader then prints lines such
+as `@progress weave 2 4`: the step, how much of it is done and the total. The steps are
+`scan`, `weave` and `load`.
+
 ## Finding out what went wrong
 
 Mod messages are saved in the game's `logs/latest.log` under the mod ID. When ArcLoader stops
