@@ -69,7 +69,7 @@
     <ItemGroup>
       <_ArcPackage Include="@(RuntimeCopyLocalItems)" Condition="'%(Extension)' == '.dll'" />
     </ItemGroup>
-    <Warning Code="ARC038" Condition="'@(NativeCopyLocalItems)' != ''" Text="A package used by $(MSBuildProjectName) has native code: @(NativeCopyLocalItems->'%(Filename)%(Extension)', ', '). Only its .NET code is included. See Libraries from NuGet in the ArcLoader README." />
+    <Warning Code="ARC038" Condition="'@(NativeCopyLocalItems)' != ''" Text="A package used by $(MSBuildProjectName) has native code: @(NativeCopyLocalItems->'%(Filename)%(Extension)', ', '). Only its .NET code is included. See https://github.com/Jacobwasbeast/ArcLoaderAPI/wiki/Releasing-a-Mod#libraries-from-nuget" />
   </Target>
 
   <Target Name="ArcIncludeMods" AfterTargets="Build" DependsOnTargets="ArcFindPackages" Condition="'$(DesignTimeBuild)' != 'true'">

@@ -10,7 +10,7 @@ internal static class TestedCalls
 {
     private const string FileName = "tested-calls.txt";
     private const string Code = "ARC037";
-    private const string Advice = "See Console compatibility in the ArcLoader README.";
+    private const string Advice = "See https://github.com/Jacobwasbeast/ArcLoaderAPI/wiki/What-Consoles-Support";
     private const int NamedCalls = 5;
 
     private static readonly Lazy<HashSet<string>> s_tested = new Lazy<HashSet<string>>(() =>
