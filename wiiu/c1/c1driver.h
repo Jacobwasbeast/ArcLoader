@@ -37,6 +37,8 @@ struct C1Input
     void* listingContext;
     void* writeContext;
     c1::Diagnostics* diagnostics;
+    void (*progress)(void* ctx, uint32_t done, uint32_t total, int32_t mod);
+    void* progressContext;
 };
 
 struct C1Output

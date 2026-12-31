@@ -1372,6 +1372,14 @@ static void skipMethod(Compiler& c, Method* m)
     compileUnavailable(c, m);
 }
 
+static void reportProgress(const C1Input& in, const Compiler& c, uint32_t done)
+{
+    const uint32_t kMethodsPerReport = 16;
+    if (!in.progress || (done % kMethodsPerReport && done != c.queue.count))
+        return;
+    in.progress(in.progressContext, done, c.queue.count, modIndex(c.queue[done - 1]->owner->asmb));
+}
+
 static int run(const C1Input& in, C1Output& out)
 {
     uint64_t t0 = in.ticks();
@@ -1504,6 +1512,7 @@ static int run(const C1Input& in, C1Output& out)
             if (!tryCompile(*c, sCompiling))
                 skipMethod(*c, sCompiling);
             clearScratch();
+            reportProgress(in, *c, done);
         }
         sCompiling = 0;
         finishTypes(*c);
