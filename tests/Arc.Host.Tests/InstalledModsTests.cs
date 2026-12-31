@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using Arc.Loader;
 
 namespace Arc.Host.Tests;
@@ -73,6 +74,23 @@ public sealed class InstalledModsTests : IDisposable
         Assert.Throws<LoadException>(() => mods.Add(picture));
         Assert.Equal("1.0.0", Assert.Single(mods.Read(new List<string>())).Manifest.Version);
         Assert.Single(Directory.GetFileSystemEntries(Mods));
+    }
+
+    [Fact]
+    public void PackagesLeftInTheFolderAreAdded()
+    {
+        Write("mods", "slots", "1.0.0");
+        Assert.Equal(0, Program.Main(new[] { "--package", Write("build", "slots", "1.1.0"), Mods }));
+        Write(Path.Combine("mods", "tools-1.0.0"), "tools", "1.0.0");
+        string broken = Path.Combine(Mods, "Broken.ZIP");
+        File.WriteAllBytes(broken, new byte[100]);
+        ModsFolder mods = new ModsFolder(Mods);
+        List<string> errors = new List<string>();
+        mods.AddPackages(errors);
+        Assert.Contains("Broken.ZIP", Assert.Single(errors));
+        Assert.Equal(broken, Assert.Single(Directory.GetFiles(Mods)));
+        IEnumerable<string> found = mods.Read(errors).Select(mod => mod.Label);
+        Assert.Equal(new[] { "slots 1.1.0", "tools 1.0.0" }, found);
     }
 
     [Fact]

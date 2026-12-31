@@ -48,13 +48,38 @@ public static class Discovery
     private static void ReadFolder(IModFiles files, string modsDir, ModEntry parent, bool bundled,
         bool readAssemblies, List<ModEntry> found, List<string> errors)
     {
-        if (!files.Exists(modsDir))
-            return;
-        List<string> dirs = files.Directories(modsDir);
-        dirs.Sort(string.CompareOrdinal);
-        for (int i = 0; i < dirs.Count; ++i)
-            if (files.Exists(dirs[i] + "/" + ManifestName))
-                ReadMod(files, dirs[i], parent, bundled, readAssemblies, found, errors);
+        List<string> folders = ModFolders(files, modsDir);
+        for (int i = 0; i < folders.Count; ++i)
+            ReadMod(files, folders[i], parent, bundled, readAssemblies, found, errors);
+    }
+
+    public static List<string> ModFolders(IModFiles files, string modsDir)
+    {
+        List<string> folders = new List<string>();
+        List<string> outer = VisibleFolders(files, modsDir);
+        for (int i = 0; i < outer.Count; ++i)
+        {
+            if (files.Exists(outer[i] + "/" + ManifestName))
+            {
+                folders.Add(outer[i]);
+                continue;
+            }
+
+            List<string> inner = VisibleFolders(files, outer[i]);
+            for (int j = 0; j < inner.Count; ++j)
+                if (files.Exists(inner[j] + "/" + ManifestName))
+                    folders.Add(inner[j]);
+        }
+
+        return folders;
+    }
+
+    private static List<string> VisibleFolders(IModFiles files, string path)
+    {
+        List<string> folders = files.Exists(path) ? files.Directories(path) : new List<string>();
+        folders.RemoveAll(folder => folder[folder.LastIndexOf('/') + 1] == '.');
+        folders.Sort(string.CompareOrdinal);
+        return folders;
     }
 
     public static List<ModEntry> ReadMods(IModFiles files, List<string> directories, List<string> errors)

@@ -126,7 +126,11 @@ internal sealed class GameLaunch
         List<string> scanErrors = new List<string>();
         List<ModEntry> found = Discovery.ReadMods(new DiskFiles(), Mods, scanErrors);
         if (Mods.Count == 0 || !Check)
+        {
+            new ModsFolder(modsDir).AddPackages(scanErrors);
             found.AddRange(Discovery.Scan(new DiskFiles(), modsDir, scanErrors));
+        }
+
         TargetBuild build;
         try
         {

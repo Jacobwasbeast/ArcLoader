@@ -10,7 +10,8 @@ and run on PC, Android, Wii U and Switch 2. It comes with the game, together wit
 ## Playing with mods
 
 On PC, choose the ArcLoader installation in the launcher. **Open Mods Folder** under Installations opens its mods folder.
-Put each mod in its own folder there. On Android, Wii U and Switch 2, choose With Mods before the game starts.
+Put a mod's `.zip` file there: it is unpacked the next time you play. On Android, Wii U and Switch 2, choose With Mods
+before the game starts.
 
 ## Building it
 

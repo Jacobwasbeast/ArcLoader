@@ -9,12 +9,28 @@ namespace Arc.Host;
 public sealed class ModsFolder
 {
     private const string Incoming = ".incoming";
+    private const string PackagePattern = "*.zip";
     private readonly string _root;
     private readonly DiskFiles _files = new DiskFiles();
 
     public ModsFolder(string path)
     {
         _root = Path.GetFullPath(path).Replace('\\', '/').TrimEnd('/');
+    }
+
+    public static bool HasMods(string path)
+    {
+        return Directory.Exists(path) && (Discovery.ModFolders(new DiskFiles(), path).Count != 0 ||
+                                          Packages(path).Count != 0);
+    }
+
+    private static List<string> Packages(string path)
+    {
+        List<string> packages = new List<string>(Directory.GetFiles(path, PackagePattern,
+            new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive }));
+        packages.RemoveAll(file => Path.GetFileName(file).StartsWith('.'));
+        packages.Sort(StringComparer.Ordinal);
+        return packages;
     }
 
     public List<ModEntry> Read(List<string> errors)
@@ -47,6 +63,27 @@ public sealed class ModsFolder
         SetEnabled(mod.Manifest.Id, true);
     }
 
+    public void AddPackages(List<string> errors)
+    {
+        if (!Directory.Exists(_root))
+            return;
+        foreach (string path in Packages(_root))
+        {
+            try
+            {
+                using (FileStream package = File.OpenRead(path))
+                    foreach (ModEntry mod in Add(package))
+                        Log.Info("arcloader", "added " + mod.Label + " from " + Path.GetFileName(path));
+                File.Delete(path);
+            }
+            catch (Exception error) when (error is LoadException or IOException or UnauthorizedAccessException)
+            {
+                errors.Add("Could not add " + Path.GetFileName(path) + ". " + error.Message +
+                           " Remove it from the mods folder to start the game.");
+            }
+        }
+    }
+
     public List<ModEntry> Add(Stream package)
     {
         string incoming = _root + "/" + Incoming;
@@ -63,7 +100,7 @@ public sealed class ModsFolder
         }
         catch (InvalidDataException)
         {
-            throw new LoadException("This file is not a mod. Choose the mod's .zip file.");
+            throw new LoadException("This .zip file is damaged or is not a mod.");
         }
         finally
         {

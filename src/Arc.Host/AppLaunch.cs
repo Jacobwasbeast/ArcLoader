@@ -15,16 +15,6 @@ public sealed class AppLaunch
         _context = context;
     }
 
-    public static bool HasMods(string modsDir)
-    {
-        if (!Directory.Exists(modsDir))
-            return false;
-        foreach (string folder in Directory.EnumerateDirectories(modsDir))
-            if (File.Exists(Path.Combine(folder, Discovery.ManifestName)))
-                return true;
-        return false;
-    }
-
     public static AppLaunch Prepare(string platform, string filesDir, string modsDir,
         out IReadOnlyList<string> problems, Action<string, int, int> progress = null)
     {
