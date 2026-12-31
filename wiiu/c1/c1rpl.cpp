@@ -48,6 +48,7 @@ struct Rpl
     uint32_t textSymbol;
     uint32_t dataSymbol;
     uint32_t dataSymbolAddr;
+    uint32_t importSymbols;
     uint32_t codeEnd;
     uint32_t dataEnd;
     uint32_t textSize;
@@ -60,6 +61,8 @@ const uint32_t kShtNull = 0, kShtProgbits = 1, kShtSymtab = 2, kShtRela = 4, kSh
 const uint32_t kShtRplExports = 0x80000001u, kShtRplImports = 0x80000002u, kShtRplCrcs = 0x80000003u, kShtRplFileinfo = 0x80000004u;
 const uint32_t kShfWrite = 1, kShfAlloc = 2, kShfExec = 4, kShfZlib = 0x08000000u;
 const uint32_t kCodeBase = 0x02000000u, kDataBase = 0x10000000u, kLoadBase = 0xC0000000u;
+const uint32_t kBranchRange = 0x02000000u;
+const uint32_t kImportStub[] = {0x3D600000u, 0x396B0000u, 0x7D6903A6u, 0x4E800420u};
 
 uint32_t crcTable[256];
 bool crcReady;
@@ -89,6 +92,13 @@ uint32_t alignUp(uint32_t v, uint32_t a)
 }
 
 uint8_t* rplSectionData(Rpl& r, uint32_t index);
+
+bool isImport(Rpl& r, uint32_t symbol)
+{
+    const uint8_t* e = rplSectionData(r, r.symtab) + symbol * 16;
+    uint32_t section = ((uint32_t)e[14] << 8) | e[15];
+    return section < r.sections.count && r.sections[section].type == kShtRplImports;
+}
 
 void rplParse(Rpl& r, const uint8_t* file, uint32_t size, InflateFn inflate)
 {
@@ -167,6 +177,7 @@ void rplParse(Rpl& r, const uint8_t* file, uint32_t size, InflateFn inflate)
     for (uint32_t i = 0; i < count; ++i)
     {
         const uint8_t* e = sym + i * 16;
+        r.importSymbols += isImport(r, i);
         uint32_t info = e[12];
         uint32_t shndx = ((uint32_t)e[14] << 8) | e[15];
         if ((info & 0xF) != 3)
@@ -244,12 +255,17 @@ bool rplWordAt(Rpl& r, uint32_t addr, uint32_t* value)
     return true;
 }
 
-uint32_t rplArcTextBase(const Rpl& r)
+uint32_t rplStubBase(const Rpl& r)
 {
     uint32_t end = kCodeBase + r.textSize;
     if (r.codeEnd > end)
         end = r.codeEnd;
     return alignUp(end, 64);
+}
+
+uint32_t rplArcTextBase(const Rpl& r)
+{
+    return rplStubBase(r) + alignUp(r.importSymbols * sizeof(kImportStub), 64);
 }
 
 uint32_t rplArcDataBase(const Rpl& r)
@@ -418,6 +434,82 @@ uint32_t existingName(Rpl& r, const char* name)
     fail("game.rpl's section name table lacks", name);
 }
 
+uint32_t addSection(Rpl& r, const char* name, uint32_t type, uint32_t flags, uint32_t addr, uint32_t align, const uint8_t* data,
+                    uint32_t size)
+{
+    RplSection s{};
+    s.name = existingName(r, name);
+    s.type = type;
+    s.flags = flags;
+    s.addr = addr;
+    s.align = align;
+    s.data = (uint8_t*)data;
+    s.dataSize = size;
+    s.size = size;
+    s.loaded = true;
+    s.dirty = true;
+    r.sections.push(s);
+    return r.sections.count - 1;
+}
+
+void addRelocs(Rpl& r, const char* name, uint32_t target, const Vec<RplReloc>& relocs)
+{
+    uint32_t size = relocs.count * 12;
+    uint8_t* data = allocArray<uint8_t>(size + 4);
+    for (uint32_t i = 0; i < relocs.count; ++i)
+    {
+        putBe32(data + i * 12, relocs[i].offset);
+        putBe32(data + i * 12 + 4, relocs[i].info);
+        putBe32(data + i * 12 + 8, (uint32_t)relocs[i].addend);
+    }
+    uint32_t index = addSection(r, name, kShtRela, 0, 0, 4, data, size);
+    r.sections[index].link = r.symtab;
+    r.sections[index].info = target;
+    r.sections[index].entsize = 12;
+}
+
+void addImportStubs(Rpl& r)
+{
+    uint32_t base = rplStubBase(r);
+    uint32_t* stubOf = allocArray<uint32_t>(r.sections[r.symtab].dataSize / 16);
+    zeroBytes(stubOf, r.sections[r.symtab].dataSize / 4);
+    Vec<RplReloc> relocs;
+    for (uint32_t i = 0; i < r.sections.count; ++i)
+    {
+        RplSection& s = r.sections[i];
+        if (s.type != kShtRela || !(r.sections[s.info].flags & kShfExec))
+            continue;
+        uint8_t* d = rplSectionData(r, i);
+        for (uint32_t at = 0; at + 12 <= s.dataSize; at += 12)
+        {
+            uint32_t from = be32(d + at);
+            uint32_t symbol = be32(d + at + 4) >> 8;
+            if ((be32(d + at + 4) & 0xFF) != kRelRel24 || !isImport(r, symbol))
+                continue;
+            if (!stubOf[symbol])
+            {
+                uint32_t stub = base + relocs.count / 2 * sizeof(kImportStub);
+                stubOf[symbol] = stub;
+                relocs.push(RplReloc{stub + 2, (symbol << 8) | kRelHa, 0});
+                relocs.push(RplReloc{stub + 6, (symbol << 8) | kRelLo, 0});
+            }
+            if (be32(d + at + 8) || stubOf[symbol] - from >= kBranchRange)
+                fail("game.rpl has a system call out of branch range");
+            RplReloc call = makeReloc(r, from, kRelRel24, stubOf[symbol]);
+            putBe32(d + at + 4, call.info);
+            putBe32(d + at + 8, (uint32_t)call.addend);
+            s.dirty = true;
+        }
+    }
+    if (!relocs.count)
+        return;
+    uint32_t size = relocs.count / 2 * sizeof(kImportStub);
+    uint8_t* code = allocArray<uint8_t>(size + 4);
+    for (uint32_t at = 0; at < size; at += 4)
+        putBe32(code + at, kImportStub[at / 4 % 4]);
+    addRelocs(r, ".rela.text", addSection(r, ".text", kShtProgbits, kShfAlloc | kShfExec, base, 32, code, size), relocs);
+}
+
 uint32_t rplWrite(Rpl& r, uint32_t textBase, uint32_t dataBase, const ImageEdit& e, WriteFn write, void* ctx)
 {
     Vec<RelaEdit*> edits;
@@ -457,64 +549,25 @@ uint32_t rplWrite(Rpl& r, uint32_t textBase, uint32_t dataBase, const ImageEdit&
     uint32_t fiSize = fileinfo.dataSize;
     r.sections.count = oldCount - 2;
 
-    uint32_t textIndex = r.sections.count;
-    RplSection t{};
-    t.name = existingName(r, ".text");
-    t.type = kShtProgbits;
-    t.flags = kShfAlloc | kShfExec;
-    t.addr = textBase;
-    t.align = 32;
-    t.data = (uint8_t*)e.text;
-    t.dataSize = e.textSize;
-    t.size = e.textSize;
-    t.loaded = true;
-    t.dirty = true;
-    r.sections.push(t);
-
-    uint32_t dataIndex = r.sections.count;
-    RplSection dsec{};
-    dsec.name = existingName(r, ".data");
-    dsec.type = kShtProgbits;
-    dsec.flags = kShfAlloc | kShfWrite;
-    dsec.addr = dataBase;
-    dsec.align = 64;
-    dsec.data = (uint8_t*)e.data;
-    dsec.dataSize = e.dataSize ? e.dataSize : 4;
-    if (!e.dataSize)
-        dsec.data = allocArray<uint8_t>(4);
-    dsec.size = dsec.dataSize;
-    dsec.loaded = true;
-    dsec.dirty = true;
-    r.sections.push(dsec);
-
+    uint32_t textIndex = addSection(r, ".text", kShtProgbits, kShfAlloc | kShfExec, textBase, 32, e.text, e.textSize);
+    uint32_t dataBytes = e.dataSize ? e.dataSize : 4;
+    uint32_t dataIndex = addSection(r, ".data", kShtProgbits, kShfAlloc | kShfWrite, dataBase, 64,
+                                    e.dataSize ? e.data : allocArray<uint8_t>(4), dataBytes);
     for (uint32_t pass = 0; pass < 2; ++pass)
     {
         const Link* list = pass == 0 ? e.textLinks : e.dataLinks;
         uint32_t n = pass == 0 ? e.textLinkCount : e.dataLinkCount;
-        RplSection rs{};
-        rs.name = existingName(r, pass == 0 ? ".rela.text" : ".rela.data");
-        rs.type = kShtRela;
-        rs.link = r.symtab;
-        rs.info = pass == 0 ? textIndex : dataIndex;
-        rs.align = 4;
-        rs.entsize = 12;
-        rs.dataSize = n * 12;
-        rs.data = allocArray<uint8_t>(n * 12 + 4);
+        Vec<RplReloc> relocs;
         for (uint32_t i = 0; i < n; ++i)
         {
             const Link& l = list[i];
             bool half = l.kind == fxAddrHigh || l.kind == fxAddrLow;
             uint8_t type = l.kind == fxAddrHigh ? kRelHa : l.kind == fxAddrLow ? kRelLo : kRelAddr32;
-            RplReloc x = makeReloc(r, half ? l.at + 2 : l.at, type, l.target);
-            putBe32(rs.data + i * 12, x.offset);
-            putBe32(rs.data + i * 12 + 4, x.info);
-            putBe32(rs.data + i * 12 + 8, (uint32_t)x.addend);
+            relocs.push(makeReloc(r, half ? l.at + 2 : l.at, type, l.target));
         }
-        rs.size = rs.dataSize;
-        rs.loaded = true;
-        rs.dirty = true;
-        r.sections.push(rs);
+        addRelocs(r, pass == 0 ? ".rela.text" : ".rela.data", pass == 0 ? textIndex : dataIndex, relocs);
     }
+    addImportStubs(r);
     uint32_t newCrcsIndex = r.sections.count;
     r.sections.push(crcs);
     r.sections.push(fileinfo);
@@ -533,7 +586,7 @@ uint32_t rplWrite(Rpl& r, uint32_t textBase, uint32_t dataBase, const ImageEdit&
     }
     uint32_t codeEnd = textBase + e.textSize;
     uint32_t textEnd = alignUp(codeEnd, 16) + 16 * branches;
-    uint32_t dataEnd = dataBase + dsec.dataSize;
+    uint32_t dataEnd = dataBase + dataBytes;
     if (r.dataEnd > dataEnd)
         dataEnd = r.dataEnd;
     uint8_t* newFi = allocArray<uint8_t>(fiSize + 4);
