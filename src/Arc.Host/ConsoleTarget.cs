@@ -165,7 +165,7 @@ internal static class ConsoleTarget
         LoadPlan plan = Planner.Plan(builtIn, found, device.Id, scanErrors, gameBuild: build.GameId,
             disabled: explicitMods == null ? Discovery.ReadDisabled(files, modsFolder) : null);
         diagnostics ??= new LaunchDiagnostics();
-        diagnostics.ReportPlan(plan, found, build.GameId, build.LoaderVersion);
+        diagnostics.ReportPlan(plan, found, build.GameId, build.LoaderVersion, device.Name);
         if (!plan.Ok)
             return 3;
         if (explicitMods != null && !plan.Mods.Contains(found[0]))

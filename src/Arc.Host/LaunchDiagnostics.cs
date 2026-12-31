@@ -58,7 +58,7 @@ internal sealed class LaunchDiagnostics
     }
 
     public void ReportPlan(LoadPlan plan, List<ModEntry> candidates, string gameBuild,
-        string loaderVersion = ArcVersion.Value)
+        string loaderVersion = ArcVersion.Value, string source = "ArcLoader")
     {
         if (_path != null)
         {
@@ -69,9 +69,9 @@ internal sealed class LaunchDiagnostics
         }
 
         foreach (string warning in plan.Warnings)
-            Warning("ARC010", warning, "Check the installed mod versions.");
+            Warning("ARC010", warning, "Check the installed mod versions.", source);
         foreach (string error in plan.Errors)
-            Error("ARC011", error, "Check the listed manifests, mod versions and dependencies.");
+            Error("ARC011", error, "Check the listed manifests, mod versions and dependencies.", source);
     }
 
     public void Warning(string code, string message, string remedy, string source = "ArcLoader")
