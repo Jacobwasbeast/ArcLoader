@@ -104,14 +104,36 @@ static uint32_t gamePointer(uint32_t addr)
 
 static Method* sCompiling;
 
-int Compiler::enqueue(Method* m)
+static int32_t modIndex(const Assembly* a)
+{
+    for (uint32_t i = 0; i < gWorld->mods.count; ++i)
+        if (gWorld->mods[i] == a)
+            return static_cast<int32_t>(i);
+    return -1;
+}
+
+void Compiler::enqueue(Method* m)
 {
     if (m->compileIndex >= 0)
-        return m->compileIndex;
+        return;
     m->requestedBy = sCompiling;
-    m->compileIndex = (int)queue.count;
-    queue.push(m);
-    return m->compileIndex;
+    m->builtFor = modIndex(m->owner->asmb);
+    if (m->builtFor < 0 && sCompiling)
+        m->builtFor = sCompiling->builtFor;
+    m->compileIndex = static_cast<int32_t>(queued++);
+    uint32_t group = static_cast<uint32_t>(m->builtFor + 1);
+    while (waiting.count <= group)
+        waiting.push(Vec<Method*>());
+    waiting[group].push(m);
+}
+
+Method* Compiler::nextMethod()
+{
+    uint32_t group = queue.count ? static_cast<uint32_t>(queue.back()->builtFor + 1) : 0;
+    if (group >= waiting.count || !waiting[group].count)
+        for (group = 0; group < waiting.count && !waiting[group].count;)
+            ++group;
+    return group < waiting.count ? queue.push(waiting[group].pop()) : 0;
 }
 
 uint32_t Compiler::dataAlloc(uint32_t size, uint32_t align)
@@ -1302,14 +1324,6 @@ static void trace(const C1Input& in, const char* stage)
         in.trace(stage, gArena->used);
 }
 
-static int32_t modIndex(const Assembly* a)
-{
-    for (uint32_t i = 0; i < gWorld->mods.count; ++i)
-        if (gWorld->mods[i] == a)
-            return static_cast<int32_t>(i);
-    return -1;
-}
-
 static Type* unfinishedModType()
 {
     for (UnfinishedType* u = gWorld ? gWorld->unfinished : 0; u; u = u->outer)
@@ -1372,12 +1386,13 @@ static void skipMethod(Compiler& c, Method* m)
     compileUnavailable(c, m);
 }
 
-static void reportProgress(const C1Input& in, const Compiler& c, uint32_t done)
+static void reportProgress(const C1Input& in, const Compiler& c)
 {
     const uint32_t kMethodsPerReport = 16;
-    if (!in.progress || (done % kMethodsPerReport && done != c.queue.count))
+    uint32_t done = c.queue.count;
+    if (!in.progress || (done % kMethodsPerReport && done != c.queued))
         return;
-    in.progress(in.progressContext, done, c.queue.count, modIndex(c.queue[done - 1]->owner->asmb));
+    in.progress(in.progressContext, done, c.queued, sCompiling->builtFor);
 }
 
 static int run(const C1Input& in, C1Output& out)
@@ -1503,20 +1518,17 @@ static int run(const C1Input& in, C1Output& out)
     out.ticksSetup = t1 - t0;
     out.memorySetup = gArena->used;
 
-    uint32_t done = 0;
     for (;;)
     {
-        while (done < c->queue.count)
+        while ((sCompiling = c->nextMethod()))
         {
-            sCompiling = c->queue[done++];
             if (!tryCompile(*c, sCompiling))
                 skipMethod(*c, sCompiling);
             clearScratch();
-            reportProgress(in, *c, done);
+            reportProgress(in, *c);
         }
-        sCompiling = 0;
         finishTypes(*c);
-        if (done == c->queue.count)
+        if (c->queue.count == c->queued)
             break;
     }
     for (uint32_t i = 0; i < sHolders.count; ++i)

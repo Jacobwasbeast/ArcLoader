@@ -126,6 +126,8 @@ struct Compiler
     Out out;
     Runtime rt;
     Vec<Method*> queue;
+    Vec<Vec<Method*>> waiting;
+    uint32_t queued;
     Map strings;
     Map ownedRt;
     Vec<Type*> ownedTypes;
@@ -141,7 +143,8 @@ struct Compiler
     uint32_t methodsCompiled;
     uint32_t ilBytes;
 
-    int enqueue(Method* m);
+    void enqueue(Method* m);
+    Method* nextMethod();
     uint32_t dataAlloc(uint32_t size, uint32_t align);
     void dataWord(uint32_t offset, uint32_t value);
     void dataAddr(uint32_t offset, uint32_t addr, Method* method);

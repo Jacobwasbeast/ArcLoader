@@ -119,6 +119,7 @@ struct Method
     int32_t compileIndex;
     uint32_t codeOffset;
     Method* requestedBy;
+    int32_t builtFor;
 };
 
 struct GenCtx
