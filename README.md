@@ -43,8 +43,9 @@ dotnet src/Arc.Host/bin/Release/net10.0/ArcLoader.dll --export-console switch2 C
 ## Disclaimers
 
 - This is an unofficial fan project. It is not affiliated with Mojang, Microsoft, 4J Studios or Nintendo.
-- ArcLoader is thoroughly tested, but it may still contain bugs. Please report any you find on
-  [GitHub](https://github.com/Jacobwasbeast/ArcLoader/issues), and back up your saves.
+- ArcLoader is made with the help of AI agents and thoroughly tested in game on Linux, Windows and Switch 2. It may
+  still contain bugs: please report any you find on [GitHub](https://github.com/Jacobwasbeast/ArcLoader/issues), and
+  back up your saves.
 - Mods can run any code on your device. Only install mods from people you trust.
 
 ## License
