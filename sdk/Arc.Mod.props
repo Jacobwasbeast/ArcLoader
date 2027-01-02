@@ -17,6 +17,7 @@
     <ArcTestPort Condition="'$(ArcTestPort)' == ''">25598</ArcTestPort>
     <ArcTestSeed Condition="'$(ArcTestSeed)' == ''">1</ArcTestSeed>
     <ArcServerDir Condition="'$(ArcServerDir)' == ''">$(ArcGameDir)</ArcServerDir>
+    <ArcMinecraftServerDir Condition="'$(ArcMinecraftServerDir)' == ''">$([System.Environment]::GetFolderPath(SpecialFolder.LocalApplicationData, SpecialFolderOption.DoNotVerify))/ArcLoader/minecraft-server</ArcMinecraftServerDir>
     <DefaultItemExcludes>$(DefaultItemExcludes);run/**;release/**;generated/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
